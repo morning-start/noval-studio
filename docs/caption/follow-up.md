@@ -34,9 +34,18 @@
 - [x] 6c. 网关运行时接线：dispatchTool 加路径归区、App 接 `__novalAgentTool`、拒绝落审计、wiring todo 0 | deps: 6b,7a（entry 18）
 - [x] 8c. B7c 旧 epoch 拒写探针：真窗口 invoke 旧 epoch 写被 E_SWITCHING 拒绝、正文未变 | deps: 8b（entry 16）
 - [~] 5e. B5e 保存中途杀进程恢复验证：CDP 无法在写事务中途 SIGKILL，且无外部审计可证；需人工或用可注入延时的测试钩子 | deps: 5d
-- [~] 8. B7 编排运行时：8a 规则/8b 监听/8c 探针已绿，剩「网关→编排→视图」接线，被 7b 隔离运行时挡住（Agent 无 cwd 就不存在可接的运行时） | deps: 7
+- [x] 8d. B7d 编排状态标签：连续被拒 3 次顶栏显示「已升级」，真窗口 + 截图 | deps: 8c（entry 19）
+- [~] 8e. B7e 切书取消的视图证据：openBook 会重置编排状态，真窗口尚未观察到「切书已取消」 | deps: 8d
 
 ## Entries
+
+## 19. B7d 编排状态标签
+
+- Saw: 编排规则只在纯函数与调试入口里；用户看不到 Agent 被拒/升级，视图与运行时脱节。
+- Decided: 加轻量 reactive 状态 `agentRuntime`，由 App 唯一 Agent 入口写入；顶栏在非空时显示标签，连续被拒≥3 显示「已升级」；切书时重置。
+- Did: `stores/agentRuntime.ts` + 2 条 Vitest；`runAgentTool` 改调 `recordOutcome`；`openBook` 后 `resetAgentRuntime(epoch)`；顶栏 chip。
+- Evidence: 真窗口连续调 3 次 `__novalAgentTool('finalize')`，顶栏显示 **「Agent：连续被拒，已升级」**；[截图](assets/b7/agent-escalated-1280.png)。Vitest **45 passed**、build、gate 22 命令全绿。
+- Outcome: done（8d）。**未验证**：切书取消的视图证据——`openBook` 会重置状态，真窗口还没看到「切书已取消」；记 8e。
 
 ## 18. B6d 网关运行时接线
 

@@ -2,9 +2,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { dispatchTool, type GatewayResult } from "./kernel/agent/gateway";
-import { afterToolCall, canFinalize, initialOrchestration, type OrchestrationState } from "./kernel/agent/orchestration";
+import { canFinalize } from "./kernel/agent/orchestration";
 import { appendAudit, bookActive } from "./lib/api";
 import type { Tool } from "./kernel/agent/permissions";
+import { agentLabel, recordOutcome, resetAgentRuntime } from "./stores/agentRuntime";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import ShelfView from "./views/ShelfView.vue";
 import OverviewView from "./views/OverviewView.vue";
@@ -91,6 +92,7 @@ async function openBook(id: string): Promise<void> {
   state.value = "switching";
   try {
     active.value = await bookSwitch(id);
+    resetAgentRuntime(active.value.epoch);
     await bookRecover();
     selectedId.value = id;
     state.value = "default";
@@ -125,7 +127,6 @@ function clearCreateError(): void {
   createError.value = null;
 }
 
-const orchestration = ref<OrchestrationState>(initialOrchestration(0));
 
 /** Agent 的唯一入口：网关判权 → 编排判定 → 拒绝也留审计。 */
 async function runAgentTool(tool: Tool, path?: string, write = false): Promise<GatewayResult> {
@@ -133,7 +134,7 @@ async function runAgentTool(tool: Tool, path?: string, write = false): Promise<G
   const current = activeBook ? (await bookActive())?.epoch ?? 0 : 0;
   const result = dispatchTool("agent", { tool, path, write }, {});
   if (activeBook) {
-    orchestration.value = afterToolCall(orchestration.value, result, current);
+    recordOutcome(result, current, tool);
   }
   if (!result.ok) {
     try {
@@ -283,6 +284,7 @@ function toggleTheme(): void {
         <button class="icon-btn" type="button" title="搜索" @click="searchOpen = true">
           <svg class="i"><use href="/icons.svg#i-search" /></svg>
         </button>
+        <span v-if="agentLabel()" class="agent-chip">{{ agentLabel() }}</span>
         <button class="icon-btn" type="button" title="切换主题" @click="toggleTheme">
           <svg class="i"><use href="/icons.svg#i-moon" /></svg>
         </button>
@@ -361,6 +363,18 @@ function toggleTheme(): void {
 </template>
 
 <style>
+.agent-chip {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border: 1px solid var(--warn, #d9a441);
+  border-radius: 999px;
+  color: var(--warn, #d9a441);
+  font-size: var(--fs-10, 10px);
+}
+
 /* 网格的 1fr 默认 min-width:auto，主区内容会把整行撑出窗口；
    这里把主列改成 minmax(0,1fr)，窄窗口才真正收得住。 */
 .app { grid-template-columns: var(--w-rail) auto minmax(0, 1fr) auto; }
