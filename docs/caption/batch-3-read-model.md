@@ -17,10 +17,18 @@
 - [x] 2. Rust `state.rs`：章节/字数/六层/门禁摘要投影 + 单元测试 `deps: 1`（entry 2）
 - [x] 3. 1000 章 fixture + `overview_load` p95 基准 `deps: 2`（entry 3）
 - [x] 4. 命令接线 + TS 类型 + Pinia store `deps: 2`（entry 4）
-- [ ] 5. 概览屏接真数据（空/正常/错误），1280/863 走查 `deps: 3,4`
+- [x] 5. 概览屏接真数据（空/正常/错误），1280/863 走查 `deps: 3,4`（entry 5）
 - [ ] 6. 批 3 进度回填并提交 `deps: 5`
 
 ## Entries
+
+## 5. 概览屏接真数据
+
+- Saw: 设计稿 `overview.html` 有书库侧栏、七日柱图、伏笔等；读模型目前只有章节/字数/摘要/章纲/六层/待办，没有每日快照与门禁报告。
+- Decided: 批 3 只画数据能证明的部分：hero、四个 KPI、六层、待办；不画七日柱图与书库侧栏（没有数据，画出来就是假图）；`todayWords=null` 显示「没有提交记录」；空态不给 0 进度条；状态用 `.overview[data-state]` 局部作用域，不动 html 全局。
+- Did: 新增 `OverviewView.vue`；App 增加书架 ↔ 概览切换，打开书后进概览；抽出 `overview.css` 并把 `[data-state]` 限定在 `.overview`；`responsive.css` 加 ≤1100px 的 hero/KPI/两列降级。
+- Evidence: [1280×800](assets/batch-3/overview-1280.png)、[空态 1280](assets/batch-3/overview-empty-1280.png)、[863×539](assets/batch-3/overview-863.png)；三次几何探针 `scrollWidth` 均等于视口宽（1280/863/1280）；`bun run build`、`bun run gate` 通过。测试书 A（2 章 240 字 1 摘要 1 章纲）与 B（空书）。
+- Outcome: done。已知边界：门禁摘要仍为 null、审批态未投影（批 4/5）；七日柱图与书库侧栏未做（无数据/非本批）。
 
 ## 4. overview_load + Pinia
 
