@@ -22,7 +22,8 @@
 - [x] 4c. B4c 真入口：导出→导入 revision 一致（webview 命令级；原生对话框未自动点） | deps: 4b（entry 6）
 - [x] 5a. B5a 恢复后端：清理崩溃临时文件 + 清单/正文保留测试 | deps: 4（entry 7）
 - [x] 5b. B5b 启动恢复命令：book_recover + 开书调用；真窗口临时文件被清 | deps: 5a（entry 8）
-- [ ] 5c. B5c 回滚新版本/杀进程真入口 | deps: 5b
+- [x] 5c. B5c 回滚后端：写入前快照 + rollback + 旧快照保留测试 | deps: 5b（entry 11）
+- [ ] 5d. B5d 回滚命令/UI/杀进程真入口 | deps: 5c
 - [x] 6a. 权限矩阵/工具表：Agent 允许/拒绝、force 拒绝、审读方/作者边界 + 测试 | deps: 2（entry 9）
 - [x] 6b. 工具网关核心：actor 固定、权限拒绝、rejected 审计、未注册工具 | deps: 6a（entry 10）
 - [ ] 6c. 网关运行时/命令接入 + 物理隔离（worker/scratch/ACL） | deps: 6b
@@ -30,6 +31,14 @@
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 11. B5c 回滚后端
+
+- Saw: `write_managed` 从不调用 `snapshot`，versions 目录实际不会生成；rollback 无从谈起。
+- Decided: 写入前按 rel 映射层做快照；rollback 读旧快照再走 CAS 写回；旧快照保留。revision 是内容 sha256，回滚同一内容 hash 相同，不伪造新 hash。
+- Did: `write_active` 覆盖前 snapshot；`layer_of` 映射 L0–L5；`rollback` + 测试。
+- Evidence: `cargo test` **41 passed**；回滚后正文=第一版、旧快照仍在。
+- Outcome: done（B5c 后端）。回滚命令/UI/杀进程未做，B5 未全完。
 
 ## 10. B6b 工具网关核心
 

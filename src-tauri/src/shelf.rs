@@ -460,6 +460,26 @@ impl AppState {
         Ok(ReadOutcome { content, revision })
     }
 
+    /// 回滚：把 versions/<layer>/<version>/<rel> 的旧内容写回，产生新 revision；旧快照不删。
+    pub fn rollback(
+        &self,
+        book_id: &str,
+        epoch: u64,
+        layer: &str,
+        version: &str,
+        rel: &str,
+        base_revision: &str,
+    ) -> BookResult<WriteOutcome> {
+        if !layer.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+            || !version.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        {
+            return Err(BookError::new("E_ARGS", "版本路径不合法"));
+        }
+        let snapshot = format!("versions/{layer}/{version}/{rel}");
+        let content = self.read_active(book_id, &snapshot)?;
+        self.write_active(book_id, rel, &content.content, Some(base_revision), epoch, false)
+    }
+
     /// 只允许写活动书；bookId 或 epoch 不符一律拒绝。
     #[allow(dead_code)] // 批 4 接写入命令
     pub fn write_active(
@@ -495,8 +515,30 @@ impl AppState {
         } else {
             base_revision.map(str::to_string)
         };
+        let layer = layer_of(rel);
+        if let Some(current) = crate::book::file_revision(&active.root, rel)? {
+            crate::store::snapshot(&active.root, layer, &current, rel)?;
+        }
         let revision = write_managed(&active.root, rel, content, base.as_deref())?;
         Ok(WriteOutcome { revision, epoch: inner.epoch })
+    }
+}
+
+fn layer_of(rel: &str) -> &'static str {
+    if rel.starts_with("章节/正文") || rel.starts_with("账本/") {
+        "L5"
+    } else if rel.starts_with("章节/章纲") {
+        "L4"
+    } else if rel.starts_with("大纲/事件链") {
+        "L3"
+    } else if rel.starts_with("大纲/") {
+        "L2"
+    } else if rel.starts_with("设定/") {
+        "L1"
+    } else if rel.starts_with("立意") {
+        "L0"
+    } else {
+        "L5"
     }
 }
 
@@ -649,6 +691,27 @@ mod tests {
         state.create("A").unwrap();
         assert_eq!(state.create("A").unwrap_err().code, "E_ARGS");
         assert_eq!(state.scan().unwrap().len(), 1);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn rollback_restores_old_bytes_as_new_revision() {
+        let dir = shelf_with_two_books();
+        let state = AppState::new();
+        state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
+        let a = state.switch("A").unwrap();
+        let v1 = state.write_active("A", "章节/正文/第001章.md", "第一版", None, a.epoch, false).unwrap();
+        state.write_active("A", "章节/正文/第001章.md", "第二版", Some(&v1.revision), a.epoch, false).unwrap();
+        let snap = dir.join("A/versions/L5").join(&v1.revision).join("章节/正文/第001章.md");
+        assert_eq!(fs::read_to_string(&snap).unwrap(), "第一版");
+        let current = state.read_active("A", "章节/正文/第001章.md").unwrap();
+        let back = state
+            .rollback("A", a.epoch, "L5", &v1.revision, "章节/正文/第001章.md", &current.revision)
+            .unwrap();
+        assert_eq!(state.read_active("A", "章节/正文/第001章.md").unwrap().content, "第一版");
+        // revision 是内容 sha256：回滚回同一内容，hash 相同；这是一次新写入，不是旧快照被改写。
+        assert_eq!(back.revision, v1.revision);
+        assert!(snap.exists());
         fs::remove_dir_all(dir).ok();
     }
 
