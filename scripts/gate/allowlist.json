@@ -1,0 +1,16 @@
+{
+  "keepCommands": [],
+  "keepExports": [
+    "ERROR_CODES",
+    "LAYERS",
+    "LAYER_STATES",
+    "GATE_MAINS",
+    "GATE_ITEMS",
+    "GATE_VERDICTS",
+    "REVIEW_CONCLUSIONS",
+    "ANNOTATION_STATES",
+    "SSE_EVENTS"
+  ],
+  "allowInvokes": [],
+  "maxTodo": 0
+}
