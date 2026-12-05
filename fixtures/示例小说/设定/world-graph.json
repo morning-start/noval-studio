@@ -1,0 +1,15 @@
+{
+  "characters": [
+    { "id": "lin-yan", "name": "林砚", "role": "修表匠" },
+    { "id": "su-wan", "name": "苏晚", "role": "记者" }
+  ],
+  "locations": [
+    { "id": "long-street", "name": "长街" },
+    { "id": "clock-tower", "name": "钟楼" }
+  ],
+  "factions": [
+    { "id": "night-watch", "name": "守夜人" }
+  ],
+  "edges": {},
+  "lastCheckedChapter": null
+}

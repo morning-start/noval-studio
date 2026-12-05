@@ -30,8 +30,17 @@
 - [x] 16. 5.5a 文档回填 `deps: 15`（entry 12）
 - [x] 17. 审读报告导入（解析/校验/预览/落盘）`deps: —`（entry 13）
 - [x] 18. 5.5b 文档回填 `deps: 17`（entry 14）
+- [x] 19. 书稿/软件文案分界：内置示例小说 + 种子脚本 + 文档 `deps: —`（entry 15）
 
 ## Entries
+
+## 15. 书稿与软件文案分界
+
+- Saw: 用户指出界面/截图里出现了不该由代码写死的字。审计：`src/` 没有小说正文；截图里的「测试书 A / 原始正文…」是临时测试书，已删；默认书架现在是空的。缺的是一本明确的、以文件形式存在的示例书。
+- Decided: 仓库内置 `fixtures/示例小说` 作为**数据**（清单/立意/世界图/卷纲/事件链/章纲/正文/摘要）；软件文案仍只在 `src/`；加 `bun run seed:sample` 按需复制到书架，不自动创建、不覆盖；测试继续只写系统临时目录。
+- Did: 写示例书 11 个文件 + `fixtures/README.md`；`scripts/dev/seed-sample.mjs`；package 脚本；Rust 测试 `bundled_sample_book_is_readable`；README 与实现记录补「书稿数据与示例」。
+- Evidence: `bun run seed:sample -- --dest .tmp-sample` 复制 11 个书稿文件；`cargo test` 31、Vitest 21、`gate` 13 命令全绿；默认书架仍为空。
+- Outcome: done。示例书是数据，不是内置正文；想用就手动 seed。
 
 ## 14. 5.5b 回填
 

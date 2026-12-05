@@ -1,0 +1,7 @@
+{
+  "volume": 1,
+  "events": [
+    { "id": "e1", "chapter": 1, "summary": "苏晚抱来停摆的旧钟，钟面缺了 XII" },
+    { "id": "e2", "chapter": 2, "summary": "旧钟齿轮里发现钟楼的蓝色玻璃" }
+  ]
+}

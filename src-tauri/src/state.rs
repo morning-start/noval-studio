@@ -332,6 +332,19 @@ mod tests {
     }
 
     #[test]
+    fn bundled_sample_book_is_readable() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("fixtures")
+            .join("示例小说");
+        let state = overview(&root).unwrap();
+        assert_eq!(state.progress.chapters, 2);
+        assert_eq!(state.progress.summaries, 2);
+        assert_eq!(state.progress.outlines, 2);
+        assert!(state.progress.words > 0);
+    }
+
+    #[test]
     fn p95_1000_chapters_under_300ms() {
         use std::time::{Duration, Instant};
         let dir = temp_book();

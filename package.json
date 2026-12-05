@@ -10,6 +10,7 @@
     "tauri": "tauri",
     "test": "vitest run",
     "shot": "node scripts/dev/shot.mjs",
+    "seed:sample": "bun scripts/dev/seed-sample.mjs",
     "gate": "node scripts/gate/wiring.mjs && node scripts/gate/closed-set.mjs"
   },
   "dependencies": {
