@@ -23,6 +23,8 @@ const actions = {
   "open-create": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "新建书")?.click()',
   "fill-create": '(() => { const t = document.querySelector(".create-input"); t.value = "空书测试"; t.dispatchEvent(new Event("input", { bubbles: true })); return t.value; })()',
   "save-create": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "创建")?.click()',
+  "confirm-cognition": 'document.querySelector(".cognition-row input")?.click()',
+  "finalize": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "定稿")?.click()',
   "open-import": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "导入审读")?.click()',
   "fill-import": '(() => { const rev = document.querySelector(".chapter")?.dataset.revision || ""; const t = document.querySelector(".modal-text"); t.value = JSON.stringify({ conclusion: "pass", scope: { from: 1, to: 3 }, revisions: [rev] }); t.dispatchEvent(new Event("input", { bubbles: true })); return t.value; })()',
   "save-import": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "保存报告")?.click()',

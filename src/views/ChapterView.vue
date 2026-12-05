@@ -10,7 +10,7 @@ import {
 } from "../kernel/readiness";
 import { computeGateReport, type GateEnv, type GateReport, type Outline } from "../kernel/gates";
 import { parseOutlineMarkdown } from "../kernel/outline";
-import { citationEnvelope, coverageEnvelope, scanBanned, worldEnvelope, type BannedTable, type Citation, type WorldGraph } from "../kernel/gates/validators";
+import { capacityEnvelope, citationEnvelope, cognitionEnvelope, continuityEnvelope, coverageEnvelope, scanBanned, styleEnvelope, worldEnvelope, type BannedTable, type Citation, type StyleBaseline, type WorldGraph } from "../kernel/gates/validators";
 import { parseReviewReport } from "../kernel/review/import";
 
 const props = defineProps<{
@@ -32,9 +32,13 @@ const outline = ref<Outline | null>(null);
 const banned = ref<BannedTable | null>(null);
 const citations = ref<Citation[] | null>(null);
 const world = ref<WorldGraph | null>(null);
+const styleBaseline = ref<StyleBaseline | null>(null);
+const prevExists = ref(false);
+const cognitionConfirmed = ref(false);
 const gate = ref<GateReport | null>(null);
 const report = ref<ReviewReport | null>(null);
 const result = ref<string>("");
+const finalized = ref(false);
 const layers = ref<PhaseLayer[]>([]);
 const importOpen = ref(false);
 const importText = ref("");
@@ -54,6 +58,10 @@ const gateEnv = computed<GateEnv>(() => {
   if (citations.value) env.citation = citationEnvelope(citations.value);
   if (outline.value) env.coverage = coverageEnvelope(outline.value.beats ?? [], content.value);
   if (world.value) env.worldCheck = worldEnvelope(world.value, props.chapter);
+  env.continuity = continuityEnvelope(props.chapter, prevExists.value, outline.value?.links ?? []);
+  env.cognition = cognitionEnvelope(cognitionConfirmed.value);
+  env.capacity = capacityEnvelope(outline.value);
+  if (styleBaseline.value) env.style = styleEnvelope(content.value, styleBaseline.value);
   return env;
 });
 const canSubmitL4 = computed(() => l4.value?.status === "in_progress" && l4.value.hasArtifact && !saving.value);
@@ -120,6 +128,18 @@ async function load(): Promise<void> {
     const citationRaw = await readJson<{ citations?: Citation[] }>("账本/引证.json");
     citations.value = Array.isArray(citationRaw?.citations) ? citationRaw.citations : null;
     world.value = await readJson<WorldGraph>("设定/world-graph.json");
+    styleBaseline.value = await readJson<StyleBaseline>("账本/风格基线.json");
+    cognitionConfirmed.value = false;
+    prevExists.value = false;
+    if (props.chapter > 1) {
+      try {
+        const prevRel = "章节/正文/第" + String(props.chapter - 1).padStart(3, "0") + "章.md";
+        await readManaged(props.bookId, prevRel);
+        prevExists.value = true;
+      } catch {
+        prevExists.value = false;
+      }
+    }
   } catch (e) {
     error.value = toBookError(e);
   } finally {
@@ -229,6 +249,7 @@ async function finalize(): Promise<void> {
       return;
     }
     await appendAudit(props.bookId, props.epoch, outcome.audit as unknown as Record<string, unknown>);
+    finalized.value = true;
     result.value = "已定稿：写入 1 条 approve";
   } catch (e) {
     error.value = toBookError(e);
@@ -253,8 +274,8 @@ async function finalize(): Promise<void> {
           <button v-if="canSubmit" class="btn" type="button" :disabled="saving" @click="submitReview">送审</button>
           <button v-if="l5?.status === 'review'" class="btn" type="button" @click="openImport">导入审读</button>
           <button class="btn" type="button" @click="emit('back')">回概览</button>
-          <button class="btn primary" type="button" :disabled="!readiness.ok || saving" :title="finalizeTitle" @click="finalize">
-            {{ saving ? "写入中…" : "定稿" }}
+          <button class="btn primary" type="button" :disabled="finalized || !readiness.ok || saving" :title="finalized ? '本章已定稿' : finalizeTitle" @click="finalize">
+            {{ finalized ? "已定稿" : saving ? "写入中…" : "定稿" }}
           </button>
         </div>
         <div class="head-bar">
@@ -266,6 +287,11 @@ async function finalize(): Promise<void> {
 
       <div v-if="error" class="notice bad">{{ error.code }} · {{ error.message }}</div>
       <div v-else-if="result" class="notice">{{ result }}</div>
+
+      <label class="cognition-row">
+        <input v-model="cognitionConfirmed" type="checkbox" />
+        <span>认知边界已核对（作者）——第 9 项必须由人确认，不由 Agent 代判</span>
+      </label>
 
       <div class="check-list">
         <div v-for="item in readiness.items" :key="item.id" class="check-row" :class="{ bad: !item.ok }">
@@ -373,6 +399,17 @@ async function finalize(): Promise<void> {
 
 .chapter {
   display: contents;
+}
+.cognition-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  font-size: var(--fs-11);
+  color: var(--muted);
+}
+.cognition-row input {
+  accent-color: var(--accent);
 }
 .check-list {
   flex: 1;

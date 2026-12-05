@@ -59,6 +59,10 @@ export type GateEnv = {
   citation?: Envelope;
   coverage?: Envelope;
   worldCheck?: Envelope;
+  continuity?: Envelope;
+  cognition?: Envelope;
+  capacity?: Envelope;
+  style?: Envelope;
 };
 
 export type GateInput = {
@@ -182,8 +186,18 @@ export function computeGateReport(input: GateInput): GateReport {
     }
   }
 
-  // 7 衔接四路：本批未接通
-  items.push(entry(7, "pending", "衔接校验未接通"));
+  // 7 衔接：首章放行；后续章要有上一章且章纲声明
+  {
+    const e = env.continuity;
+    const why = unrunnable(e);
+    if (!e) items.push(entry(7, "pending", "衔接校验未跑"));
+    else if (why) items.push(entry(7, "pending", "跑不了：" + why));
+    else {
+      const data = e.data ?? {};
+      const linked = data.linked === true;
+      items.push(linked ? entry(7, "pass", String(data.reason ?? "已声明上一章")) : entry(7, "fail", String(data.reason ?? "缺少上一章衔接")));
+    }
+  }
 
   // 8 世界图一致性
   {
@@ -204,8 +218,15 @@ export function computeGateReport(input: GateInput): GateReport {
     }
   }
 
-  // 9 认知边界：需人工判
-  items.push(entry(9, "pending", "认知边界待人工判"));
+  // 9 认知边界：作者显式确认
+  {
+    const e = env.cognition;
+    const why = unrunnable(e);
+    if (!e) items.push(entry(9, "pending", "认知边界未确认"));
+    else if (why) items.push(entry(9, "pending", "跑不了：" + why));
+    else if (e.data?.confirmed === true) items.push(entry(9, "pass", "作者已确认认知边界"));
+    else items.push(entry(9, "fail", "作者未确认认知边界"));
+  }
 
   // 10 伏笔动作
   {
@@ -221,9 +242,33 @@ export function computeGateReport(input: GateInput): GateReport {
     }
   }
 
-  // 11 承载力、12 风格基线：校验器未接通
-  items.push(entry(11, "pending", "承载力校验未接通"));
-  items.push(entry(12, "pending", "风格基线未接通"));
+  // 11 承载力
+  {
+    const e = env.capacity;
+    const why = unrunnable(e);
+    if (!e) items.push(entry(11, "pending", "承载力校验未跑"));
+    else if (why) items.push(entry(11, "pending", "跑不了：" + why));
+    else {
+      const data = e.data ?? {};
+      items.push(
+        data.passed === true
+          ? entry(11, "pass", String(data.beats) + " 个 beats / 目标 " + data.max + " 字")
+          : entry(11, "fail", "beats 与目标字数不匹配（" + data.beats + " / " + data.max + "）"),
+      );
+    }
+  }
+
+  // 12 风格基线
+  {
+    const e = env.style;
+    const why = unrunnable(e);
+    if (!e) items.push(entry(12, "pending", "风格基线未跑"));
+    else if (why) items.push(entry(12, "pending", "跑不了：" + why));
+    else {
+      const violations = ((e.data?.violations as string[] | undefined) ?? []);
+      items.push(violations.length ? entry(12, "fail", violations.slice(0, 3).join("；")) : entry(12, "pass", "无风格违规"));
+    }
+  }
 
   const gates: GateMainOut[] = MAIN_GATES.map((main) => {
     const own = items.filter((item) => main.items.includes(item.id)).sort((a, b) => a.id - b.id);

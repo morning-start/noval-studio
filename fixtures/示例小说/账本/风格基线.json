@@ -1,0 +1,5 @@
+{
+  "pov": "third",
+  "forbiddenPatterns": ["众所周知", "总之"],
+  "maxSentenceLength": 120
+}

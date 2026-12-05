@@ -1,0 +1,34 @@
+# Caption: 按 07 规划完成后续批次
+
+- Task: 按 docs/design/07 的批次表完成 B2 5.6b、B3 搜索、B4 书包、B5 恢复、B6a/B6b Agent、B7 编排。
+- Criteria:
+  - B2：全输入 mainGates 4/4、blocking 0、items 12；缺输入仍 pending；作者定稿一次成功且审计恰一条 approve。
+  - B3：1000 章搜索 p95<300ms；空结果有原因；搜索不改书文件。
+  - B4：导出→导入 revision 一致；空壳拒绝；中途失败不留半本。
+  - B5：保存中杀进程回最后一致；回滚产生新版本，不覆盖旧版本。
+  - B6a/B6b：Agent 工具集=权限键集；E_PERM 零字节；worker cwd 在 scratch，live 书路径不可达。
+  - B7：3 次被拒升级；pending 不当通过；切书取消。
+- Gate: cargo test；bun run test；bun run build；bun run gate；每批真实入口（CDP/文件树）。
+- Flow: changing code.
+- Approved: 2026-12-05 用户「按照规划都把这些完成」（对话批准 07 批次表）。
+
+## Plan
+
+- [x] 1. B2 5.6b：7/9/11/12 校验器 + 单章页作者确认/风格/衔接输入 + 单测 | deps: 5.6a（entry 1）
+- [x] 2. B2 真入口：全输入 4/4→作者定稿写 1 条 approve；1280/863 截图；文档 | deps: 1（entry 2）
+- [ ] 3. B3 搜索：1000 章线性搜索 + Ctrl+K + 空结果说明 + 不改盘测试 | deps: 2
+- [ ] 4. B4 书包：导出/inspect/原子导入/空壳拒绝 + 真入口 | deps: 3
+- [ ] 5. B5 恢复：启动一致性/备份/回滚 + 杀进程测试 | deps: 4
+- [ ] 6. B6a 工具网关：权限矩阵/白名单/actor/拒绝审计 + 测试 | deps: 2
+- [ ] 7. B6b 物理隔离：worker/scratch/只读快照 + 探针 | deps: 6
+- [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
+
+## Entries
+
+## 1. B2 四项校验器
+
+- Saw: 7/9/11/12 在 `gates/index.ts` 里写死 pending；单章页没有认知边界确认、没有风格基线输入，主门最多 1/4。
+- Decided: 7 用首章/上一章+章纲 links；9 由作者显式勾选（不让 Agent 代判）；11 用 beats 与目标字数；12 读风格基线（POV/禁词/句长）；缺输入仍 pending。
+- Did: validators 增 continuity/cognition/capacity/style；gate 7/9/11/12 接 env；单章页加载上一章/风格基线、增加认知确认；示例书补 links/风格基线；Vitest 增 3 条。
+- Evidence: Vitest **31 passed**；`bun run build`；`gate` 14 命令。真窗口第 2 章全输入 **mainGates 4/4、blocking 0、items 12/12**。
+- Outcome: done（校验器）。剩余：定稿真入口与文档。
