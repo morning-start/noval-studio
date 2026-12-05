@@ -14,13 +14,21 @@
 ## Plan
 
 - [x] 1. 批 2 文档跟进并提交（01 状态、实现记录、技术选型落地、caption 入库） `deps: —`（entry 1）
-- [ ] 2. Rust `state.rs`：章节/字数/六层/门禁摘要投影 + 单元测试 `deps: 1`
+- [x] 2. Rust `state.rs`：章节/字数/六层/门禁摘要投影 + 单元测试 `deps: 1`（entry 2）
 - [ ] 3. 1000 章 fixture + `overview_load` p95 基准 `deps: 2`
 - [ ] 4. 命令接线 + TS 类型 + Pinia store `deps: 2`
 - [ ] 5. 概览屏接真数据（空/正常/错误），1280/863 走查 `deps: 3,4`
 - [ ] 6. 批 3 进度回填并提交 `deps: 5`
 
 ## Entries
+
+## 2. Rust 读模型 state.rs
+
+- Saw: 本仓没有读模型；参考实现从 `立意.md` 判书根、从审计投影层状态、从 `versions/` 算每日字数。本仓书根是 `noval-book.json`，审计/门禁/版本还没实现。
+- Decided: 批 3 只做「磁盘能证明的」：章节/摘要/章纲计数、非空白字数、断档与摘要错位、六层按产物存在性给 `locked/in_progress`；审批态与门禁摘要留到批 4/5；`todayWords` 给 `null`，不伪造 0；全程只读。
+- Did: 新增 `src-tauri/src/state.rs`（`overview` + `Overview/Progress/LayerInfo/TodoItem`），`lib.rs` 挂 `mod state`；4 条测试（空书、断档/摘要错位、六层产物、扫描不改字节/mtime）。
+- Evidence: `cargo test --manifest-path src-tauri/Cargo.toml` → 19 passed；提交 `7082e47`（2 files, +339）。
+- Outcome: done。已知边界：L3 只数 `大纲/事件链/*.json`，不解析事件；字数按非空白字符，与参考实现同口径。
 
 ## 1. 批 2 文档跟进
 
