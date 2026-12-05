@@ -26,14 +26,22 @@
 - [x] 5d. B5d 回滚命令/UI：book_versions/book_rollback、写作页回滚按钮、真窗口回滚到上一版 | deps: 5c（entry 13）
 - [x] 6a. 权限矩阵/工具表：Agent 允许/拒绝、force 拒绝、审读方/作者边界 + 测试 | deps: 2（entry 9）
 - [x] 6b. 工具网关核心：actor 固定、权限拒绝、rejected 审计、未注册工具 | deps: 6a（entry 10）
-- [ ] 6c. 网关运行时/命令接入 + 物理隔离（worker/scratch/ACL）；wiring 门禁把 agent 模块记为 4 项 todo，棘轮禁止上调，需先用运行时接线消化 | deps: 6b
+- [x] 8a. B7a 编排规则：3 次被拒升级、切书取消、pending 永不当通过 + 测试 | deps: 6b（entry 15）
+- [ ] 8b. B7b 编排运行时接入网关/切书监听 + 真入口 | deps: 8a
 - [x] 7a. B6c 隔离策略层：路径归区 + Agent 稿件只读/scratch 读写 + 测试 | deps: 6b（entry 12）
 - [ ] 7b. B6d 物理隔离运行时：worker/scratch cwd/只读快照/OS ACL 探针 | deps: 7a
-- [~] 5e. B5e 保存中途杀进程恢复验证：CDP 无法在写事务中途 SIGKILL，且无外部审计可证；需人工或用可注入延时的测试钩子 | deps: 5d
 - [~] 5e. B5e 保存中途杀进程恢复验证：CDP 无法在写事务中途 SIGKILL，且无外部审计可证；需人工或用可注入延时的测试钩子 | deps: 5d
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 15. B7a 编排规则
+
+- Saw: 无编排层；Agent 被拒后无限重试、切书后旧 epoch 请求仍执行、pending 门禁冒充通过。
+- Decided: 先落纯函数规则：`afterToolCall` 累计被拒≥3 标记 escalated、成功清零；epoch 不一致标记 cancelled；`verdictPasses` 只认 pass，canFinalize 拒绝 pending。
+- Did: `orchestration.ts` + 2 条 Vitest（3 次被拒升级/成功清零、切书取消/pending 拒绝）。
+- Evidence: Vitest **40 passed**；build 通过。
+- Outcome: done（B7a 规则）。运行时接入网关/切书监听未做，B7 未完成。
 
 ## 14. B5e 杀进程验证：阻塞记录
 
