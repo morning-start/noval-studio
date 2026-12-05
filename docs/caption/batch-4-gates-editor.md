@@ -16,9 +16,17 @@
 - [x] 1. TS 门禁引擎 4×12 + pending 语义 + Vitest `deps: —`（entry 1）
 - [x] 2. Rust `read_managed` / `write_managed` 命令 + 冲突测试 `deps: —`（entry 2）
 - [x] 3. 编辑器视图：打开当前章、保存、409 两出口、stale 标记 `deps: 1,2`（entry 3）
-- [ ] 4. 批 4 文档回填并提交 `deps: 3`
+- [x] 4. 批 4 文档回填并提交 `deps: 3`（entry 4）
 
 ## Entries
+
+## 4. 批 4 回填
+
+- Saw: 五项标准都有证据；03/01/实现记录仍是批 3 状态；`git push` 仍连不上 GitHub。
+- Decided: 按事实更新 03 批 4、01 能力态（受管写入 wired、机械门禁 half）、实现记录；边界写清楚，不把「引擎存在」写成「校验器都通了」。
+- Did: 03 批 4 标完成（`544634c`）并写落地记录；01 统计 3 wired / 4 half / 9 missing；实现记录补批 4。
+- Evidence: `cargo test` 22、`bun run test` 9、`bun run build`、`bun run gate`（7 命令/7 调用）全绿；截图在 `assets/batch-4/`。
+- Outcome: done。推送仍阻塞：`github.com:443` 连接被重置，本地领先 origin 若干提交。
 
 ## 3. 编辑器保存与 409
 
