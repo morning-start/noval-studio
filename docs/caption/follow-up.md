@@ -24,11 +24,20 @@
 - [x] 5b. B5b 启动恢复命令：book_recover + 开书调用；真窗口临时文件被清 | deps: 5a（entry 8）
 - [ ] 5c. B5c 回滚新版本/杀进程真入口 | deps: 5b
 - [x] 6a. 权限矩阵/工具表：Agent 允许/拒绝、force 拒绝、审读方/作者边界 + 测试 | deps: 2（entry 9）
-- [ ] 6b. 工具网关：命令/actor 固定/拒绝审计/工具集=权限键集 | deps: 6a
+- [x] 6b. 工具网关核心：actor 固定、权限拒绝、rejected 审计、未注册工具 | deps: 6a（entry 10）
+- [ ] 6c. 网关运行时/命令接入 + 物理隔离（worker/scratch/ACL） | deps: 6b
 - [ ] 7. B6b 物理隔离：worker/scratch/只读快照 + 探针 | deps: 6
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 10. B6b 工具网关核心
+
+- Saw: 6a 只有纯权限函数，没有统一调用入口；拒绝不会留痕。
+- Decided: 先做可信网关纯模块：actor 由宿主传入，权限失败先写 rejected 再零调用；handler 未注册返回 E_ARGS；不接运行时命令。
+- Did: `gateway.ts` + 2 条 Vitest（Agent 写放行/定稿拒绝零调用、force/未注册拒绝）。
+- Evidence: Vitest **36 passed**；build 通过。
+- Outcome: done（6b 核心）。6c 运行时接入/命令/物理隔离未做，B6 未完成。
 
 ## 9. B6a 权限矩阵
 
