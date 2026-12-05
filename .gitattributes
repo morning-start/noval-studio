@@ -1,0 +1,10 @@
+# 统一文本换行为 LF，二进制文件不做转换
+* text=auto eol=lf
+*.rs text eol=lf
+*.ts text eol=lf
+*.vue text eol=lf
+*.json text eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary
