@@ -14,9 +14,17 @@
 
 - [x] 1. readiness 五项 + reportFreshness + Vitest `deps: —`（entry 1）
 - [x] 2. finalize 唯一入口（E_PERM / 单次 approve）+ Vitest `deps: 1`（entry 1，与 1 同文件同批测试）
-- [ ] 3. 批 5.1 文档回填并提交 `deps: 2`
+- [x] 3. 批 5.1 文档回填并提交 `deps: 2`（entry 2）
 
 ## Entries
+
+## 2. 批 5.1 回填
+
+- Saw: kernel + 测试完成；批 5 的完整范围还包含单章页、审计落盘、审读报告存储；03 仍写批 5 未开始。
+- Decided: 只回填已证明的 5.1，03 标「🟡 5.1 判据层完成；单章页/审计未做」，不冒充整批完成；01 定稿入口记 half。
+- Did: 03 加批 5.1 记录；01 定稿入口改 half、统计 3 wired / 5 half / 8 missing；实现记录补 5.1。
+- Evidence: `bun run test` 18 passed；`bun run build` 通过；`bun run gate` todo=0；提交 `e5f71f3`。
+- Outcome: done（5.1）。5.2 未做：磁盘输入、审计落盘、单章页；临时 keep 待删。
 
 ## 1. readiness + finalize 判据
 
