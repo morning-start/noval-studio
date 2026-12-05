@@ -21,6 +21,12 @@ export const ERROR_CODES = [
   "E_ARCHIVE_NO_VALUE",
   "E_NO_SHELF",
   "E_NO_BOOK",
+  "E_NO_LEDGER",
+  "E_SCHEMA",
+  "E_NO_GRAPH",
+  "E_BANNED",
+  "E_NO_GATE",
+  "E_GATE_UNKNOWN",
 ] as const;
 
 export const LAYERS = ["L0", "L1", "L2", "L3", "L4", "L5"] as const;

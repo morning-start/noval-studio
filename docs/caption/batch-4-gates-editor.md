@@ -1,0 +1,29 @@
+# Caption: 批 4 · 门禁 4×12 与编辑器保存
+
+- Task: 继续下一批——批 4：门禁引擎 4×12、编辑器保存/409 两出口、门禁 stale。
+- Criteria:
+  1. TS 门禁引擎按 4 主门 × 12 明细聚合；缺校验器/跑不了记 `pending`，pending 永不显示通过；Vitest 覆盖「全 pending」「缺一条」「fail 阻塞」。
+  2. Rust 暴露受管读写命令；错 revision 返回 `E_CONFLICT` 且字节不变；非活动书/旧 epoch 零字节。
+  3. 编辑器能打开活动书当前章、保存；409 给「载入磁盘版本」与「先放着」两个出口；保存后门禁标记 stale。
+  4. `cargo test`、`bun run test`、`bun run gate`、`bun run build` 全绿；1280/863 走查。
+  5. 批 4 文档回填。
+- Gate: 上述四条命令；门禁语义以 Vitest 用例为准；编辑器以真窗口/CDP 截图 + 保存/冲突实测为准。
+- Flow: changing code.
+- Approved: 用户 2026-12-05「继续」；批 4 范围已在上一轮说明。
+
+## Plan
+
+- [x] 1. TS 门禁引擎 4×12 + pending 语义 + Vitest `deps: —`（entry 1）
+- [ ] 2. Rust `read_managed` / `write_managed` 命令 + 冲突测试 `deps: —`
+- [ ] 3. 编辑器视图：打开当前章、保存、409 两出口、stale 标记 `deps: 1,2`
+- [ ] 4. 批 4 文档回填并提交 `deps: 3`
+
+## Entries
+
+## 1. 门禁引擎 4×12
+
+- Saw: 参考实现 `gates.js` 已有 4 主门/12 明细、pending 语义与 `gateFreshness`；本仓只有封闭集目录，没有判据。
+- Decided: 纯函数移植，不依赖 fs；缺校验器/跑不了记 pending；主门内全 pass 才算通过；新增 6 个校验器/快照错误码进封闭集；引擎导出暂时只有测试引用，先放 `keepExports`，批 4.3 编辑器接上后删除。
+- Did: 新增 `src/kernel/gates/index.ts`（`computeGateReport`、`gateFreshness`、4 主门聚合）与 5 条 Vitest；`closed-set.ts` 增 6 码并同步 01；`allowlist.json` 临时 keep 两个导出。
+- Evidence: `bun run test` 9 passed（门禁 5 + 目录 4）；`bun run build` 通过；`bun run gate` todo=0、封闭集 21 码。
+- Outcome: done。临时 keep 必须在批 3 项编辑器接上 `computeGateReport` 后移除。
