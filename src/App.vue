@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import ShelfView from "./views/ShelfView.vue";
+import OverviewView from "./views/OverviewView.vue";
+import { useOverviewStore } from "./stores/overview";
 import {
   appBoot,
   bookSwitch,
@@ -22,6 +24,8 @@ const selectedId = ref<string | null>(null);
 const state = ref<ViewState>("loading");
 const error = ref<BookError | null>(null);
 const appWindow = getCurrentWindow();
+const store = useOverviewStore();
+const view = ref<"shelf" | "overview">("shelf");
 
 watch(
   state,
@@ -59,6 +63,8 @@ async function openBook(id: string): Promise<void> {
     active.value = await bookSwitch(id);
     selectedId.value = id;
     state.value = "default";
+    view.value = "overview";
+    void store.load();
   } catch (e) {
     error.value = toBookError(e);
     state.value = "switchfail";
@@ -93,6 +99,19 @@ async function chooseShelfRoot(): Promise<void> {
   }
 }
 
+const overviewState = computed<"loading" | "ready" | "empty" | "error">(() => {
+  if (store.loading && !store.data) return "loading";
+  if (store.error && !store.data) return "error";
+  if (store.data && store.data.progress.chapters === 0) return "empty";
+  return "ready";
+});
+
+function openOverview(): void {
+  if (!active.value) return;
+  view.value = "overview";
+  void store.load();
+}
+
 function selectBook(id: string): void {
   selectedId.value = id;
 }
@@ -121,7 +140,7 @@ function toggleTheme(): void {
         <span class="brand-name">Noval Studio</span>
       </div>
       <div class="crumb">
-        <b>书架</b>
+        <b>{{ view === "shelf" ? "书架" : "概览" }}</b>
         <span class="sep">›</span>
         <span>本机</span>
         <span class="sep">›</span>
@@ -147,10 +166,10 @@ function toggleTheme(): void {
     </header>
 
     <nav class="rail" aria-label="模块">
-      <button class="rail-item is-on" type="button" aria-current="page" aria-label="书架" title="书架">
+      <button class="rail-item" :class="{ 'is-on': view === 'shelf' }" type="button" :aria-current="view === 'shelf' ? 'page' : undefined" aria-label="书架" title="书架" @click="view = 'shelf'">
         <svg class="i"><use href="/icons.svg#i-folder" /></svg>
       </button>
-      <button class="rail-item" type="button" aria-label="概览" title="概览（批 3 接入）" disabled>
+      <button class="rail-item" :class="{ 'is-on': view === 'overview' }" type="button" :aria-current="view === 'overview' ? 'page' : undefined" aria-label="概览" title="概览" :disabled="!active" @click="openOverview">
         <svg class="i"><use href="/icons.svg#i-overview" /></svg>
       </button>
       <button class="rail-item" type="button" aria-label="写作" title="写作（批 4 接入）" disabled>
@@ -167,6 +186,7 @@ function toggleTheme(): void {
     </nav>
 
     <ShelfView
+      v-if="view === 'shelf'"
       :books="books"
       :shelf-root="shelfRoot"
       :active="active"
@@ -177,6 +197,13 @@ function toggleTheme(): void {
       @open="openBook"
       @choose-root="chooseShelfRoot"
       @retry="retrySwitch"
+    />
+    <OverviewView
+      v-else
+      :data="store.data"
+      :state="overviewState"
+      :error="store.error"
+      @back="view = 'shelf'"
     />
   </div>
 </template>

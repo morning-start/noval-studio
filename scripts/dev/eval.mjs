@@ -7,6 +7,8 @@ const actions = {
   minimize: 'document.querySelector(".win-controls button").click()',
   maximize: 'document.querySelectorAll(".win-controls button")[1].click()',
   close: 'document.querySelector(".win-controls .close").click()',
+  "open-first": 'document.querySelectorAll(".sh-row")[0]?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))',
+  "open-second": 'document.querySelectorAll(".sh-row")[1]?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))',
 };
 const raw = process.argv[3] || "";
 const expression = actions[raw] || raw;
