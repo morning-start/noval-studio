@@ -27,10 +27,19 @@
 - [x] 6a. 权限矩阵/工具表：Agent 允许/拒绝、force 拒绝、审读方/作者边界 + 测试 | deps: 2（entry 9）
 - [x] 6b. 工具网关核心：actor 固定、权限拒绝、rejected 审计、未注册工具 | deps: 6a（entry 10）
 - [ ] 6c. 网关运行时/命令接入 + 物理隔离（worker/scratch/ACL） | deps: 6b
-- [ ] 7. B6b 物理隔离：worker/scratch/只读快照 + 探针 | deps: 6
+- [x] 7a. B6c 隔离策略层：路径归区 + Agent 稿件只读/scratch 读写 + 测试 | deps: 6b（entry 12）
+- [ ] 7b. B6d 物理隔离运行时：worker/scratch cwd/只读快照/OS ACL 探针 | deps: 7a
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 12. B6c 隔离策略层
+
+- Saw: 权限矩阵只管工具名，不管路径；Agent 拿到 `rel` 就能读写证据区/配置区。
+- Decided: 先落路径归区策略：稿件区 Agent 只读、scratch 可读写、证据/配置/暂存与穿越路径一律拒绝；OS 级 ACL 与 worker 留运行时批。
+- Did: `isolation.ts` + 2 条 Vitest（稿件读写、证据/配置/暂存拒绝、穿越归 unknown）。
+- Evidence: Vitest **38 passed**；`bun run build` 通过。中间死路：`replaceAll` 与隐式 any 在 tsconfig lib 下报错，改用 `split/join` 与显式类型。
+- Outcome: done（7a 策略层）。真 OS 隔离与 worker 未做，标未验证。
 
 ## 11. B5c 回滚后端
 
