@@ -17,9 +17,17 @@
 - [x] 3. 批 5.1 文档回填并提交 `deps: 2`（entry 2）
 - [x] 4. Rust `append_audit` 命令 + 单行/零写入测试 `deps: —`（entry 3）
 - [x] 5. 单章页：readiness 十项 + 定稿按钮；删四个临时 keep `deps: 4`（entry 4）
-- [ ] 6. 批 5.2 文档回填 `deps: 5`
+- [x] 6. 批 5.2 文档回填 `deps: 5`（entry 5）
 
 ## Entries
+
+## 5. 批 5.2 回填
+
+- Saw: 单章页与审计追加完成；03 仍只写 5.1；01 的最痛第二条仍写「判据不存在」。
+- Decided: 03 标 🟡 5.1/5.2 完成，明确「阶段/审读报告存储未接」；01 改最痛第二条；实现记录补 5.2。
+- Did: 03 加 5.2 记录与行状态；01 最痛第二条；实现记录第八节。
+- Evidence: `cargo test` 23、`bun run test` 18、`build`、`gate`（8 命令/8 调用）全绿；截图 `assets/batch-5/`；提交 `a7cdec8`。
+- Outcome: done（5.2）。整批 5 仍未完成：阶段状态机、审读报告存储、真实全绿路径未接。
 
 ## 4. 单章页与 keep 清理
 
