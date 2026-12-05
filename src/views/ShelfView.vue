@@ -17,6 +17,7 @@ const emit = defineEmits<{
   select: [id: string];
   open: [id: string];
   retry: [];
+  "choose-root": [];
 }>();
 
 const selected = computed(() => props.books.find((book) => book.id === props.selectedId) ?? null);
@@ -49,6 +50,7 @@ function openBook(book: ShelfBook): void {
           <span class="only-switch">{{ books.length }} 本 · 正在切书</span>
         </span>
         <span class="spacer"></span>
+        <button class="btn" type="button" @click="emit('choose-root')">选择目录</button>
         <button class="btn" type="button" disabled title="批 7 接入导入">导入书包</button>
         <button class="btn primary" type="button" disabled title="批 7 接入新建">新建书</button>
       </div>
@@ -137,10 +139,11 @@ function openBook(book: ShelfBook): void {
         <h2>书架是空的</h2>
         <p>新建一本书会落下清单和约定目录；导入则把已有的书包搬进来。两条路都不需要先建文件夹。</p>
         <div class="sh-act">
+          <button class="btn" type="button" @click="emit('choose-root')">选择目录</button>
           <button class="btn" type="button" disabled title="批 7 接入导入">导入书包</button>
           <button class="btn primary" type="button" disabled title="批 7 接入新建">新建书</button>
         </div>
-        <p class="sh-note">书架目录：{{ shelfRoot || "…" }}<br />新建与导入在批 7 接入；现在可以先把手里的书放进这个目录。</p>
+        <p class="sh-note">书架目录：{{ shelfRoot || "…" }}<br />新建与导入在批 7 接入；「选择目录」本次运行生效，重启回默认目录。</p>
       </div>
     </div>
   </main>

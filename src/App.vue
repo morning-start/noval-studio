@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { open } from "@tauri-apps/plugin-dialog";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import ShelfView from "./views/ShelfView.vue";
 import {
   appBoot,
@@ -19,6 +21,7 @@ const active = ref<ActiveInfo | null>(null);
 const selectedId = ref<string | null>(null);
 const state = ref<ViewState>("loading");
 const error = ref<BookError | null>(null);
+const appWindow = getCurrentWindow();
 
 watch(
   state,
@@ -62,6 +65,34 @@ async function openBook(id: string): Promise<void> {
   }
 }
 
+function minimizeWindow(): void {
+  void appWindow.minimize();
+}
+
+function toggleMaximize(): void {
+  void appWindow.toggleMaximize();
+}
+
+function closeWindow(): void {
+  void appWindow.close();
+}
+
+async function chooseShelfRoot(): Promise<void> {
+  try {
+    const picked = await open({ directory: true, multiple: false, title: "选择书架目录" });
+    if (!picked || Array.isArray(picked)) return;
+    const boot: BootInfo = await appBoot(picked);
+    books.value = boot.books;
+    shelfRoot.value = boot.shelfRoot;
+    active.value = boot.active;
+    selectedId.value = boot.books[0]?.id ?? null;
+    state.value = boot.books.length ? "default" : "empty";
+  } catch (e) {
+    error.value = toBookError(e);
+    state.value = "error";
+  }
+}
+
 function selectBook(id: string): void {
   selectedId.value = id;
 }
@@ -97,6 +128,11 @@ function toggleTheme(): void {
         <span class="num">{{ shelfRoot || "…" }}</span>
       </div>
       <div class="title-spacer"></div>
+      <div class="win-controls">
+        <button type="button" aria-label="最小化" @click="minimizeWindow"><svg class="i"><use href="/icons.svg#i-minus" /></svg></button>
+        <button type="button" aria-label="最大化" @click="toggleMaximize"><svg class="i"><use href="/icons.svg#i-file" /></svg></button>
+        <button class="close" type="button" aria-label="关闭" @click="closeWindow"><svg class="i"><use href="/icons.svg#i-x" /></svg></button>
+      </div>
       <div class="title-tools">
         <button class="icon-btn" type="button" title="搜索（批 6 接入）" disabled>
           <svg class="i"><use href="/icons.svg#i-search" /></svg>
@@ -139,6 +175,7 @@ function toggleTheme(): void {
       :error="error"
       @select="selectBook"
       @open="openBook"
+      @choose-root="chooseShelfRoot"
       @retry="retrySwitch"
     />
   </div>
@@ -156,10 +193,16 @@ function toggleTheme(): void {
 .crumb .num { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title-tools {
   position: absolute;
-  right: 8px;
+  right: 132px;
   top: 0;
   height: 100%;
   align-items: center;
   flex: none;
+}
+.win-controls {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
 }
 </style>

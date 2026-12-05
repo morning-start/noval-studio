@@ -1,0 +1,36 @@
+/* 窄窗口（约 1100 CSS px 以下）的降级：
+   设计稿按 1280 排；在 150% DPI 的小屏上窗口只有 ~860 CSS px，
+   先保证书目能读、按钮能点，检查器让位给主区。 */
+
+@media (max-width: 1100px) {
+  .inspector {
+    display: none;
+  }
+
+  .head-top {
+    flex-wrap: wrap;
+    row-gap: var(--s2);
+  }
+
+  .head-top .sub {
+    order: 3;
+  }
+
+  .head-bar .mono,
+  .head-bar .only-switch {
+    display: none;
+  }
+
+  .sh-row {
+    grid-template-columns: 44px minmax(0, 1fr) 18px;
+  }
+
+  .sh-row .sh-prog,
+  .sh-row .sh-st {
+    display: none;
+  }
+
+  .sh-scroll {
+    overflow-x: hidden;
+  }
+}

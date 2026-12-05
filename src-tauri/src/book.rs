@@ -67,7 +67,9 @@ pub fn open_book(root: impl AsRef<Path>) -> BookResult<OpenedBook> {
     let raw = fs::read_to_string(&manifest_path).map_err(|_| {
         BookError::new("E_NO_BOOK", "缺少 noval-book.json，不能作为书打开")
     })?;
-    let manifest: BookManifest = serde_json::from_str(&raw).map_err(|e| {
+    // Windows 记事本/PowerShell 5 会写 UTF-8 BOM；手改清单不该因此判坏。
+    let raw = raw.strip_prefix('\u{feff}').unwrap_or(&raw);
+    let manifest: BookManifest = serde_json::from_str(raw).map_err(|e| {
         BookError::new("E_NO_BOOK", format!("清单不是合法 JSON：{e}"))
     })?;
     if !manifest.format.starts_with("noval-book/") {
@@ -185,6 +187,16 @@ mod tests {
         let opened = open_book(&dir).expect("开书");
         assert_eq!(opened.manifest.title, "测试书");
         assert!(opened.manifest.format.starts_with("noval-book/"));
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn manifest_with_bom_is_accepted() {
+        let dir = temp_book();
+        let manifest = dir.join(MANIFEST_FILE);
+        let text = fs::read_to_string(&manifest).unwrap();
+        fs::write(&manifest, format!("\u{feff}{text}")).unwrap();
+        assert_eq!(open_book(&dir).unwrap().manifest.title, "测试书");
         fs::remove_dir_all(dir).ok();
     }
 

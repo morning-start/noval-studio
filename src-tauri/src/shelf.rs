@@ -105,6 +105,9 @@ impl AppState {
             .unwrap_or_else(default_shelf_root);
         fs::create_dir_all(&root).map_err(io_error)?;
         inner.shelf_root = root.canonicalize().map_err(io_error)?;
+        // 换书架根（含首次启动）回到“没有活动书”；旧 epoch 的写请求随之失效。
+        inner.active = None;
+        inner.epoch += 1;
         let books = scan_dir(&inner.shelf_root)?;
         let active = inner.active.as_ref().map(|book| active_info(book, inner.epoch));
         Ok(BootInfo {
@@ -288,6 +291,21 @@ mod tests {
             .unwrap_err();
         assert_eq!(err.code, "E_SWITCHING");
         assert!(back.epoch > first.epoch);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn rebooting_clears_active_book() {
+        let dir = shelf_with_two_books();
+        let state = AppState::new();
+        state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
+        let a = state.switch("A").unwrap();
+        let reborn = state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
+        assert!(reborn.active.is_none());
+        let err = state
+            .write_active("A", "章节/正文/第001章.md", "x", None, a.epoch)
+            .unwrap_err();
+        assert_eq!(err.code, "E_NOT_ACTIVE_BOOK");
         fs::remove_dir_all(dir).ok();
     }
 
