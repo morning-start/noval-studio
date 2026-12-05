@@ -17,13 +17,22 @@
 - [x] 1. B2 5.6b：7/9/11/12 校验器 + 单章页作者确认/风格/衔接输入 + 单测 | deps: 5.6a（entry 1）
 - [x] 2. B2 真入口：全输入 4/4→作者定稿写 1 条 approve；1280/863 截图；文档 | deps: 1（entry 2）
 - [x] 3. B3 搜索：1000 章线性搜索 + Ctrl+K + 空结果说明 + 不改盘测试 | deps: 2（entry 3）
-- [ ] 4. B4 书包：导出/inspect/原子导入/空壳拒绝 + 真入口 | deps: 3
+- [x] 4a. B4a 书包后端：zip 导出/inspect/暂存原子导入/空壳拒绝 + 测试 | deps: 3（entry 4）
+- [ ] 4b. B4b 书包命令/UI/真入口：导出→导入 revision 一致，1280/863 | deps: 4a
 - [ ] 5. B5 恢复：启动一致性/备份/回滚 + 杀进程测试 | deps: 4
 - [ ] 6. B6a 工具网关：权限矩阵/白名单/actor/拒绝审计 + 测试 | deps: 2
 - [ ] 7. B6b 物理隔离：worker/scratch/只读快照 + 探针 | deps: 6
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 4. B4a 书包后端
+
+- Saw: 无 `pack.rs`；导入/导出按钮 disabled；书目录无法搬走。
+- Decided: zip 只做搬运；导出排除缓存/versions/.git；inspect 先验清单与章数；导入先解到书架内暂存目录，校验清单后原子 rename；同名不覆盖。
+- Did: 新增 `pack.rs`（export/inspect/import），加 `zip = 2`；两条测试覆盖导出→inspect→导入回读与空 zip 拒绝。
+- Evidence: `cargo test` **39 passed**（pack 2 条）；Vitest 31；build；gate 15 命令。
+- Outcome: done（B4a 后端）。B4b 命令/UI/真入口未做，B4 未完成。
 
 ## 3. B3 搜索
 
