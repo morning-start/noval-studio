@@ -35,9 +35,17 @@
 - [x] 21. Agent 隔离与权限设计（信任区/工具表/物理隔离）`deps: —`（entry 17）
 - [x] 22. 章纲解析 + 1/2/3/4/5/6/8/10 校验器 + Vitest `deps: —`（entry 18）
 - [x] 23. 单章页跑门禁接真实 outline/env（不再永远 null/{}）`deps: 22`（entry 18）
-- [ ] 24. 5.6a 文档回填 `deps: 23`
+- [x] 24. 5.6a 文档回填 `deps: 23`（entry 19）
 
 ## Entries
+
+## 19. 5.6a 回填
+
+- Saw: 8 项校验器接通，示例书 items 8/12、主门 1/4、pending 只剩 7/9/11/12；03/01/实现记录仍写 12 项未接。
+- Decided: 03 批 4 改 🟡（引擎/编辑器完成，校验器 8/12 在 5.6a 继续）；01 机械门禁改一半；实现记录补 5.6a。
+- Did: 03 行/记录；01 能力态；实现记录第十三节与统计 31/28/13。
+- Evidence: `cargo test` 31、`bun run test` 28、`build`、`gate` 13 命令全绿；截图 `assets/batch-5/chapter-validators-*`。
+- Outcome: done（5.6a）。主门仍 1/4；5.6b 接 7/9/11/12 后才可能 4/4。
 
 ## 18. 5.6a 八项校验器
 
