@@ -238,6 +238,17 @@ impl AppState {
         crate::state::overview(&active.root)
     }
 
+    pub fn pack_export(&self, path: &str) -> BookResult<crate::pack::PackInfo> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        let active = inner.active.as_ref().ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        crate::pack::export(&active.root, Path::new(path))
+    }
+
+    pub fn pack_import(&self, path: &str) -> BookResult<crate::pack::PackInfo> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        crate::pack::import(Path::new(path), &inner.shelf_root)
+    }
+
     /// 只读搜索活动书；不建索引、不写文件。
     pub fn search(&self, query: &str, limit: usize) -> BookResult<Vec<crate::search::SearchHit>> {
         let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;

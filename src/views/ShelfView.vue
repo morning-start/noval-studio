@@ -23,6 +23,8 @@ const emit = defineEmits<{
   "create-book": [title: string];
   "open-create": [];
   "close-create": [];
+  "import-pack": [];
+  "export-pack": [];
 }>();
 
 const createOpen = ref(false);
@@ -76,7 +78,7 @@ function openBook(book: ShelfBook): void {
         </span>
         <span class="spacer"></span>
         <button class="btn" type="button" @click="emit('choose-root')">选择目录</button>
-        <button class="btn" type="button" disabled title="批 7 接入导入">导入书包</button>
+        <button class="btn" type="button" @click="emit('import-pack')">导入书包</button>
         <button class="btn primary" type="button" @click="openCreate">新建书</button>
       </div>
       <div class="head-bar">
@@ -165,7 +167,7 @@ function openBook(book: ShelfBook): void {
         <p>新建一本书会落下清单和约定目录；导入则把已有的书包搬进来。两条路都不需要先建文件夹。</p>
         <div class="sh-act">
           <button class="btn" type="button" @click="emit('choose-root')">选择目录</button>
-          <button class="btn" type="button" disabled title="批 7 接入导入">导入书包</button>
+          <button class="btn" type="button" @click="emit('import-pack')">导入书包</button>
           <button class="btn primary" type="button" @click="openCreate">新建书</button>
         </div>
         <p class="sh-note">书架目录：{{ shelfRoot || "…" }}<br />新建与导入在批 7 接入；「选择目录」本次运行生效，重启回默认目录。</p>
@@ -182,7 +184,7 @@ function openBook(book: ShelfBook): void {
           <button class="btn primary" type="button" :disabled="!selected.hasManifest || state === 'switching'" @click="openBook(selected)">
             {{ !selected.hasManifest ? "缺清单，只读" : "打开这本书" }}
           </button>
-          <button class="btn" type="button" disabled title="批 7 接入导出">导出书包</button>
+          <button class="btn" type="button" @click="emit('export-pack')">导出书包</button>
         </div>
         <p class="sh-hint">
           打开 = 切书。切书会先等在途写入结束，另一本不会被动到；失败时活动书不变。

@@ -18,13 +18,22 @@
 - [x] 2. B2 真入口：全输入 4/4→作者定稿写 1 条 approve；1280/863 截图；文档 | deps: 1（entry 2）
 - [x] 3. B3 搜索：1000 章线性搜索 + Ctrl+K + 空结果说明 + 不改盘测试 | deps: 2（entry 3）
 - [x] 4a. B4a 书包后端：zip 导出/inspect/暂存原子导入/空壳拒绝 + 测试 | deps: 3（entry 4）
-- [ ] 4b. B4b 书包命令/UI/真入口：导出→导入 revision 一致，1280/863 | deps: 4a
+- [x] 4b. B4b 书包命令/UI：pack_export/import/inspect、ShelfView 按钮、文件对话框 | deps: 4a（entry 5）
+- [ ] 4c. B4c 真入口：导出→导入 revision 一致，1280/863 | deps: 4b
 - [ ] 5. B5 恢复：启动一致性/备份/回滚 + 杀进程测试 | deps: 4
 - [ ] 6. B6a 工具网关：权限矩阵/白名单/actor/拒绝审计 + 测试 | deps: 2
 - [ ] 7. B6b 物理隔离：worker/scratch/只读快照 + 探针 | deps: 6
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 5. B4b 书包命令/UI
+
+- Saw: pack 后端有测试但无命令；导入/导出按钮仍 disabled。
+- Decided: 加 pack 三命令与 API；ShelfView 启用按钮并 emit，App 用系统文件对话框选路径；导入后重扫书架，失败显示错误。
+- Did: `pack_export/pack_import/pack_inspect`；`PackInfo` API；ShelfView 两处导入/导出发射；App importPack/exportPack；gate 18 命令 / 18 调用。
+- Evidence: `bun run build`；`bun run gate` 18 命令全绿；cargo 39、Vitest 31（上一轮）。
+- Outcome: done（B4b 代码）。B4c 真入口未点，尚未完成 B4。
 
 ## 4. B4a 书包后端
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import ShelfView from "./views/ShelfView.vue";
 import OverviewView from "./views/OverviewView.vue";
@@ -12,6 +12,8 @@ import {
   appBoot,
   bookCreate,
   bookSwitch,
+  packExport,
+  packImport,
   shelfScan,
   toBookError,
   type ActiveInfo,
@@ -111,6 +113,31 @@ async function createBook(title: string): Promise<void> {
 
 function clearCreateError(): void {
   createError.value = null;
+}
+
+async function importPack(): Promise<void> {
+  const picked = await open({ multiple: false, filters: [{ name: "Noval 书包", extensions: ["zip"] }] });
+  if (!picked || Array.isArray(picked)) return;
+  try {
+    await packImport(picked);
+    books.value = await shelfScan();
+    state.value = books.value.length ? "default" : "empty";
+  } catch (e) {
+    error.value = toBookError(e);
+    state.value = "error";
+  }
+}
+
+async function exportPack(): Promise<void> {
+  if (!active.value) return;
+  const path = await save({ defaultPath: active.value.title + ".noval.zip", filters: [{ name: "Noval 书包", extensions: ["zip"] }] });
+  if (!path) return;
+  try {
+    await packExport(path);
+  } catch (e) {
+    error.value = toBookError(e);
+    state.value = "error";
+  }
 }
 
 function openSearchHit(chapter: number): void {
@@ -261,6 +288,8 @@ function toggleTheme(): void {
       @select="selectBook"
       @open="openBook"
       @create-book="createBook"
+      @import-pack="importPack"
+      @export-pack="exportPack"
       @open-create="clearCreateError"
       @close-create="clearCreateError"
       @choose-root="chooseShelfRoot"

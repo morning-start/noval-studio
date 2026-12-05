@@ -6,6 +6,7 @@ use crate::gate::GateOutcome;
 use crate::phase::PhaseLayer;
 use crate::review::ReviewOutcome;
 use crate::search::SearchHit;
+use crate::pack::{self, PackInfo};
 use crate::shelf::{ActiveInfo, AppState, AuditOutcome, BootInfo, ReadOutcome, ShelfBook, WriteOutcome};
 use crate::state::Overview;
 use tauri::State;
@@ -40,6 +41,21 @@ pub fn book_search(
     limit: Option<usize>,
 ) -> Result<Vec<SearchHit>, BookError> {
     state.search(&query, limit.unwrap_or(20))
+}
+
+#[tauri::command]
+pub fn pack_export(state: State<'_, AppState>, path: String) -> Result<PackInfo, BookError> {
+    state.pack_export(&path)
+}
+
+#[tauri::command]
+pub fn pack_import(state: State<'_, AppState>, path: String) -> Result<PackInfo, BookError> {
+    state.pack_import(&path)
+}
+
+#[tauri::command]
+pub fn pack_inspect(path: String) -> Result<PackInfo, BookError> {
+    pack::inspect(std::path::Path::new(&path))
 }
 
 #[tauri::command]

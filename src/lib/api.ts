@@ -52,6 +52,20 @@ export function bookCreate(title: string): Promise<ActiveInfo> {
   return invoke<ActiveInfo>("book_create", { title });
 }
 
+export type PackInfo = { title: string; chapters: number; files: number };
+
+export function packExport(path: string): Promise<PackInfo> {
+  return invoke<PackInfo>("pack_export", { path });
+}
+
+export function packImport(path: string): Promise<PackInfo> {
+  return invoke<PackInfo>("pack_import", { path });
+}
+
+export function packInspect(path: string): Promise<PackInfo> {
+  return invoke<PackInfo>("pack_inspect", { path });
+}
+
 export type SearchHit = {
   chapter: number;
   kind: string;
