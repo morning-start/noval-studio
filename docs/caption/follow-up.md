@@ -23,11 +23,20 @@
 - [x] 5a. B5a 恢复后端：清理崩溃临时文件 + 清单/正文保留测试 | deps: 4（entry 7）
 - [x] 5b. B5b 启动恢复命令：book_recover + 开书调用；真窗口临时文件被清 | deps: 5a（entry 8）
 - [ ] 5c. B5c 回滚新版本/杀进程真入口 | deps: 5b
-- [ ] 6. B6a 工具网关：权限矩阵/白名单/actor/拒绝审计 + 测试 | deps: 2
+- [x] 6a. 权限矩阵/工具表：Agent 允许/拒绝、force 拒绝、审读方/作者边界 + 测试 | deps: 2（entry 9）
+- [ ] 6b. 工具网关：命令/actor 固定/拒绝审计/工具集=权限键集 | deps: 6a
 - [ ] 7. B6b 物理隔离：worker/scratch/只读快照 + 探针 | deps: 6
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 9. B6a 权限矩阵
+
+- Saw: 无 Agent 权限模块；13/19 个命令全对 UI 开放，Agent 定稿/切书/书包没有代码级拒绝。
+- Decided: 先落纯函数矩阵与工具表：Agent 只允许读 + L1–L5/账本写 + run_gate；定稿/审批/切书/书包/审读/审计/force 全部 E_PERM；审读方只读写审读。
+- Did: `src/kernel/agent/permissions.ts` + 3 条 Vitest；未接运行时网关。
+- Evidence: Vitest **34 passed**；build 通过。
+- Outcome: done（6a 矩阵）。6b 网关/actor/拒绝审计未做，B6 未完成。
 
 ## 8. B5b 启动恢复
 
