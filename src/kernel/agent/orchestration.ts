@@ -28,7 +28,7 @@ export function afterToolCall(
 }
 
 /** 门禁/readiness 判定：只有 pass 算通过；pending 一律不算。 */
-export function verdictPasses(verdict: "pass" | "fail" | "pending"): boolean {
+function verdictPasses(verdict: "pass" | "fail" | "pending"): boolean {
   return verdict === "pass";
 }
 

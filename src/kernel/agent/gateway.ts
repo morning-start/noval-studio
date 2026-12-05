@@ -1,6 +1,14 @@
 import { canUse, type Actor, type Tool } from "./permissions";
+import { canAgentAccess } from "./isolation";
 
-export type ToolRequest = { tool: Tool; args?: Record<string, unknown>; force?: boolean };
+export type ToolRequest = {
+  tool: Tool;
+  args?: Record<string, unknown>;
+  force?: boolean;
+  /** 请求要碰的书内相对路径；给了就先过路径归区，再谈工具权限。 */
+  path?: string;
+  write?: boolean;
+};
 export type ToolHandler = (args: Record<string, unknown>) => unknown;
 export type GatewayResult =
   | { ok: true; data: unknown }
@@ -20,6 +28,13 @@ export function dispatchTool(
   handlers: Partial<Record<Tool, ToolHandler>>,
   audit: GatewayAudit = () => {},
 ): GatewayResult {
+  if (request.path !== undefined) {
+    const zoneCheck = canAgentAccess(request.path, request.write ? "write" : "read");
+    if (!zoneCheck) {
+      audit({ actor, tool: request.tool, action: "rejected", reason: "路径不在该角色的可访问区" });
+      return { ok: false, code: "E_PERM", message: "路径不可访问：" + request.path };
+    }
+  }
   const permission = canUse(actor, request.tool, { force: request.force });
   if (!permission.ok) {
     audit({ actor, tool: request.tool, action: "rejected", reason: permission.message });

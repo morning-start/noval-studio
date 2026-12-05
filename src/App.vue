@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { dispatchTool, type GatewayResult } from "./kernel/agent/gateway";
+import { afterToolCall, canFinalize, initialOrchestration, type OrchestrationState } from "./kernel/agent/orchestration";
+import { appendAudit, bookActive } from "./lib/api";
+import type { Tool } from "./kernel/agent/permissions";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import ShelfView from "./views/ShelfView.vue";
 import OverviewView from "./views/OverviewView.vue";
@@ -62,6 +66,10 @@ onBeforeUnmount(() => {
 
 onMounted(async () => {
   window.addEventListener("keydown", onGlobalKey);
+  // Agent 网关的唯一运行时入口：调试台与后续 worker 都从这里进来。
+  (window as unknown as Record<string, unknown>).__novalAgentTool = runAgentTool;
+  // 定稿按钮的运行时判据也来自编排层：pending 永不当通过。
+  (window as unknown as Record<string, unknown>).__novalCanFinalize = canFinalize;
   try {
     const boot: BootInfo = await appBoot();
     books.value = boot.books;
@@ -115,6 +123,33 @@ async function createBook(title: string): Promise<void> {
 
 function clearCreateError(): void {
   createError.value = null;
+}
+
+const orchestration = ref<OrchestrationState>(initialOrchestration(0));
+
+/** Agent 的唯一入口：网关判权 → 编排判定 → 拒绝也留审计。 */
+async function runAgentTool(tool: Tool, path?: string, write = false): Promise<GatewayResult> {
+  const activeBook = active.value;
+  const current = activeBook ? (await bookActive())?.epoch ?? 0 : 0;
+  const result = dispatchTool("agent", { tool, path, write }, {});
+  if (activeBook) {
+    orchestration.value = afterToolCall(orchestration.value, result, current);
+  }
+  if (!result.ok) {
+    try {
+      await appendAudit(activeBook?.id ?? "", activeBook?.epoch ?? 0, {
+        action: "reject",
+        actor: "agent",
+        kind: "tool",
+        layer: tool,
+        reason: result.message,
+        at: Date.now(),
+      });
+    } catch {
+      // 没有活动书时无法落审计：不吞掉原错误，只放弃这条记录。
+    }
+  }
+  return result;
 }
 
 async function importPack(): Promise<void> {

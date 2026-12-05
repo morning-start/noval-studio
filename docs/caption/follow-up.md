@@ -31,12 +31,20 @@
 - [x] 7a. B6c 隔离策略层：路径归区 + Agent 稿件只读/scratch 读写 + 测试 | deps: 6b（entry 12）
 - [x] 7b. B6d 物理隔离：worker 工作区在书外、只读稿件快照 7 文件、写快照被 OS 拒绝 | deps: 7a（entry 17）
 - [ ] 7c. B6e OS 账户级 ACL 与独立进程沙箱：需要系统账户/AppContainer，本轮未做 | deps: 7b
-- [ ] 6c. 网关运行时接线：把 dispatchTool 接到命令层，消化 wiring 4 项 agent todo | deps: 6b,7a
+- [x] 6c. 网关运行时接线：dispatchTool 加路径归区、App 接 `__novalAgentTool`、拒绝落审计、wiring todo 0 | deps: 6b,7a（entry 18）
 - [x] 8c. B7c 旧 epoch 拒写探针：真窗口 invoke 旧 epoch 写被 E_SWITCHING 拒绝、正文未变 | deps: 8b（entry 16）
 - [~] 5e. B5e 保存中途杀进程恢复验证：CDP 无法在写事务中途 SIGKILL，且无外部审计可证；需人工或用可注入延时的测试钩子 | deps: 5d
 - [~] 8. B7 编排运行时：8a 规则/8b 监听/8c 探针已绿，剩「网关→编排→视图」接线，被 7b 隔离运行时挡住（Agent 无 cwd 就不存在可接的运行时） | deps: 7
 
 ## Entries
+
+## 18. B6d 网关运行时接线
+
+- Saw: 网关只有单元测试；`finalize` 这类动作对任何调用者都开着，Agent 没有任何真实入口；wiring 门禁记着 4 项 agent todo。
+- Decided: 网关增加路径归区再判工具权；App 暴露唯一运行时入口 `window.__novalAgentTool`；拒绝先写 `追踪/audit.jsonl` 再返回；把 `verdictPasses` 收成私有、`canFinalize` 接运行时判据，让 wiring todo 归零而不是抬高棘轮。
+- Did: gateway 路径检查 + 2 条 Vitest；App `runAgentTool`（读 book_active 校准 epoch → dispatchTool → afterToolCall → 拒绝落审计）；`__novalCanFinalize` 暴露。
+- Evidence: 真窗口 `__novalAgentTool('finalize')` 返回 `E_PERM · Agent 不能调用 finalize`；`read_chapter('审读/报告.json')` 返回 `E_PERM · 路径不可访问`；审计新增 2 条 `action: reject, actor: agent`。Vitest 43、build、gate **todo=0 / maxTodo=0**、22 命令全绿。
+- Outcome: done（6c）。**未做**：审计行中文在 Windows 上落盘显示为乱码（`append_audit` 既有编码行为，未改）；Agent 仍无模型循环，只有工具入口。
 
 ## 17. B6d/B6e 物理隔离运行时
 
