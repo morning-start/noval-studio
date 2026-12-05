@@ -1,0 +1,194 @@
+﻿
+/* 鏈睆鐙湁锛氫功鐩 / 绌轰功鏋?/ 鍧忓寘鎻愮ず銆?   涔︽灦鏄€屼功銆嶈繖涓€灞傦紝涓嶆槸绔犺妭鍒楄〃锛屾墍浠ユ病鏈変晶鏍忥紝涓绘爮鎷挎弧銆?*/
+
+.sh-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* 涔︾洰锛氫竴琛屼竴鏈紝涔﹁剨鍦ㄥ乏锛岃繘搴﹀湪涓紝鐘舵€佸湪鍙炽€?   涓€鐧炬湰鏃惰繖閲屾槸涓€鏉¤兘鎵殑鍒楄〃锛屼笉鏄竴鍦伴潰鏉裤€?*/
+.sh-list { display: flex; flex-direction: column; padding: var(--s3) var(--s5) var(--s12); }
+.sh-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 128px 104px 96px 18px;
+  align-items: center;
+  gap: var(--s3);
+  padding: 10px var(--s2);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms, transform 120ms;
+}
+.sh-row:active { transform: translateY(1px); }
+.sh-row:hover { background: var(--surface-2); }
+.sh-row[aria-current="true"] { background: var(--surface-3); }
+.sh-row[aria-current="true"] .sh-name { color: var(--text); }
+.sh-cover {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 60px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-xs);
+  background: var(--bg-deep);
+  font-family: var(--font-serif);
+  font-size: var(--fs-20);
+  line-height: 1;
+  color: var(--text-3);
+}
+.sh-row.is-active .sh-cover { border-color: var(--accent-line); color: var(--accent); }
+.sh-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sh-name { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-13); font-weight: 600; color: var(--text-2); min-width: 0; }
+.sh-name .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-sub { font-size: var(--fs-11); color: var(--muted-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-prog { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.sh-prog .bar { height: 2px; }
+.sh-prog.no-bar .bar { display: none; }
+.sh-prog span { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); white-space: nowrap; }
+.sh-st { display: flex; align-items: center; gap: 5px; font-size: var(--fs-11); color: var(--muted-2); white-space: nowrap; }
+.sh-go { color: var(--muted-2); display: grid; place-items: center; }
+.sh-row:hover .sh-go { color: var(--accent); }
+.sh-go .i { width: 14px; height: 14px; }
+
+/* 鍧忓寘锛氬鍏ュけ璐ュ彧鎶ヨ繖涓€娆★紝涔︽灦涓€琛屼笉灏?*/
+.sh-err {
+  display: none;
+  align-items: flex-start;
+  gap: var(--s3);
+  margin: var(--s4) var(--s5) 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--bad-line);
+  border-left: 2px solid var(--bad);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: var(--bad-dim);
+}
+.sh-err .i { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--bad); }
+.sh-err-b { min-width: 0; font-size: var(--fs-12); line-height: 1.65; color: var(--text-3); }
+.sh-err-b b { color: var(--text); font-weight: 600; }
+.sh-err-b .code { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--bad); }
+.sh-err-b p { margin: 4px 0 0; font-size: var(--fs-11); color: var(--muted); }
+.sh-err-list {
+  margin: var(--s2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  line-height: 1.6;
+  color: var(--muted-2);
+}
+.sh-err-list li { display: flex; gap: var(--s2); }
+.sh-err-list li span:first-child { min-width: 132px; color: var(--text-3); }
+.sh-err .btn { margin-left: auto; flex: none; }
+.sh-err-x { flex: none; width: 26px; height: 26px; }
+
+/* 绌轰功鏋讹細涓嶆槸绌虹櫧椤碉紝鏄笁鏉″嚭鍙?*/
+.sh-empty {
+  display: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  max-width: 560px;
+  padding: var(--s8) var(--s5) var(--s10);
+}
+.sh-empty .ico {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--s2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  color: var(--muted-2);
+}
+.sh-empty .ico .i { width: 20px; height: 20px; }
+.sh-empty h2 { margin: 0; font-family: var(--font-serif); font-size: var(--fs-20); font-weight: 600; color: var(--text); }
+.sh-empty p { margin: 0; max-width: 42ch; font-size: var(--fs-13); line-height: 1.75; color: var(--muted); }
+.sh-empty .sh-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s3); }
+.sh-empty .sh-note { margin-top: var(--s4); font-family: var(--font-mono); font-size: var(--fs-11); line-height: 1.7; color: var(--muted-2); }
+.sh-empty a.link { display: inline-flex; align-items: center; min-height: 24px; padding: 0 2px; color: var(--accent); font-size: var(--fs-12); text-decoration: none; }
+.sh-empty a.link:hover { text-decoration: underline; }
+
+/* 鍒囦功涓細涓€鏉¤繘搴︽潯 + 琚喕缁撶殑涔︾洰锛涗笉鏄伄缃╁脊绐?*/
+.sh-switch {
+  display: none;
+  align-items: flex-start;
+  gap: var(--s3);
+  margin: var(--s4) var(--s5) 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-sm);
+  background: var(--accent-dim);
+}
+[data-state="switching"] .sh-switch { display: flex; }
+.sh-switch .i { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--accent); }
+.sh-switch b { font-size: var(--fs-12); font-weight: 600; color: var(--text); }
+.sh-switch ol { list-style: none; margin: var(--s2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); }
+.sh-switch li { display: flex; align-items: baseline; gap: 6px; font-size: var(--fs-11); color: var(--muted); }
+.sh-switch li .n { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+.sh-switch li.is-done { color: var(--ok); }
+.sh-switch li.is-done .n { color: var(--ok); }
+.sh-switch .chip { margin-left: auto; flex: none; }
+[data-state="switching"] .sh-row { pointer-events: none; cursor: default; }
+[data-state="switching"] .sh-row[data-book="fog"] { background: var(--surface-2); }
+.sh-switch-card { display: none; }
+[data-state="switching"] .sh-switch-card { display: block; }
+[data-state="switching"] .inspect-body > .sect:not(.sh-switch-card) { display: none; }
+.only-switch { display: none; }
+[data-state="switching"] .only-switch { display: inline-flex; align-items: center; gap: 5px; }
+.statusbar .only-switch { display: none; }
+[data-state="switching"] .statusbar .only-switch { display: inline-flex; align-items: center; gap: 5px; }
+[data-state="switching"] .head-top .only-full { display: none; }
+[data-state="switching"] .sb-book { display: none; }
+[data-state="switching"] .sb-sel { display: none; }
+
+/* 鍒囦功澶辫触锛氭寚閽堟病鏈夊仠鍦ㄤ腑闂存€侊紱涔︽灦涓庢椿鍔ㄤ功閮戒笉鍙?*/
+.sh-fail {
+  display: none;
+  align-items: flex-start;
+  gap: var(--s3);
+  margin: var(--s4) var(--s5) 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--bad-line);
+  border-left: 2px solid var(--bad);
+  border-radius: var(--r-md);
+  background: var(--bad-dim);
+}
+[data-state="switchfail"] .sh-fail { display: flex; }
+.sh-fail .i { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--bad); }
+.sh-fail b { font-size: var(--fs-12); color: var(--text); }
+.sh-fail p { margin: 3px 0 0; max-width: 56ch; font-size: var(--fs-11); line-height: 1.65; color: var(--muted); }
+.sh-fail .spacer { flex: 1; }
+.sh-fail-card { display: none; }
+[data-state="switchfail"] .sh-fail-card { display: block; }
+[data-state="switchfail"] .inspect-body > .sect:not(.sh-fail-card) { display: none; }
+.statusbar .only-fail { display: none; }
+[data-state="switchfail"] .statusbar .only-fail { display: inline-flex; align-items: center; gap: 5px; }
+[data-state="switchfail"] .sb-book,
+[data-state="switchfail"] .sb-sel { display: none; }
+
+/* 澶撮儴璁℃暟鎸夌姸鎬佹崲锛屼笉鍐欎袱浠芥爣棰?*/
+.only-empty { display: none; }
+.head-bar .only-full { display: inline-flex; align-items: center; gap: var(--s2); }
+[data-state="empty"] .only-full { display: none; }
+[data-state="empty"] .only-empty { display: inline; }
+[data-state="empty"] .head-bar .only-empty { display: inline-flex; align-items: center; gap: var(--s2); }
+[data-state="empty"] .sh-list { display: none; }
+[data-state="empty"] .sh-empty { display: flex; margin: 0 auto; align-items: center; text-align: center; }
+[data-state="empty"] .inspector { display: none; }
+[data-state="badpack"] .sh-err { display: flex; }
+.statusbar .only-empty { display: none; }
+[data-state="empty"] .statusbar .only-full { display: none; }
+[data-state="empty"] .statusbar .only-empty { display: inline-flex; align-items: center; gap: 5px; }
+[data-state="empty"] .statusbar .sb-sel { display: none; }
+
+/* 鍙虫爮锛氶€変腑椤?*/
+.sh-title { margin: 0; font-family: var(--font-serif); font-size: var(--fs-20); font-weight: 600; color: var(--text); }
+.sh-title-sub { margin: 3px 0 0; font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+.sh-acts { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s4); }
+.sh-acts .btn { justify-content: center; }
+.sh-hint { margin: var(--s2) 0 0; font-size: var(--fs-11); line-height: 1.65; color: var(--muted-2); }
+

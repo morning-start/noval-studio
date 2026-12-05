@@ -1,0 +1,53 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type ShelfBook = {
+  id: string;
+  name: string;
+  hasManifest: boolean;
+  status: "ok" | "missing-manifest" | "blocked";
+  chapterCount: number;
+  words: number;
+  revision: string | null;
+};
+
+export type ActiveInfo = {
+  id: string;
+  title: string;
+  epoch: number;
+};
+
+export type BootInfo = {
+  shelfRoot: string;
+  books: ShelfBook[];
+  active: ActiveInfo | null;
+};
+
+export type BookError = {
+  code: string;
+  message: string;
+};
+
+export function toBookError(error: unknown): BookError {
+  if (typeof error === "object" && error !== null && "code" in error && "message" in error) {
+    const value = error as { code: unknown; message: unknown };
+    return { code: String(value.code), message: String(value.message) };
+  }
+  return { code: "E_IO", message: String(error) };
+}
+
+/** 启动：确定书架根、扫描、返回活动书（重启后为空）。 */
+export function appBoot(shelfRoot?: string): Promise<BootInfo> {
+  return invoke<BootInfo>("app_boot", shelfRoot ? { shelfRoot } : {});
+}
+
+export function shelfScan(): Promise<ShelfBook[]> {
+  return invoke<ShelfBook[]>("shelf_scan");
+}
+
+export function bookSwitch(id: string): Promise<ActiveInfo> {
+  return invoke<ActiveInfo>("book_switch", { id });
+}
+
+export function bookActive(): Promise<ActiveInfo | null> {
+  return invoke<ActiveInfo | null>("book_active");
+}

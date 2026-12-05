@@ -1,160 +1,165 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { invoke } from "@tauri-apps/api/core";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import ShelfView from "./views/ShelfView.vue";
+import {
+  appBoot,
+  bookSwitch,
+  toBookError,
+  type ActiveInfo,
+  type BookError,
+  type BootInfo,
+  type ShelfBook,
+} from "./lib/api";
 
-const greetMsg = ref("");
-const name = ref("");
+export type ViewState = "loading" | "default" | "empty" | "switching" | "switchfail" | "error";
 
-async function greet() {
-  // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-  greetMsg.value = await invoke("greet", { name: name.value });
+const books = ref<ShelfBook[]>([]);
+const shelfRoot = ref("");
+const active = ref<ActiveInfo | null>(null);
+const selectedId = ref<string | null>(null);
+const state = ref<ViewState>("loading");
+const error = ref<BookError | null>(null);
+
+watch(
+  state,
+  (value) => {
+    document.documentElement.dataset.state = value;
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  delete document.documentElement.dataset.state;
+});
+
+onMounted(async () => {
+  try {
+    const boot: BootInfo = await appBoot();
+    books.value = boot.books;
+    shelfRoot.value = boot.shelfRoot;
+    active.value = boot.active;
+    selectedId.value = boot.active?.id ?? boot.books[0]?.id ?? null;
+    state.value = boot.books.length ? "default" : "empty";
+
+  } catch (e) {
+    error.value = toBookError(e);
+    state.value = "error";
+  }
+});
+
+async function openBook(id: string): Promise<void> {
+  if (state.value === "switching") return;
+  const book = books.value.find((item) => item.id === id);
+  if (!book || !book.hasManifest) return;
+  state.value = "switching";
+  try {
+    active.value = await bookSwitch(id);
+    selectedId.value = id;
+    state.value = "default";
+  } catch (e) {
+    error.value = toBookError(e);
+    state.value = "switchfail";
+  }
+}
+
+function selectBook(id: string): void {
+  selectedId.value = id;
+}
+
+function retrySwitch(): void {
+  if (selectedId.value) void openBook(selectedId.value);
+}
+
+function toggleTheme(): void {
+  const root = document.documentElement;
+  const next = root.dataset.theme === "light" ? "dark" : "light";
+  root.dataset.theme = next;
+  try {
+    localStorage.setItem("noval:theme", next);
+  } catch {
+    /* 无痕模式：只改当前窗口 */
+  }
 }
 </script>
 
 <template>
-  <main class="container">
-    <h1>Welcome to Tauri + Vue</h1>
+  <div class="app">
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="brand">
+        <svg class="i"><use href="/icons.svg#i-logo" /></svg>
+        <span class="brand-name">Noval Studio</span>
+      </div>
+      <div class="crumb">
+        <b>书架</b>
+        <span class="sep">›</span>
+        <span>本机</span>
+        <span class="sep">›</span>
+        <span class="num">{{ shelfRoot || "…" }}</span>
+      </div>
+      <div class="title-spacer"></div>
+      <div class="title-tools">
+        <button class="icon-btn" type="button" title="搜索（批 6 接入）" disabled>
+          <svg class="i"><use href="/icons.svg#i-search" /></svg>
+        </button>
+        <button class="icon-btn" type="button" title="切换主题" @click="toggleTheme">
+          <svg class="i"><use href="/icons.svg#i-moon" /></svg>
+        </button>
+        <button class="icon-btn" type="button" title="设置（批 8 接入）" disabled>
+          <svg class="i"><use href="/icons.svg#i-settings" /></svg>
+        </button>
+      </div>
+    </header>
 
-    <div class="row">
-      <a href="https://vite.dev" target="_blank">
-        <img src="/vite.svg" class="logo vite" alt="Vite logo" />
-      </a>
-      <a href="https://tauri.app" target="_blank">
-        <img src="/tauri.svg" class="logo tauri" alt="Tauri logo" />
-      </a>
-      <a href="https://vuejs.org/" target="_blank">
-        <img src="./assets/vue.svg" class="logo vue" alt="Vue logo" />
-      </a>
-    </div>
-    <p>Click on the Tauri, Vite, and Vue logos to learn more.</p>
+    <nav class="rail" aria-label="模块">
+      <button class="rail-item is-on" type="button" aria-current="page" aria-label="书架" title="书架">
+        <svg class="i"><use href="/icons.svg#i-folder" /></svg>
+      </button>
+      <button class="rail-item" type="button" aria-label="概览" title="概览（批 3 接入）" disabled>
+        <svg class="i"><use href="/icons.svg#i-overview" /></svg>
+      </button>
+      <button class="rail-item" type="button" aria-label="写作" title="写作（批 4 接入）" disabled>
+        <svg class="i"><use href="/icons.svg#i-writing" /></svg>
+      </button>
+      <button class="rail-item" type="button" aria-label="单章" title="单章（批 4 接入）" disabled>
+        <svg class="i"><use href="/icons.svg#i-flow" /></svg>
+      </button>
+      <div class="rail-sep"></div>
+      <div class="rail-spacer"></div>
+      <button class="rail-item" type="button" aria-label="设置" title="设置（批 8 接入）" disabled>
+        <svg class="i"><use href="/icons.svg#i-settings" /></svg>
+      </button>
+    </nav>
 
-    <form class="row" @submit.prevent="greet">
-      <input id="greet-input" v-model="name" placeholder="Enter a name..." />
-      <button type="submit">Greet</button>
-    </form>
-    <p>{{ greetMsg }}</p>
-  </main>
+    <ShelfView
+      :books="books"
+      :shelf-root="shelfRoot"
+      :active="active"
+      :selected-id="selectedId"
+      :state="state"
+      :error="error"
+      @select="selectBook"
+      @open="openBook"
+      @retry="retrySwitch"
+    />
+  </div>
 </template>
 
-<style scoped>
-.logo.vite:hover {
-  filter: drop-shadow(0 0 2em #747bff);
-}
-
-.logo.vue:hover {
-  filter: drop-shadow(0 0 2em #249b73);
-}
-
-</style>
 <style>
-:root {
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
+/* 网格的 1fr 默认 min-width:auto，主区内容会把整行撑出窗口；
+   这里把主列改成 minmax(0,1fr)，窄窗口才真正收得住。 */
+.app { grid-template-columns: var(--w-rail) auto minmax(0, 1fr) auto; }
+.main { min-width: 0; }
 
-  color: #0f0f0f;
-  background-color: #f6f6f6;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
+/* 标题栏右侧固定：窄窗口时路径先让位，按钮不跟着被挤出视口。 */
+.titlebar { position: relative; }
+.crumb { flex: 1 1 auto; overflow: hidden; }
+.crumb .num { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-tools {
+  position: absolute;
+  right: 8px;
+  top: 0;
+  height: 100%;
+  align-items: center;
+  flex: none;
 }
-
-.container {
-  margin: 0;
-  padding-top: 10vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  text-align: center;
-}
-
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: 0.75s;
-}
-
-.logo.tauri:hover {
-  filter: drop-shadow(0 0 2em #24c8db);
-}
-
-.row {
-  display: flex;
-  justify-content: center;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-
-a:hover {
-  color: #535bf2;
-}
-
-h1 {
-  text-align: center;
-}
-
-input,
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  color: #0f0f0f;
-  background-color: #ffffff;
-  transition: border-color 0.25s;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
-}
-
-button {
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: #396cd8;
-}
-button:active {
-  border-color: #396cd8;
-  background-color: #e8e8e8;
-}
-
-input,
-button {
-  outline: none;
-}
-
-#greet-input {
-  margin-right: 5px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
-  }
-
-  a:hover {
-    color: #24c8db;
-  }
-
-  input,
-  button {
-    color: #ffffff;
-    background-color: #0f0f0f98;
-  }
-  button:active {
-    background-color: #0f0f0f69;
-  }
-}
-
 </style>

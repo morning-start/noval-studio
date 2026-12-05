@@ -12,9 +12,9 @@
   "app": {
     "windows": [
       {
-        "title": "noval-studio",
-        "width": 800,
-        "height": 600
+        "title": "Noval Studio",
+        "width": 1280,
+        "height": 800
       }
     ],
     "security": {

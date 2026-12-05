@@ -62,7 +62,7 @@ function walk(relDir, exts, out = []) {
 const libRs = read("src-tauri/src/lib.rs");
 const handlerBlock = libRs.match(/generate_handler!\s*\[([\s\S]*?)\]/);
 const commands = handlerBlock
-  ? [...handlerBlock[1].matchAll(/\b([A-Za-z_][\w]*)\b/g)].map((m) => m[1])
+  ? [...handlerBlock[1].matchAll(/(?:[A-Za-z_]\w*::)*([A-Za-z_]\w*)/g)].map((m) => m[1])
   : [];
 
 /* ---------- 前端 invoke ---------- */

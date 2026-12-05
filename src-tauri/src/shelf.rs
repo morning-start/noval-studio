@@ -1,0 +1,306 @@
+//! 书架与活动书：扫描、单例、切书事务。
+//!
+//! 活动书是进程内单例；切书是显式命令，写请求必须带 bookId 与 epoch，
+//! 旧 epoch 或别书的写请求一律拒绝，零字节落盘。
+
+use crate::book::{open_book, BookError, BookManifest, BookResult};
+use crate::store::write_managed;
+use serde::Serialize;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShelfBook {
+    pub id: String,
+    pub name: String,
+    pub has_manifest: bool,
+    /// ok | missing-manifest | blocked
+    pub status: String,
+    pub chapter_count: usize,
+    pub words: u64,
+    pub revision: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveInfo {
+    pub id: String,
+    pub title: String,
+    pub epoch: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BootInfo {
+    pub shelf_root: String,
+    pub books: Vec<ShelfBook>,
+    pub active: Option<ActiveInfo>,
+}
+
+#[allow(dead_code)] // 批 4 接写入命令后使用
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WriteOutcome {
+    pub revision: String,
+    pub epoch: u64,
+}
+
+#[allow(dead_code)] // root 在批 4 的 write_active 里使用
+#[derive(Clone)]
+struct ActiveBook {
+    id: String,
+    root: PathBuf,
+    manifest: BookManifest,
+}
+
+struct Inner {
+    shelf_root: PathBuf,
+    active: Option<ActiveBook>,
+    epoch: u64,
+    switching: bool,
+}
+
+pub struct AppState {
+    inner: Mutex<Inner>,
+}
+
+fn io_error(e: std::io::Error) -> BookError {
+    BookError::new("E_IO", e.to_string())
+}
+
+/// Windows canonicalize 会带 \\?\ 前缀；界面只显示普通路径。
+fn display_path(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    text.strip_prefix(r"\\?\").unwrap_or(&text).to_string()
+}
+
+pub fn default_shelf_root() -> PathBuf {
+    let home = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    home.join("NovalStudio").join("books")
+}
+
+impl AppState {
+    pub fn new() -> Self {
+        Self {
+            inner: Mutex::new(Inner {
+                shelf_root: default_shelf_root(),
+                active: None,
+                epoch: 0,
+                switching: false,
+            }),
+        }
+    }
+
+    /// 应用启动：确定书架根、建目录、扫描、返回活动书（重启后为空）。
+    pub fn boot(&self, shelf_root: Option<String>) -> BookResult<BootInfo> {
+        let mut inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        let root = shelf_root
+            .filter(|value| !value.trim().is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(default_shelf_root);
+        fs::create_dir_all(&root).map_err(io_error)?;
+        inner.shelf_root = root.canonicalize().map_err(io_error)?;
+        let books = scan_dir(&inner.shelf_root)?;
+        let active = inner.active.as_ref().map(|book| active_info(book, inner.epoch));
+        Ok(BootInfo {
+            shelf_root: display_path(&inner.shelf_root),
+            books,
+            active,
+        })
+    }
+
+    pub fn scan(&self) -> BookResult<Vec<ShelfBook>> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        scan_dir(&inner.shelf_root)
+    }
+
+    /// 切书：quiesce 由锁保证；epoch 自增让旧请求失效；失败时活动书不变。
+    pub fn switch(&self, id: &str) -> BookResult<ActiveInfo> {
+        if id.trim().is_empty() || id.contains('/') || id.contains('\\') || id == "." || id == ".." {
+            return Err(BookError::new("E_ARGS", "书 id 不合法"));
+        }
+        let mut inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        if inner.switching {
+            return Err(BookError::new("E_SWITCHING", "正在切书"));
+        }
+        inner.switching = true;
+        let result = (|| {
+            let root = inner.shelf_root.join(id);
+            let opened = open_book(&root)?;
+            inner.epoch += 1;
+            inner.active = Some(ActiveBook {
+                id: id.to_string(),
+                root: opened.root,
+                manifest: opened.manifest,
+            });
+            Ok(active_info(inner.active.as_ref().expect("刚写入"), inner.epoch))
+        })();
+        inner.switching = false;
+        result
+    }
+
+    pub fn active(&self) -> Option<ActiveInfo> {
+        let inner = self.inner.lock().ok()?;
+        inner.active.as_ref().map(|book| active_info(book, inner.epoch))
+    }
+
+    /// 只允许写活动书；bookId 或 epoch 不符一律拒绝。
+    #[allow(dead_code)] // 批 4 接写入命令
+    pub fn write_active(
+        &self,
+        book_id: &str,
+        rel: &str,
+        content: &str,
+        base_revision: Option<&str>,
+        epoch: u64,
+    ) -> BookResult<WriteOutcome> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        if inner.switching {
+            return Err(BookError::new("E_SWITCHING", "正在切书，写请求未执行"));
+        }
+        let active = inner
+            .active
+            .as_ref()
+            .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        if active.id != book_id {
+            return Err(BookError::new(
+                "E_NOT_ACTIVE_BOOK",
+                format!("活动书是 {}，不是 {book_id}", active.id),
+            ));
+        }
+        if epoch != inner.epoch {
+            return Err(BookError::new("E_SWITCHING", "写请求来自旧 epoch"));
+        }
+        let revision = write_managed(&active.root, rel, content, base_revision)?;
+        Ok(WriteOutcome { revision, epoch: inner.epoch })
+    }
+}
+
+fn active_info(active: &ActiveBook, epoch: u64) -> ActiveInfo {
+    ActiveInfo {
+        id: active.id.clone(),
+        title: active.manifest.title.clone(),
+        epoch,
+    }
+}
+
+fn scan_dir(root: &Path) -> BookResult<Vec<ShelfBook>> {
+    if !root.exists() {
+        return Ok(Vec::new());
+    }
+    let mut books = Vec::new();
+    for entry in fs::read_dir(root).map_err(io_error)? {
+        let entry = entry.map_err(io_error)?;
+        if !entry.file_type().map_err(io_error)?.is_dir() {
+            continue;
+        }
+        let id = entry.file_name().to_string_lossy().into_owned();
+        let path = entry.path();
+        let manifest_path = path.join(crate::book::MANIFEST_FILE);
+        let (name, has_manifest, status) = if manifest_path.exists() {
+            match open_book(&path) {
+                Ok(opened) => (opened.manifest.title, true, "ok"),
+                Err(_) => (id.clone(), true, "blocked"),
+            }
+        } else {
+            (id.clone(), false, "missing-manifest")
+        };
+        books.push(ShelfBook {
+            id,
+            name,
+            has_manifest,
+            status: status.to_string(),
+            chapter_count: 0,
+            words: 0,
+            revision: None,
+        });
+    }
+    books.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(books)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::book::test_support::temp_book;
+    use std::fs;
+
+    fn shelf_with_two_books() -> PathBuf {
+        let dir = temp_book();
+        for name in ["A", "B"] {
+            let book = dir.join(name);
+            fs::create_dir_all(book.join("章节/正文")).unwrap();
+            fs::write(
+                book.join(crate::book::MANIFEST_FILE),
+                format!(r#"{{"format":"noval-book/1","title":"{name}"}}"#),
+            )
+            .unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn boot_scans_shelf_and_starts_without_active_book() {
+        let dir = shelf_with_two_books();
+        let state = AppState::new();
+        let boot = state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
+        assert_eq!(boot.books.len(), 2);
+        assert!(boot.active.is_none());
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn switch_a_then_write_and_switch_b_keeps_a_untouched() {
+        let dir = shelf_with_two_books();
+        let state = AppState::new();
+        state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
+        let a = state.switch("A").unwrap();
+        let out = state
+            .write_active("A", "章节/正文/第001章.md", "A 的正文", None, a.epoch)
+            .unwrap();
+        assert_eq!(out.epoch, a.epoch);
+        let b = state.switch("B").unwrap();
+        let err = state
+            .write_active("A", "章节/正文/第001章.md", "被串写", Some(&out.revision), a.epoch)
+            .unwrap_err();
+        assert_eq!(err.code, "E_NOT_ACTIVE_BOOK");
+        let text = crate::book::read_text(&dir.join("A"), "章节/正文/第001章.md").unwrap();
+        assert_eq!(text, "A 的正文");
+        assert_eq!(b.epoch, a.epoch + 1);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn old_epoch_write_is_refused() {
+        let dir = shelf_with_two_books();
+        let state = AppState::new();
+        state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
+        let first = state.switch("A").unwrap();
+        state.switch("B").unwrap();
+        let back = state.switch("A").unwrap();
+        let err = state
+            .write_active("A", "章节/正文/第001章.md", "旧请求", None, first.epoch)
+            .unwrap_err();
+        assert_eq!(err.code, "E_SWITCHING");
+        assert!(back.epoch > first.epoch);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn bad_manifest_fails_without_changing_active_book() {
+        let dir = shelf_with_two_books();
+        fs::write(dir.join("B/noval-book.json"), "not json").unwrap();
+        let state = AppState::new();
+        state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
+        state.switch("A").unwrap();
+        let err = state.switch("B").unwrap_err();
+        assert_eq!(err.code, "E_NO_BOOK");
+        assert_eq!(state.active().unwrap().id, "A");
+        fs::remove_dir_all(dir).ok();
+    }
+}

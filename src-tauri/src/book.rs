@@ -117,11 +117,14 @@ pub fn resolve_in_book(root: &Path, rel: &str) -> BookResult<PathBuf> {
 }
 
 fn ensure_within(root: &Path, path: &Path) -> BookResult<()> {
+    // Windows 上 root 与 canonicalize 结果可能一个带 \\?\ 前缀、一个不带；
+    // 两边都先规范化，再按组件比较。
+    let canonical_root = root.canonicalize().map_err(io_error)?;
     let mut probe = path.to_path_buf();
     loop {
         if probe.exists() {
             let canonical = probe.canonicalize().map_err(io_error)?;
-            if !canonical.starts_with(root) {
+            if !canonical.starts_with(&canonical_root) {
                 return Err(BookError::new("E_BOUNDARY", format!("路径解析后越界：{}", path.display())));
             }
             return Ok(());
