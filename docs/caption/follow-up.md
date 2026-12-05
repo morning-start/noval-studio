@@ -29,9 +29,19 @@
 - [ ] 6c. 网关运行时/命令接入 + 物理隔离（worker/scratch/ACL）；wiring 门禁把 agent 模块记为 4 项 todo，棘轮禁止上调，需先用运行时接线消化 | deps: 6b
 - [x] 7a. B6c 隔离策略层：路径归区 + Agent 稿件只读/scratch 读写 + 测试 | deps: 6b（entry 12）
 - [ ] 7b. B6d 物理隔离运行时：worker/scratch cwd/只读快照/OS ACL 探针 | deps: 7a
+- [~] 5e. B5e 保存中途杀进程恢复验证：CDP 无法在写事务中途 SIGKILL，且无外部审计可证；需人工或用可注入延时的测试钩子 | deps: 5d
+- [~] 5e. B5e 保存中途杀进程恢复验证：CDP 无法在写事务中途 SIGKILL，且无外部审计可证；需人工或用可注入延时的测试钩子 | deps: 5d
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 14. B5e 杀进程验证：阻塞记录
+
+- Saw: B5 的验收里还有「保存中杀进程，回到最后一致」。
+- Decided: 不伪造证据。当前没有在写事务中途注入 `SIGKILL` 的钩子；CDP 只能点按钮，无法卡在 `write_managed` 的 `rename` 前。
+- Did: 记录阻塞条件与两条可行路径（a. 加可注入延时的测试钩子 + 集成测试；b. 用户人工在慢盘上写时强杀）。
+- Evidence: 代码 `write_managed` 是 tmp+sync+rename，崩溃只会留下 `.tmp-*`，已由 B5b 清理；但没有端到端杀进程实测。
+- Outcome: blocked（缺测试钩子/人工步骤）。不标记 B5 全部完成。
 
 ## 13. B5d 回滚命令与 UI
 
