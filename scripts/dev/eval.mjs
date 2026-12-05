@@ -17,6 +17,8 @@ const actions = {
   "chapter": 'document.querySelectorAll(".rail-item")[3]?.click()',
   "submit": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "送审")?.click()',
   "rungate": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "跑门禁")?.click()',
+  "submit-l4": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "送审 L4")?.click()',
+  "approve-l4": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "批准 L4")?.click()',
 };
 const raw = process.argv[3] || "";
 const expression = actions[raw] || raw;

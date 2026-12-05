@@ -8,7 +8,7 @@
   4. 文档回填。
 - Gate: `bun run test` + `bun run build` + `bun run gate`；判据以 Vitest 用例为准。
 - Flow: changing code.
-- Approved: 用户 2026-12-05「继续」；批 5 范围已在上一轮说明。5.2 追加同样经「继续」授权。
+- Approved: 用户 2026-12-05「继续」；批 5 范围已在上一轮说明。路线 A 由用户 2026-12-05「A吧」确认。
 
 ## Plan
 
@@ -25,8 +25,19 @@
 - [x] 11. 门禁报告落盘 `gate_save` + 单章页「跑门禁」`deps: —`（entry 8）
 - [x] 12. 批 5.4 文档回填 `deps: 11`（entry 9）
 - [x] 13. 后续执行计划（路线 + 逐批卡 + 坑）`deps: —`（entry 10）
+- [x] 14. `phase_approve`（仅 L0–L4；L5 拒绝）+ Rust 测试 `deps: —`（entry 11）
+- [x] 15. 单章页：L4 送审/批准按钮，prereq 变绿 `deps: 14`（entry 11）
+- [ ] 16. 5.5a 文档回填 `deps: 15`
 
 ## Entries
+
+## 11. L4 审批
+
+- Saw: 单章页 7/10，L4 一直是 locked；没有 approve 入口，前置层永远过不了。
+- Decided: 只给 L0–L4 开 approve（必须 review），L5 仍只走 finalize；单章页只在 L4 in_progress/review 时露出对应按钮，避免常驻一排按钮。
+- Did: `phase::approve_event`（L5 → E_PERM）、`AppState::phase_approve`、命令/API；单章页「送审 L4」「批准 L4」；真窗口走通 L5 送审 → L4 送审 → L4 批准。
+- Evidence: 审计实写 3 行（L5 submit / L4 submit / L4 approve）；页面 **8/10**，「前置层已批准 L4: approved」变绿；[1280](assets/batch-5/chapter-l4-approved-1280.png)、[863](assets/batch-5/chapter-l4-approved-863.png)。`cargo test` 30、Vitest 18、`gate` 13 命令全绿。
+- Outcome: done（5.5a）。剩余：审读报告写入 UI（5.5b）与主门 4/4（5.6）。
 
 ## 10. 后续执行计划
 

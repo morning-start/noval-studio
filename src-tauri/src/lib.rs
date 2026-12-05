@@ -24,6 +24,7 @@ pub fn run() {
             commands::gate_save,
             commands::phase_state,
             commands::phase_submit,
+            commands::phase_approve,
             commands::review_save,
             commands::read_managed,
             commands::write_managed,

@@ -258,6 +258,48 @@ impl AppState {
         crate::phase::state(&active.root)
     }
 
+    /// 批准 L0–L4；L5 必须走 finalize（这里由 approve_event 拒绝）。
+    pub fn phase_approve(
+        &self,
+        book_id: &str,
+        epoch: u64,
+        layer: &str,
+    ) -> BookResult<Vec<crate::phase::PhaseLayer>> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        if inner.switching {
+            return Err(BookError::new("E_SWITCHING", "正在切书，批准未执行"));
+        }
+        let active = inner
+            .active
+            .as_ref()
+            .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        if active.id != book_id {
+            return Err(BookError::new("E_NOT_ACTIVE_BOOK", "不是当前活动书"));
+        }
+        if epoch != inner.epoch {
+            return Err(BookError::new("E_SWITCHING", "批准来自旧 epoch"));
+        }
+        let layers = crate::phase::state(&active.root)?;
+        let current = layers
+            .iter()
+            .find(|item| item.layer == layer)
+            .ok_or_else(|| BookError::new("E_ARGS", format!("未知层：{layer}")))?;
+        if layer == "L5" {
+            return Err(BookError::new(
+                "E_PERM",
+                "L5 只能走定稿入口（finalize），不能直接 approve",
+            ));
+        }
+        if current.status != "review" {
+            return Err(BookError::new(
+                "E_ARGS",
+                format!("当前状态是 {}，只有 review 能批准", current.status),
+            ));
+        }
+        append_event(&active.root, &crate::phase::approve_event(layer)?)?;
+        crate::phase::state(&active.root)
+    }
+
     /// 门禁报告落盘；只校验结构与 proseRevision，不重算。
     pub fn gate_save(
         &self,

@@ -33,6 +33,16 @@ pub fn book_active(state: State<'_, AppState>) -> Option<ActiveInfo> {
 }
 
 #[tauri::command]
+pub fn phase_approve(
+    state: State<'_, AppState>,
+    book_id: String,
+    epoch: u64,
+    layer: String,
+) -> Result<Vec<PhaseLayer>, BookError> {
+    state.phase_approve(&book_id, epoch, &layer)
+}
+
+#[tauri::command]
 pub fn gate_save(
     state: State<'_, AppState>,
     book_id: String,

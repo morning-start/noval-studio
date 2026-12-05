@@ -91,6 +91,25 @@ pub fn state(root: &Path) -> BookResult<Vec<PhaseLayer>> {
     Ok(layers)
 }
 
+pub fn approve_event(layer: &str) -> BookResult<serde_json::Value> {
+    if layer == "L5" {
+        return Err(BookError::new(
+            "E_PERM",
+            "L5 只能走定稿入口（finalize），不能直接 approve",
+        ));
+    }
+    if !LAYERS.iter().any(|(id, _)| *id == layer) {
+        return Err(BookError::new("E_ARGS", format!("未知层：{layer}")));
+    }
+    Ok(serde_json::json!({
+        "kind": "phase",
+        "action": "approve",
+        "layer": layer,
+        "actor": "author",
+        "at": now_millis(),
+    }))
+}
+
 pub fn submit_event(layer: &str) -> BookResult<serde_json::Value> {
     if !LAYERS.iter().any(|(id, _)| *id == layer) {
         return Err(BookError::new("E_ARGS", format!("未知层：{layer}")));
@@ -127,6 +146,13 @@ mod tests {
         assert!(l5.has_artifact);
         assert_eq!(layers.iter().find(|item| item.layer == "L0").unwrap().status, "locked");
         fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn l5_approve_is_rejected_by_event_builder() {
+        assert_eq!(approve_event("L5").unwrap_err().code, "E_PERM");
+        assert_eq!(approve_event("L9").unwrap_err().code, "E_ARGS");
+        assert_eq!(approve_event("L4").unwrap()["action"], "approve");
     }
 
     #[test]

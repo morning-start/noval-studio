@@ -134,6 +134,10 @@ export function phaseSubmit(bookId: string, epoch: number, layer: string): Promi
   return invoke<PhaseLayer[]>("phase_submit", { bookId, epoch, layer });
 }
 
+export function phaseApprove(bookId: string, epoch: number, layer: string): Promise<PhaseLayer[]> {
+  return invoke<PhaseLayer[]>("phase_approve", { bookId, epoch, layer });
+}
+
 export function reviewSave(
   bookId: string,
   epoch: number,

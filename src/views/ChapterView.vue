@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { appendAudit, gateSave, phaseState, phaseSubmit, readManaged, toBookError, type BookError, type PhaseLayer } from "../lib/api";
+import { appendAudit, gateSave, phaseApprove, phaseState, phaseSubmit, readManaged, toBookError, type BookError, type PhaseLayer } from "../lib/api";
 import {
   chapterReadiness,
   finalizeChapter,
@@ -32,6 +32,8 @@ const layers = ref<PhaseLayer[]>([]);
 const l5 = computed(() => layers.value.find((layer) => layer.layer === "L5") ?? null);
 const l4 = computed(() => layers.value.find((layer) => layer.layer === "L4") ?? null);
 const canSubmit = computed(() => l5.value?.status === "in_progress" && l5.value.hasArtifact && !saving.value);
+const canSubmitL4 = computed(() => l4.value?.status === "in_progress" && l4.value.hasArtifact && !saving.value);
+const canApproveL4 = computed(() => l4.value?.status === "review" && !saving.value);
 
 const rel = computed(() => "章节/正文/第" + String(props.chapter).padStart(3, "0") + "章.md");
 const gateRel = computed(() => "门禁/第" + String(props.chapter).padStart(3, "0") + "章.json");
@@ -115,6 +117,32 @@ async function runGate(): Promise<void> {
   }
 }
 
+async function submitL4(): Promise<void> {
+  saving.value = true;
+  result.value = "";
+  try {
+    layers.value = await phaseSubmit(props.bookId, props.epoch, "L4");
+    result.value = "L4 已送审";
+  } catch (e) {
+    error.value = toBookError(e);
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function approveL4(): Promise<void> {
+  saving.value = true;
+  result.value = "";
+  try {
+    layers.value = await phaseApprove(props.bookId, props.epoch, "L4");
+    result.value = "L4 已批准";
+  } catch (e) {
+    error.value = toBookError(e);
+  } finally {
+    saving.value = false;
+  }
+}
+
 async function submitReview(): Promise<void> {
   saving.value = true;
   result.value = "";
@@ -157,6 +185,8 @@ async function finalize(): Promise<void> {
           <span class="spacer"></span>
           <button class="btn" type="button" @click="load">刷新</button>
           <button class="btn" type="button" :disabled="saving || !revision" @click="runGate">跑门禁</button>
+          <button v-if="canSubmitL4" class="btn" type="button" :disabled="saving" @click="submitL4">送审 L4</button>
+          <button v-if="canApproveL4" class="btn" type="button" :disabled="saving" @click="approveL4">批准 L4</button>
           <button v-if="canSubmit" class="btn" type="button" :disabled="saving" @click="submitReview">送审</button>
           <button class="btn" type="button" @click="emit('back')">回概览</button>
           <button class="btn primary" type="button" :disabled="!readiness.ok || saving" :title="finalizeTitle" @click="finalize">
@@ -185,7 +215,7 @@ async function finalize(): Promise<void> {
       </div>
 
       <div class="notice" v-if="!readiness.ok">
-        定稿保持禁用：L4 审批、审读报告版本还没接全；这里先把「缺什么」摆出来，不用 0 项通过冒充完成。
+        定稿保持禁用：审读报告版本还没接全；这里先把「缺什么」摆出来，不用 0 项通过冒充完成。
       </div>
 
       <footer class="statusbar">
