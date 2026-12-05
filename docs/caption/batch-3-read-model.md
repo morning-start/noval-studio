@@ -16,11 +16,19 @@
 - [x] 1. 批 2 文档跟进并提交（01 状态、实现记录、技术选型落地、caption 入库） `deps: —`（entry 1）
 - [x] 2. Rust `state.rs`：章节/字数/六层/门禁摘要投影 + 单元测试 `deps: 1`（entry 2）
 - [x] 3. 1000 章 fixture + `overview_load` p95 基准 `deps: 2`（entry 3）
-- [ ] 4. 命令接线 + TS 类型 + Pinia store `deps: 2`
+- [x] 4. 命令接线 + TS 类型 + Pinia store `deps: 2`（entry 4）
 - [ ] 5. 概览屏接真数据（空/正常/错误），1280/863 走查 `deps: 3,4`
 - [ ] 6. 批 3 进度回填并提交 `deps: 5`
 
 ## Entries
+
+## 4. overview_load + Pinia
+
+- Saw: 读模型只有 Rust 库；前端没有命令、类型或共享状态；Pinia 未安装。
+- Decided: 命令只读活动书；TS 类型与 Rust camelCase 对齐；Pinia 只放投影与加载态，不做第二份业务状态；`overview_load` 由 `api.ts` 的 `invoke` 直接引用，接线门禁能看见。
+- Did: 装 Pinia 4.1.0；`shelf.rs` 加 `overview()`；`commands.rs` 加 `overview_load`；`api.ts` 加 `OverviewData/LayerInfo/overviewLoad`；新增 `src/stores/overview.ts`；`main.ts` 注册 Pinia。
+- Evidence: `cargo test` 20 passed；`bun run build` 通过；`bun run gate` 命令 5 / 调用 5，todo=0。
+- Outcome: done。
 
 ## 3. 1000 章 p95 基准
 

@@ -51,3 +51,37 @@ export function bookSwitch(id: string): Promise<ActiveInfo> {
 export function bookActive(): Promise<ActiveInfo | null> {
   return invoke<ActiveInfo | null>("book_active");
 }
+
+export type LayerInfo = {
+  layer: string;
+  name: string;
+  status: "locked" | "in_progress" | "review" | "approved" | "skipped";
+  hasArtifact: boolean;
+};
+
+export type DailyWords = {
+  date: string;
+  words: number | null;
+};
+
+export type OverviewData = {
+  book: { id: string; name: string; hasManifest: boolean };
+  chapter: number;
+  maxChapter: number;
+  phases: LayerInfo[];
+  progress: {
+    chapters: number;
+    summaries: number;
+    outlines: number;
+    words: number;
+    todayWords: number | null;
+    daily: DailyWords[];
+  };
+  gate: { chapter: number; blocking: number; stale: boolean } | null;
+  todos: { level: "hard" | "warn"; text: string }[];
+  generatedAt: number;
+};
+
+export function overviewLoad(): Promise<OverviewData> {
+  return invoke<OverviewData>("overview_load");
+}

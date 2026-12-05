@@ -152,6 +152,16 @@ impl AppState {
         inner.active.as_ref().map(|book| active_info(book, inner.epoch))
     }
 
+    /// 概览读模型：只读活动书目录，不写任何文件。
+    pub fn overview(&self) -> BookResult<crate::state::Overview> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        let active = inner
+            .active
+            .as_ref()
+            .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        crate::state::overview(&active.root)
+    }
+
     /// 只允许写活动书；bookId 或 epoch 不符一律拒绝。
     #[allow(dead_code)] // 批 4 接写入命令
     pub fn write_active(

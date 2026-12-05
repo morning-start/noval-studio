@@ -16,7 +16,8 @@ pub fn run() {
             commands::app_boot,
             commands::shelf_scan,
             commands::book_switch,
-            commands::book_active
+            commands::book_active,
+            commands::overview_load
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

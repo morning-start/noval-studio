@@ -3,6 +3,7 @@
 
 use crate::book::BookError;
 use crate::shelf::{ActiveInfo, AppState, BootInfo, ShelfBook};
+use crate::state::Overview;
 use tauri::State;
 
 #[tauri::command]
@@ -26,4 +27,9 @@ pub fn book_switch(state: State<'_, AppState>, id: String) -> Result<ActiveInfo,
 #[tauri::command]
 pub fn book_active(state: State<'_, AppState>) -> Option<ActiveInfo> {
     state.active()
+}
+
+#[tauri::command]
+pub fn overview_load(state: State<'_, AppState>) -> Result<Overview, BookError> {
+    state.overview()
 }
