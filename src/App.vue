@@ -4,6 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import ShelfView from "./views/ShelfView.vue";
 import OverviewView from "./views/OverviewView.vue";
+import WritingView from "./views/WritingView.vue";
 import { useOverviewStore } from "./stores/overview";
 import {
   appBoot,
@@ -25,7 +26,7 @@ const state = ref<ViewState>("loading");
 const error = ref<BookError | null>(null);
 const appWindow = getCurrentWindow();
 const store = useOverviewStore();
-const view = ref<"shelf" | "overview">("shelf");
+const view = ref<"shelf" | "overview" | "writing">("shelf");
 
 watch(
   state,
@@ -112,6 +113,16 @@ function openOverview(): void {
   void store.load();
 }
 
+function openWriting(): void {
+  if (!active.value || !store.data || store.data.chapter <= 0) return;
+  view.value = "writing";
+}
+
+function backToOverview(): void {
+  view.value = "overview";
+  void store.load();
+}
+
 function selectBook(id: string): void {
   selectedId.value = id;
 }
@@ -140,7 +151,7 @@ function toggleTheme(): void {
         <span class="brand-name">Noval Studio</span>
       </div>
       <div class="crumb">
-        <b>{{ view === "shelf" ? "书架" : "概览" }}</b>
+        <b>{{ view === "shelf" ? "书架" : view === "overview" ? "概览" : "写作" }}</b>
         <span class="sep">›</span>
         <span>本机</span>
         <span class="sep">›</span>
@@ -172,7 +183,7 @@ function toggleTheme(): void {
       <button class="rail-item" :class="{ 'is-on': view === 'overview' }" type="button" :aria-current="view === 'overview' ? 'page' : undefined" aria-label="概览" title="概览" :disabled="!active" @click="openOverview">
         <svg class="i"><use href="/icons.svg#i-overview" /></svg>
       </button>
-      <button class="rail-item" type="button" aria-label="写作" title="写作（批 4 接入）" disabled>
+      <button class="rail-item" :class="{ 'is-on': view === 'writing' }" type="button" :aria-current="view === 'writing' ? 'page' : undefined" aria-label="写作" title="写作" :disabled="!active" @click="openWriting">
         <svg class="i"><use href="/icons.svg#i-writing" /></svg>
       </button>
       <button class="rail-item" type="button" aria-label="单章" title="单章（批 4 接入）" disabled>
@@ -199,11 +210,20 @@ function toggleTheme(): void {
       @retry="retrySwitch"
     />
     <OverviewView
-      v-else
+      v-else-if="view === 'overview'"
       :data="store.data"
       :state="overviewState"
       :error="store.error"
       @back="view = 'shelf'"
+      @write="openWriting"
+    />
+    <WritingView
+      v-else-if="active"
+      :book-id="active.id"
+      :epoch="active.epoch"
+      :chapter="store.data?.chapter ?? 1"
+      @back="backToOverview"
+      @saved="store.load()"
     />
   </div>
 </template>

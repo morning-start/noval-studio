@@ -12,7 +12,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   back: [];
-  writeFirst: [];
+  write: [];
 }>();
 
 const phaseText: Record<string, string> = {
@@ -93,7 +93,7 @@ function phaseLabel(status: string): string {
                   <span class="kv">章纲 <b>{{ progress?.outlines ?? 0 }}</b></span>
                 </div>
                 <div class="actions">
-                  <button class="btn primary" type="button" disabled title="批 4 接入">
+                  <button class="btn primary" type="button" @click="emit('write')">
                     写第 {{ data.chapter || 1 }} 章
                   </button>
                   <button class="btn" type="button" @click="emit('back')">回书架</button>

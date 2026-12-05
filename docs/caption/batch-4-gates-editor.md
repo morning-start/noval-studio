@@ -15,10 +15,18 @@
 
 - [x] 1. TS 门禁引擎 4×12 + pending 语义 + Vitest `deps: —`（entry 1）
 - [x] 2. Rust `read_managed` / `write_managed` 命令 + 冲突测试 `deps: —`（entry 2）
-- [ ] 3. 编辑器视图：打开当前章、保存、409 两出口、stale 标记 `deps: 1,2`
+- [x] 3. 编辑器视图：打开当前章、保存、409 两出口、stale 标记 `deps: 1,2`（entry 3）
 - [ ] 4. 批 4 文档回填并提交 `deps: 3`
 
 ## Entries
+
+## 3. 编辑器保存与 409
+
+- Saw: 有读写命令但前端没有写作视图；门禁引擎只有测试引用；概览的「写第 N 章」是禁用按钮。
+- Decided: 先做可用竖切：textarea（CodeMirror 留到 UI 稳定后）、保存带 revision、409 只给「载入磁盘版本 / 以我的版本覆盖」两个出口；保存后原地算一份 pending 门禁报告，再编辑就把 stale 标出来；引擎接上生产代码后删除 keepExports。
+- Did: 新增 `WritingView.vue`；App 增加写作视图与 rail 入口，概览按钮可进；`computeGateReport`/`gateFreshness` 在编辑器里真实使用；`allowlist.json` 删除两个临时 keep；`eval.mjs` 加 write/edit/save/load-disk 动作。
+- Evidence: 真窗口实测保存后磁盘文件变为「原始正文第一句。新增一句。」；外部改写后保存出现 [E_CONFLICT 横幅](assets/batch-4/editor-conflict-1280.png)，「载入磁盘版本」后编辑器显示「外部版本。」（[截图](assets/batch-4/editor-loaded-1280.png)）；保存后再编辑显示 [门禁 stale](assets/batch-4/editor-stale-1280.png)；[编辑器首屏](assets/batch-4/editor-1280.png)。`cargo test` 22、`bun run test` 9、`build`、`gate` 全绿。
+- Outcome: done。边界：只打开当前最大章，无章节选择/新建；门禁报告只在前端算、未落盘；校验器尚未接真实输入，12 条多数 pending。
 
 ## 2. 受管读写命令
 

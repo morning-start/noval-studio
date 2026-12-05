@@ -9,9 +9,7 @@
     "GATE_VERDICTS",
     "REVIEW_CONCLUSIONS",
     "ANNOTATION_STATES",
-    "SSE_EVENTS",
-    "computeGateReport",
-    "gateFreshness"
+    "SSE_EVENTS"
   ],
   "allowInvokes": [],
   "maxTodo": 0
