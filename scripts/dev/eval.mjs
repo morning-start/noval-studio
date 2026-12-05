@@ -23,6 +23,8 @@ const actions = {
   "open-create": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "新建书")?.click()',
   "fill-create": '(() => { const t = document.querySelector(".create-input"); t.value = "空书测试"; t.dispatchEvent(new Event("input", { bubbles: true })); return t.value; })()',
   "save-create": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "创建")?.click()',
+  "pack-export": '(async()=>{const p="C:/Users/Hanes/NovalStudio/b4.noval.zip";await window.__TAURI_INTERNALS__.invoke("pack_export",{path:p});return await window.__TAURI_INTERNALS__.invoke("pack_inspect",{path:p});})()',
+  "pack-import": '(async()=>{const p="C:/Users/Hanes/NovalStudio/b4.noval.zip";return await window.__TAURI_INTERNALS__.invoke("pack_import",{path:p});})()',
   "search-open": 'document.querySelector("[title=\'搜索\']")?.click()',
   "search-fill": '(() => { const t = document.querySelector(".search-input"); t.value = "旧钟"; t.dispatchEvent(new Event("input", { bubbles: true })); return t.value; })()',
   "search-empty": '(() => { const t = document.querySelector(".search-input"); t.value = "不存在的词"; t.dispatchEvent(new Event("input", { bubbles: true })); return t.value; })()',

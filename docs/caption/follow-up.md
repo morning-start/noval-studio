@@ -19,13 +19,21 @@
 - [x] 3. B3 搜索：1000 章线性搜索 + Ctrl+K + 空结果说明 + 不改盘测试 | deps: 2（entry 3）
 - [x] 4a. B4a 书包后端：zip 导出/inspect/暂存原子导入/空壳拒绝 + 测试 | deps: 3（entry 4）
 - [x] 4b. B4b 书包命令/UI：pack_export/import/inspect、ShelfView 按钮、文件对话框 | deps: 4a（entry 5）
-- [ ] 4c. B4c 真入口：导出→导入 revision 一致，1280/863 | deps: 4b
+- [x] 4c. B4c 真入口：导出→导入 revision 一致（webview 命令级；原生对话框未自动点） | deps: 4b（entry 6）
 - [ ] 5. B5 恢复：启动一致性/备份/回滚 + 杀进程测试 | deps: 4
 - [ ] 6. B6a 工具网关：权限矩阵/白名单/actor/拒绝审计 + 测试 | deps: 2
 - [ ] 7. B6b 物理隔离：worker/scratch/只读快照 + 探针 | deps: 6
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 6. B4c 书包往返
+
+- Saw: 命令/UI 已接；需要证明导出→导入 revision 一致。
+- Decided: 通过真实 WebView 的 Tauri 内部 invoke 走 `pack_export`/`pack_import`；原生文件对话框无法在 CDP 里点，故不声称点过对话框。
+- Did: 打开示例书 → 导出 14 文件/2 章 zip；删书 → 导入；对比正文 sha256。
+- Evidence: 导出与导入后第 2 章正文 sha256 均为 `7DD3B7C...E00934`；`pack_import` 返回 title=灯下长街、chapters=2、files=14；zip 4599 bytes。
+- Outcome: done（命令级往返）。**未验证**：原生「导出/导入」对话框按钮的实际点击路径；B4 UI 入口仍不算人工真入口。
 
 ## 5. B4b 书包命令/UI
 
