@@ -58,7 +58,7 @@
 
 ## 开发说明
 
-前端与 Rust 之间通过 Tauri command 通信：在 `src-tauri/src/lib.rs` 中注册命令，前端用 `@tauri-apps/api/core` 的 `invoke` 调用。当前命令与验收点见 [实现记录](docs/design/实现记录.md) 和 [后续执行计划](docs/design/后续执行计划.md)。书稿目录、文件职责与权限留位见 [书稿存储结构](docs/design/04-书稿存储结构.md)。
+前端与 Rust 之间通过 Tauri command 通信：在 `src-tauri/src/lib.rs` 中注册命令，前端用 `@tauri-apps/api/core` 的 `invoke` 调用。当前命令与验收点见 [实现记录](docs/design/实现记录.md) 和 [后续执行计划](docs/design/后续执行计划.md)。书稿目录、文件职责与权限留位见 [书稿存储结构](docs/design/04-书稿存储结构.md)；Agent 能做什么、物理隔离怎么做见 [Agent 隔离与权限](docs/design/05-Agent隔离与权限.md)。
 
 ## 许可证
 
