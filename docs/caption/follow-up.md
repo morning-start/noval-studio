@@ -30,14 +30,22 @@
 - [x] 8b. B7b 切书监听 + 旧 epoch 拒写：watchEpoch/guardEpoch，真窗口探针 E_SWITCHING | deps: 8a（entry 16）
 - [x] 7a. B6c 隔离策略层：路径归区 + Agent 稿件只读/scratch 读写 + 测试 | deps: 6b（entry 12）
 - [x] 7b. B6d 物理隔离：worker 工作区在书外、只读稿件快照 7 文件、写快照被 OS 拒绝 | deps: 7a（entry 17）
-- [ ] 7c. B6e OS 账户级 ACL 与独立进程沙箱：需要系统账户/AppContainer，本轮未做 | deps: 7b
+- [~] 7c. B6e OS 账户级 ACL / 独立进程沙箱：当前会话无管理员（`net session` 非 0，Administrators 仅 deny-only），不能建低权账户或 AppContainer | deps: 7b
 - [x] 6c. 网关运行时接线：dispatchTool 加路径归区、App 接 `__novalAgentTool`、拒绝落审计、wiring todo 0 | deps: 6b,7a（entry 18）
 - [x] 8c. B7c 旧 epoch 拒写探针：真窗口 invoke 旧 epoch 写被 E_SWITCHING 拒绝、正文未变 | deps: 8b（entry 16）
 - [~] 5e. B5e 保存中途杀进程恢复验证：CDP 无法在写事务中途 SIGKILL，且无外部审计可证；需人工或用可注入延时的测试钩子 | deps: 5d
 - [x] 8d. B7d 编排状态标签：连续被拒 3 次顶栏显示「已升级」，真窗口 + 截图 | deps: 8c（entry 19）
-- [~] 8e. B7e 切书取消的视图证据：openBook 会重置编排状态，真窗口尚未观察到「切书已取消」 | deps: 8d
+- [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+
+## 20. 剩余两项：7c / 8e 阻塞记录
+
+- Saw: 计划只剩 7c（OS 账户级 ACL/独立沙箱）与 8e（切书取消视图证据），其余均绿。
+- Decided: 不伪造。7c 需要管理员创建低权账户或 AppContainer，当前会话没有这个权限；8e 需要 Agent 模型循环产生在途请求，现在只有工具入口，切书时没有请求可取消。
+- Did: 探查 net session 返回非 0；whoami /groups 显示 Administrators 仅 deny-only；检查 openBook 会 resetAgentRuntime，所以现有 UI 不可能显示「切书已取消」。
+- Evidence: ADMIN_SESSION=False；BUILTIN\Administrators ... Group used for deny only；计划已把 7c/8e 标 [~] 并写明条件。
+- Outcome: blocked（7c 缺管理员/AppContainer；8e 缺 Agent 循环）。不标记目标完成。
 
 ## 19. B7d 编排状态标签
 
