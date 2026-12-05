@@ -44,6 +44,24 @@ pub fn book_search(
 }
 
 #[tauri::command]
+pub fn book_versions(state: State<'_, AppState>) -> Result<Vec<String>, BookError> {
+    state.versions()
+}
+
+#[tauri::command]
+pub fn book_rollback(
+    state: State<'_, AppState>,
+    book_id: String,
+    epoch: u64,
+    layer: String,
+    version: String,
+    rel: String,
+    base_revision: String,
+) -> Result<WriteOutcome, BookError> {
+    state.rollback(&book_id, epoch, &layer, &version, &rel, &base_revision)
+}
+
+#[tauri::command]
 pub fn book_recover(state: State<'_, AppState>) -> Result<usize, BookError> {
     state.recover()
 }

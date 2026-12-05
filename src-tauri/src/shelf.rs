@@ -238,6 +238,32 @@ impl AppState {
         crate::state::overview(&active.root)
     }
 
+    /// 列出活动书里的版本快照：layers/<层>/<版本>/<rel>。
+    pub fn versions(&self) -> BookResult<Vec<String>> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        let active = inner.active.as_ref().ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        let root = active.root.join("versions");
+        if !root.exists() {
+            return Ok(Vec::new());
+        }
+        let mut out = Vec::new();
+        for layer in fs::read_dir(&root).map_err(io_error)? {
+            let layer = layer.map_err(io_error)?;
+            if !layer.path().is_dir() {
+                continue;
+            }
+            let layer_name = layer.file_name().to_string_lossy().into_owned();
+            for version in fs::read_dir(layer.path()).map_err(io_error)? {
+                let version = version.map_err(io_error)?;
+                if version.path().is_dir() {
+                    out.push(format!("{}/{}", layer_name, version.file_name().to_string_lossy()));
+                }
+            }
+        }
+        out.sort();
+        Ok(out)
+    }
+
     /// 启动/开书恢复：只清崩溃临时文件，返回删除数。
     pub fn recover(&self) -> BookResult<usize> {
         let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;

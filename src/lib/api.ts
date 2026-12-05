@@ -52,6 +52,28 @@ export function bookCreate(title: string): Promise<ActiveInfo> {
   return invoke<ActiveInfo>("book_create", { title });
 }
 
+export function bookVersions(): Promise<string[]> {
+  return invoke<string[]>("book_versions");
+}
+
+export function bookRollback(input: {
+  bookId: string;
+  epoch: number;
+  layer: string;
+  version: string;
+  rel: string;
+  baseRevision: string;
+}): Promise<{ revision: string; epoch: number }> {
+  return invoke("book_rollback", {
+    bookId: input.bookId,
+    epoch: input.epoch,
+    layer: input.layer,
+    version: input.version,
+    rel: input.rel,
+    baseRevision: input.baseRevision,
+  });
+}
+
 export function bookRecover(): Promise<number> {
   return invoke<number>("book_recover");
 }

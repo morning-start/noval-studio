@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { readManaged, writeManaged, toBookError, type BookError } from "../lib/api";
+import { bookRollback, bookVersions, readManaged, writeManaged, toBookError, type BookError } from "../lib/api";
 import { computeGateReport, gateFreshness, type GateReport } from "../kernel/gates";
 
 const props = defineProps<{
@@ -17,6 +17,8 @@ const emit = defineEmits<{
 const rel = computed(() => "章节/正文/第" + String(props.chapter).padStart(3, "0") + "章.md");
 const content = ref("");
 const revision = ref<string | null>(null);
+const versions = ref<string[]>([]);
+const rollbackMsg = ref("");
 const loading = ref(true);
 const saving = ref(false);
 const dirty = ref(false);
@@ -33,7 +35,10 @@ const gateLabel = computed(() => {
   return "门禁 " + gate.value.summary.mainGatesPassed + "/4 · 待跑 " + gate.value.gates.flatMap((item) => item.items).filter((item) => item.verdict === "pending").length + " 条";
 });
 
-onMounted(load);
+onMounted(() => {
+  void load();
+  void loadVersions();
+});
 
 async function load(): Promise<void> {
   loading.value = true;
@@ -56,6 +61,40 @@ async function load(): Promise<void> {
 function onInput(): void {
   dirty.value = true;
   if (gate.value) gateStale.value = true;
+}
+
+function shortVersion(version: string): string {
+  const [layer, hash] = version.split("/");
+  return layer + "·" + hash.slice(0, 6);
+}
+
+async function loadVersions(): Promise<void> {
+  try {
+    versions.value = await bookVersions();
+  } catch {
+    versions.value = [];
+  }
+}
+
+async function rollback(version: string): Promise<void> {
+  if (!revision.value) return;
+  const [layer, name] = version.split("/");
+  try {
+    await bookRollback({
+      bookId: props.bookId,
+      epoch: props.epoch,
+      layer,
+      version: name,
+      rel: rel.value,
+      baseRevision: revision.value,
+    });
+    rollbackMsg.value = "已回滚到 " + version + "（旧快照保留）";
+    await load();
+    await loadVersions();
+    emit("saved");
+  } catch (e) {
+    error.value = toBookError(e);
+  }
 }
 
 async function save(force = false): Promise<void> {
@@ -83,6 +122,7 @@ async function save(force = false): Promise<void> {
       proseRevision: result.revision,
     };
     gateStale.value = false;
+    void loadVersions();
     emit("saved");
   } catch (e) {
     const failure = toBookError(e);
@@ -150,6 +190,19 @@ async function save(force = false): Promise<void> {
         <span class="sb-item"><i class="dot" :class="gateStale ? 'warn' : 'pending'"></i>{{ gateLabel }}</span>
         <span class="sb-sep"></span>
         <span class="sb-item">正文是 Markdown；保存带 revision</span>
+        <span class="sb-sep"></span>
+        <span class="sb-item">版本 {{ versions.length }}</span>
+        <button
+          v-for="version in versions.slice(-3)"
+          :key="version"
+          class="btn sm"
+          type="button"
+          :title="'回滚到 ' + version"
+          @click="rollback(version)"
+        >
+          回滚 {{ shortVersion(version) }}
+        </button>
+        <span v-if="rollbackMsg" class="sb-item">{{ rollbackMsg }}</span>
         <span class="spacer"></span>
         <span class="sb-item mono">{{ words }} 字</span>
       </footer>

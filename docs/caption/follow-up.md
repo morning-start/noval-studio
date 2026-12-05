@@ -23,15 +23,23 @@
 - [x] 5a. B5a 恢复后端：清理崩溃临时文件 + 清单/正文保留测试 | deps: 4（entry 7）
 - [x] 5b. B5b 启动恢复命令：book_recover + 开书调用；真窗口临时文件被清 | deps: 5a（entry 8）
 - [x] 5c. B5c 回滚后端：写入前快照 + rollback + 旧快照保留测试 | deps: 5b（entry 11）
-- [ ] 5d. B5d 回滚命令/UI/杀进程真入口 | deps: 5c
+- [x] 5d. B5d 回滚命令/UI：book_versions/book_rollback、写作页回滚按钮、真窗口回滚到上一版 | deps: 5c（entry 13）
 - [x] 6a. 权限矩阵/工具表：Agent 允许/拒绝、force 拒绝、审读方/作者边界 + 测试 | deps: 2（entry 9）
 - [x] 6b. 工具网关核心：actor 固定、权限拒绝、rejected 审计、未注册工具 | deps: 6a（entry 10）
-- [ ] 6c. 网关运行时/命令接入 + 物理隔离（worker/scratch/ACL） | deps: 6b
+- [ ] 6c. 网关运行时/命令接入 + 物理隔离（worker/scratch/ACL）；wiring 门禁把 agent 模块记为 4 项 todo，棘轮禁止上调，需先用运行时接线消化 | deps: 6b
 - [x] 7a. B6c 隔离策略层：路径归区 + Agent 稿件只读/scratch 读写 + 测试 | deps: 6b（entry 12）
 - [ ] 7b. B6d 物理隔离运行时：worker/scratch cwd/只读快照/OS ACL 探针 | deps: 7a
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 13. B5d 回滚命令与 UI
+
+- Saw: 后端有 rollback 但无命令、无入口；写作页看不到版本。
+- Decided: 加 `book_versions`/`book_rollback` 命令与 API；写作页底部列出最近 3 个版本（短 hash），点击回滚到该版本，旧快照保留；按钮标签过长会压满底栏，改成 `L5·7dd3b7`。
+- Did: 两条命令 + API；WritingView 版本列表/回滚/成功提示；首次挂着 `loadVersions` 没调用，挂载与保存后各补一次。
+- Evidence: 真窗口第 2 章连续保存产生 3 个版本，点最早版本后正文回到上一版并显示「已回滚到 L5/0b0a1ea…（旧快照保留）」；[1280](assets/b5/rollback-1280.png)、[863](assets/b5/rollback-863.png)。cargo 41、Vitest 38、build、gate 21 命令全绿。
+- Outcome: done（B5d）。**未做**：保存中途杀进程的真实崩溃测试；B5 的「杀进程回最后一致」仍未验证。
 
 ## 12. B6c 隔离策略层
 

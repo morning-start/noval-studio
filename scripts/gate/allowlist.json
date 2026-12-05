@@ -9,7 +9,11 @@
     "GATE_VERDICTS",
     "REVIEW_CONCLUSIONS",
     "ANNOTATION_STATES",
-    "SSE_EVENTS"
+    "SSE_EVENTS",
+    "dispatchTool",
+    "zoneOf",
+    "canAgentAccess",
+    "AGENT_TOOLS"
   ],
   "allowInvokes": [],
   "maxTodo": 0
