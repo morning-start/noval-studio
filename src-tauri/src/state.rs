@@ -324,6 +324,38 @@ mod tests {
     }
 
     #[test]
+    fn p95_1000_chapters_under_300ms() {
+        use std::time::{Duration, Instant};
+        let dir = temp_book();
+        let prose = dir.join("章节").join("正文");
+        fs::create_dir_all(&prose).unwrap();
+        let body = "字".repeat(200);
+        for n in 1..=1000 {
+            fs::write(prose.join(format!("第{n:03}章.md")), &body).unwrap();
+        }
+        let _ = overview(&dir).unwrap();
+        let mut timings = Vec::new();
+        for _ in 0..15 {
+            let start = Instant::now();
+            let state = overview(&dir).unwrap();
+            timings.push(start.elapsed());
+            assert_eq!(state.max_chapter, 1000);
+            assert_eq!(state.progress.chapters, 1000);
+        }
+        timings.sort();
+        let index = ((timings.len() as f64 * 0.95).ceil() as usize)
+            .saturating_sub(1)
+            .min(timings.len() - 1);
+        let p95 = timings[index];
+        println!("1000章 overview p95 = {:.1} ms", p95.as_secs_f64() * 1000.0);
+        assert!(
+            p95 < Duration::from_millis(300),
+            "p95 {p95:?} 超过 300ms"
+        );
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
     fn read_model_does_not_touch_files() {
         let dir = temp_book();
         write(&dir, "章节/正文/第001章.md", "一二三");

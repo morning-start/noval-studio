@@ -15,12 +15,20 @@
 
 - [x] 1. 批 2 文档跟进并提交（01 状态、实现记录、技术选型落地、caption 入库） `deps: —`（entry 1）
 - [x] 2. Rust `state.rs`：章节/字数/六层/门禁摘要投影 + 单元测试 `deps: 1`（entry 2）
-- [ ] 3. 1000 章 fixture + `overview_load` p95 基准 `deps: 2`
+- [x] 3. 1000 章 fixture + `overview_load` p95 基准 `deps: 2`（entry 3）
 - [ ] 4. 命令接线 + TS 类型 + Pinia store `deps: 2`
 - [ ] 5. 概览屏接真数据（空/正常/错误），1280/863 走查 `deps: 3,4`
 - [ ] 6. 批 3 进度回填并提交 `deps: 5`
 
 ## Entries
+
+## 3. 1000 章 p95 基准
+
+- Saw: 参考实现 200 章约 230ms（Node，未复跑）；本仓读模型是同步 Rust，没有基准。
+- Decided: 不提交 1000 个 fixture 文件；在测试里生成 1000 章（每章 200 个非空白字）到临时书，预热后跑 15 次取 p95；阈值 300ms。
+- Did: 在 `state.rs` 加 `p95_1000_chapters_under_300ms`，同时断言 `maxChapter=1000`、`chapters=1000`。
+- Evidence: `cargo test p95_1000 -- --nocapture` → `1000章 overview p95 = 101.2 ms`，1 passed。
+- Outcome: done。基准受文件系统缓存影响；真实 1000 章含更长正文，批 4 接命令后再用真书复测。
 
 ## 2. Rust 读模型 state.rs
 
