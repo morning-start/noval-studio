@@ -18,8 +18,20 @@
 - [x] 4. Rust `append_audit` 命令 + 单行/零写入测试 `deps: —`（entry 3）
 - [x] 5. 单章页：readiness 十项 + 定稿按钮；删四个临时 keep `deps: 4`（entry 4）
 - [x] 6. 批 5.2 文档回填 `deps: 5`（entry 5）
+- [x] 7. Rust 阶段状态机（audit 回放 + L5 送审）+ 测试 `deps: —`（entry 6）
+- [x] 8. 审读报告存储 `review_save` + 测试 `deps: —`（entry 6）
+- [x] 9. 单章页接阶段/送审（只读报告）`deps: 7`（entry 6）
+- [ ] 10. 批 5.3 文档回填 `deps: 9`
 
 ## Entries
+
+## 6. 阶段状态机、审读存储与送审
+
+- Saw: 单章页把 L5 硬编码成 in_progress，永远过不了 phase；审读报告只能手写文件；没有送审入口。
+- Decided: 阶段状态从 `追踪/audit.jsonl` 回放（submit→review、approve→approved、reopen→in_progress），产物只作初始态；送审只允许 in_progress 且有产物；审读报告单独存储，只校验结构（pass/fail、scope、非空 revisions）。
+- Did: 新增 `phase.rs`（回放/送审事件）、`review.rs`（原子写报告）；`AppState` 加 `phase_state/phase_submit/review_save` 与命令；ChapterView 读阶段并加「送审」按钮。
+- Evidence: 真窗口点「送审」后审计写入 `{"action":"submit","layer":"L5"}`，L5 变 review，通过项 3/10 → 4/10；[送审前](assets/batch-5/chapter-before-submit-1280.png)、[送审后](assets/batch-5/chapter-submitted-1280.png)、[863](assets/batch-5/chapter-submitted-863.png)。`cargo test` 27、`bun run test` 18、`build`、`gate`（11 命令/11 调用）全绿。
+- Outcome: done（阶段/送审）。边界：L4 审批、门禁报告落盘、审读报告写入 UI 未接；定稿仍禁用。
 
 ## 5. 批 5.2 回填
 

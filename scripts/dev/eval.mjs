@@ -15,6 +15,7 @@ const actions = {
   "save": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "保存")?.click()',
   "load-disk": '[...document.querySelectorAll("button")].find((b) => b.textContent.includes("载入磁盘版本"))?.click()',
   "chapter": 'document.querySelectorAll(".rail-item")[3]?.click()',
+  "submit": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "送审")?.click()',
 };
 const raw = process.argv[3] || "";
 const expression = actions[raw] || raw;

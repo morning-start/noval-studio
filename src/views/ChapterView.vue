@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { appendAudit, readManaged, toBookError, type BookError } from "../lib/api";
+import { appendAudit, phaseState, phaseSubmit, readManaged, toBookError, type BookError, type PhaseLayer } from "../lib/api";
 import {
   chapterReadiness,
   finalizeChapter,
@@ -27,14 +27,27 @@ const revision = ref<string | null>(null);
 const gate = ref<GateReport | null>(null);
 const report = ref<ReviewReport | null>(null);
 const result = ref<string>("");
+const layers = ref<PhaseLayer[]>([]);
+const l5 = computed(() => layers.value.find((layer) => layer.layer === "L5") ?? null);
+const l4 = computed(() => layers.value.find((layer) => layer.layer === "L4") ?? null);
+const canSubmit = computed(() => l5.value?.status === "in_progress" && l5.value.hasArtifact && !saving.value);
 
 const rel = computed(() => "章节/正文/第" + String(props.chapter).padStart(3, "0") + "章.md");
 const gateRel = computed(() => "门禁/第" + String(props.chapter).padStart(3, "0") + "章.json");
 
 const inputs = computed<ReadinessInput>(() => ({
   chapter: props.chapter,
-  phase: { status: "in_progress", hasArtifact: !!revision.value },
-  prereq: { layer: "L4", status: "in_progress", ok: false, reason: "L4 状态未接入" },
+  phase: l5.value
+    ? { status: l5.value.status, hasArtifact: l5.value.hasArtifact }
+    : { status: "locked", hasArtifact: false },
+  prereq: l4.value
+    ? {
+        layer: "L4",
+        status: l4.value.status,
+        ok: l4.value.status === "approved" || l4.value.status === "skipped",
+        reason: "L4：" + l4.value.status,
+      }
+    : null,
   gate: gate.value,
   report: report.value,
   currentRevision: revision.value,
@@ -66,12 +79,26 @@ async function load(): Promise<void> {
   try {
     const prose = await readManaged(props.bookId, rel.value);
     revision.value = prose.revision;
+    layers.value = await phaseState(props.bookId);
     gate.value = await readJson<GateReport>(gateRel.value);
     report.value = await readJson<ReviewReport>("审读/报告.json");
   } catch (e) {
     error.value = toBookError(e);
   } finally {
     loading.value = false;
+  }
+}
+
+async function submitReview(): Promise<void> {
+  saving.value = true;
+  result.value = "";
+  try {
+    layers.value = await phaseSubmit(props.bookId, props.epoch, "L5");
+    result.value = "已送审：L5 进入 review";
+  } catch (e) {
+    error.value = toBookError(e);
+  } finally {
+    saving.value = false;
   }
 }
 
@@ -103,6 +130,7 @@ async function finalize(): Promise<void> {
           <span class="sub">readiness 十项 · 只读判据</span>
           <span class="spacer"></span>
           <button class="btn" type="button" @click="load">刷新</button>
+          <button v-if="canSubmit" class="btn" type="button" :disabled="saving" @click="submitReview">送审</button>
           <button class="btn" type="button" @click="emit('back')">回概览</button>
           <button class="btn primary" type="button" :disabled="!readiness.ok || saving" :title="finalizeTitle" @click="finalize">
             {{ saving ? "写入中…" : "定稿" }}
@@ -130,7 +158,7 @@ async function finalize(): Promise<void> {
       </div>
 
       <div class="notice" v-if="!readiness.ok">
-        定稿保持禁用：阶段状态、门禁报告、审读报告还没从磁盘接全；这里先把「缺什么」摆出来，不用 0 项通过冒充完成。
+        定稿保持禁用：L4 审批、门禁报告、审读报告版本还没接全；这里先把「缺什么」摆出来，不用 0 项通过冒充完成。
       </div>
 
       <footer class="statusbar">

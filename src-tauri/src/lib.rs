@@ -4,6 +4,8 @@ mod book;
 #[allow(dead_code)]
 mod store;
 mod commands;
+mod phase;
+mod review;
 mod shelf;
 mod state;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -18,6 +20,9 @@ pub fn run() {
             commands::book_switch,
             commands::book_active,
             commands::append_audit,
+            commands::phase_state,
+            commands::phase_submit,
+            commands::review_save,
             commands::read_managed,
             commands::write_managed,
             commands::overview_load

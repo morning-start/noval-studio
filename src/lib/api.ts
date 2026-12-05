@@ -101,6 +101,34 @@ export type AuditOutcome = {
   bytes: number;
 };
 
+export type PhaseLayer = {
+  layer: string;
+  name: string;
+  status: "locked" | "in_progress" | "review" | "approved" | "skipped";
+  hasArtifact: boolean;
+};
+
+export type ReviewOutcome = {
+  path: string;
+  bytes: number;
+};
+
+export function phaseState(bookId: string): Promise<PhaseLayer[]> {
+  return invoke<PhaseLayer[]>("phase_state", { bookId });
+}
+
+export function phaseSubmit(bookId: string, epoch: number, layer: string): Promise<PhaseLayer[]> {
+  return invoke<PhaseLayer[]>("phase_submit", { bookId, epoch, layer });
+}
+
+export function reviewSave(
+  bookId: string,
+  epoch: number,
+  report: Record<string, unknown>,
+): Promise<ReviewOutcome> {
+  return invoke<ReviewOutcome>("review_save", { bookId, epoch, report });
+}
+
 export function appendAudit(
   bookId: string,
   epoch: number,

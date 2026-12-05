@@ -203,28 +203,83 @@ impl AppState {
         if epoch != inner.epoch {
             return Err(BookError::new("E_SWITCHING", "审计来自旧 epoch"));
         }
-        let rel = std::path::Path::new("追踪").join("audit.jsonl");
-        let path = active.root.join(&rel);
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| BookError::new("E_IO", format!("建审计目录失败：{e}")))?;
+        append_event(&active.root, &event)
+    }
+
+    /// 阶段状态：从 audit 回放；只读。
+    pub fn phase_state(&self, book_id: &str) -> BookResult<Vec<crate::phase::PhaseLayer>> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        let active = inner
+            .active
+            .as_ref()
+            .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        if active.id != book_id {
+            return Err(BookError::new("E_NOT_ACTIVE_BOOK", "不是当前活动书"));
         }
-        let mut line = serde_json::to_string(&event)
-            .map_err(|e| BookError::new("E_ARGS", format!("审计事件序列化失败：{e}")))?;
-        line.push('\n');
-        use std::io::Write;
-        let mut file = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&path)
-            .map_err(|e| BookError::new("E_IO", format!("打开审计文件失败：{e}")))?;
-        file.write_all(line.as_bytes())
-            .and_then(|_| file.flush())
-            .map_err(|e| BookError::new("E_IO", format!("写审计失败：{e}")))?;
-        Ok(AuditOutcome {
-            path: "追踪/audit.jsonl".to_string(),
-            bytes: line.len(),
-        })
+        crate::phase::state(&active.root)
+    }
+
+    /// L5（或任一层）送审：只在 in_progress 且有产物时写一条 submit。
+    pub fn phase_submit(
+        &self,
+        book_id: &str,
+        epoch: u64,
+        layer: &str,
+    ) -> BookResult<Vec<crate::phase::PhaseLayer>> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        if inner.switching {
+            return Err(BookError::new("E_SWITCHING", "正在切书，送审未执行"));
+        }
+        let active = inner
+            .active
+            .as_ref()
+            .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        if active.id != book_id {
+            return Err(BookError::new("E_NOT_ACTIVE_BOOK", "不是当前活动书"));
+        }
+        if epoch != inner.epoch {
+            return Err(BookError::new("E_SWITCHING", "送审来自旧 epoch"));
+        }
+        let layers = crate::phase::state(&active.root)?;
+        let current = layers
+            .iter()
+            .find(|item| item.layer == layer)
+            .ok_or_else(|| BookError::new("E_ARGS", format!("未知层：{layer}")))?;
+        if !current.has_artifact {
+            return Err(BookError::new("E_ARGS", "这一层还没有产物，不能送审"));
+        }
+        if current.status != "in_progress" {
+            return Err(BookError::new(
+                "E_ARGS",
+                format!("当前状态是 {}，只有 in_progress 能送审", current.status),
+            ));
+        }
+        append_event(&active.root, &crate::phase::submit_event(layer)?)?;
+        crate::phase::state(&active.root)
+    }
+
+    /// 审读报告落盘；只校验结构，不做 pass/fail 的额外判断。
+    pub fn review_save(
+        &self,
+        book_id: &str,
+        epoch: u64,
+        report: &serde_json::Value,
+    ) -> BookResult<crate::review::ReviewOutcome> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        if inner.switching {
+            return Err(BookError::new("E_SWITCHING", "正在切书，审读报告未写入"));
+        }
+        let active = inner
+            .active
+            .as_ref()
+            .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        if active.id != book_id {
+            return Err(BookError::new("E_NOT_ACTIVE_BOOK", "不是当前活动书"));
+        }
+        if epoch != inner.epoch {
+            return Err(BookError::new("E_SWITCHING", "审读报告来自旧 epoch"));
+        }
+        crate::review::save_report(&active.root, report)
     }
 
     /// 只读活动书当前章；返回正文与 revision。
@@ -287,6 +342,31 @@ impl AppState {
         let revision = write_managed(&active.root, rel, content, base.as_deref())?;
         Ok(WriteOutcome { revision, epoch: inner.epoch })
     }
+}
+
+fn append_event(root: &std::path::Path, event: &serde_json::Value) -> BookResult<AuditOutcome> {
+    let rel = std::path::Path::new("追踪").join("audit.jsonl");
+    let path = root.join(&rel);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| BookError::new("E_IO", format!("建审计目录失败：{e}")))?;
+    }
+    let mut line = serde_json::to_string(event)
+        .map_err(|e| BookError::new("E_ARGS", format!("审计事件序列化失败：{e}")))?;
+    line.push('\n');
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .map_err(|e| BookError::new("E_IO", format!("打开审计文件失败：{e}")))?;
+    file.write_all(line.as_bytes())
+        .and_then(|_| file.flush())
+        .map_err(|e| BookError::new("E_IO", format!("写审计失败：{e}")))?;
+    Ok(AuditOutcome {
+        path: "追踪/audit.jsonl".to_string(),
+        bytes: line.len(),
+    })
 }
 
 fn active_info(active: &ActiveBook, epoch: u64) -> ActiveInfo {
