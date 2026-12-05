@@ -9,6 +9,7 @@ mod phase;
 mod review;
 mod shelf;
 mod state;
+mod search;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -20,6 +21,7 @@ pub fn run() {
             commands::shelf_scan,
             commands::book_switch,
             commands::book_create,
+            commands::book_search,
             commands::book_active,
             commands::append_audit,
             commands::gate_save,

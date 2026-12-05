@@ -16,7 +16,7 @@
 
 - [x] 1. B2 5.6b：7/9/11/12 校验器 + 单章页作者确认/风格/衔接输入 + 单测 | deps: 5.6a（entry 1）
 - [x] 2. B2 真入口：全输入 4/4→作者定稿写 1 条 approve；1280/863 截图；文档 | deps: 1（entry 2）
-- [ ] 3. B3 搜索：1000 章线性搜索 + Ctrl+K + 空结果说明 + 不改盘测试 | deps: 2
+- [x] 3. B3 搜索：1000 章线性搜索 + Ctrl+K + 空结果说明 + 不改盘测试 | deps: 2（entry 3）
 - [ ] 4. B4 书包：导出/inspect/原子导入/空壳拒绝 + 真入口 | deps: 3
 - [ ] 5. B5 恢复：启动一致性/备份/回滚 + 杀进程测试 | deps: 4
 - [ ] 6. B6a 工具网关：权限矩阵/白名单/actor/拒绝审计 + 测试 | deps: 2
@@ -24,6 +24,14 @@
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 3. B3 搜索
+
+- Saw: 搜索按钮 disabled，无 `search.rs`/命令；1000 章无入口。
+- Decided: 线性只读扫描正文/章纲/摘要，查询≥2 字，limit≤50；不建索引、不写盘；Ctrl+K 打开；空结果给原因。
+- Did: `search.rs` + 4 条 Rust 测试（含 1000 章 <300ms、不改字节）；`book_search` 命令/API；SearchPalette；App 全局 Ctrl+K 与任意章跳转（chapterNo）。
+- Evidence: `cargo test` **37 passed**（1000 章测试通过）；Vitest 31；build；gate 15 命令。真窗口搜「旧钟」得 6 条（正文/章纲/摘要），点第一条跳到第 1 章；空结果提示「没有命中，试试更短的词」；[结果](assets/b3/search-results-1280.png)、[863](assets/b3/search-results-863.png)、[跳转](assets/b3/search-jump-1280.png)、[空结果](assets/b3/search-empty-1280.png)。
+- Outcome: done（B3）。下一批 B4 书包。
 
 ## 2. B2 定稿真入口
 

@@ -6,6 +6,7 @@ import ShelfView from "./views/ShelfView.vue";
 import OverviewView from "./views/OverviewView.vue";
 import WritingView from "./views/WritingView.vue";
 import ChapterView from "./views/ChapterView.vue";
+import SearchPalette from "./views/SearchPalette.vue";
 import { useOverviewStore } from "./stores/overview";
 import {
   appBoot,
@@ -32,6 +33,9 @@ const store = useOverviewStore();
 const view = ref<"shelf" | "overview" | "writing" | "chapter">("shelf");
 const creating = ref(false);
 const createError = ref<BookError | null>(null);
+const searchOpen = ref(false);
+const chapterOverride = ref<number | null>(null);
+const chapterNo = computed(() => chapterOverride.value ?? store.data?.chapter ?? 1);
 
 watch(
   state,
@@ -41,11 +45,20 @@ watch(
   { immediate: true },
 );
 
+function onGlobalKey(event: KeyboardEvent): void {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    searchOpen.value = true;
+  }
+}
+
 onBeforeUnmount(() => {
   delete document.documentElement.dataset.state;
+  window.removeEventListener("keydown", onGlobalKey);
 });
 
 onMounted(async () => {
+  window.addEventListener("keydown", onGlobalKey);
   try {
     const boot: BootInfo = await appBoot();
     books.value = boot.books;
@@ -98,6 +111,12 @@ async function createBook(title: string): Promise<void> {
 
 function clearCreateError(): void {
   createError.value = null;
+}
+
+function openSearchHit(chapter: number): void {
+  chapterOverride.value = chapter;
+  searchOpen.value = false;
+  view.value = "chapter";
 }
 
 function minimizeWindow(): void {
@@ -197,7 +216,7 @@ function toggleTheme(): void {
         <button class="close" type="button" aria-label="关闭" @click="closeWindow"><svg class="i"><use href="/icons.svg#i-x" /></svg></button>
       </div>
       <div class="title-tools">
-        <button class="icon-btn" type="button" title="搜索（批 6 接入）" disabled>
+        <button class="icon-btn" type="button" title="搜索" @click="searchOpen = true">
           <svg class="i"><use href="/icons.svg#i-search" /></svg>
         </button>
         <button class="icon-btn" type="button" title="切换主题" @click="toggleTheme">
@@ -259,7 +278,7 @@ function toggleTheme(): void {
       v-else-if="view === 'writing' && active"
       :book-id="active.id"
       :epoch="active.epoch"
-      :chapter="store.data?.chapter ?? 1"
+      :chapter="chapterNo"
       @back="backToOverview"
       @saved="store.load()"
     />
@@ -267,10 +286,12 @@ function toggleTheme(): void {
       v-else-if="view === 'chapter' && active"
       :book-id="active.id"
       :epoch="active.epoch"
-      :chapter="store.data?.chapter ?? 1"
+      :chapter="chapterNo"
       @back="backToOverview"
     />
   </div>
+
+  <SearchPalette v-if="searchOpen" @close="searchOpen = false" @select="openSearchHit" />
 </template>
 
 <style>

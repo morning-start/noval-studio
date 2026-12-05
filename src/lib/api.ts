@@ -52,6 +52,17 @@ export function bookCreate(title: string): Promise<ActiveInfo> {
   return invoke<ActiveInfo>("book_create", { title });
 }
 
+export type SearchHit = {
+  chapter: number;
+  kind: string;
+  title: string;
+  snippet: string;
+};
+
+export function bookSearch(query: string, limit = 20): Promise<SearchHit[]> {
+  return invoke<SearchHit[]>("book_search", { query, limit });
+}
+
 export function bookActive(): Promise<ActiveInfo | null> {
   return invoke<ActiveInfo | null>("book_active");
 }

@@ -238,6 +238,16 @@ impl AppState {
         crate::state::overview(&active.root)
     }
 
+    /// 只读搜索活动书；不建索引、不写文件。
+    pub fn search(&self, query: &str, limit: usize) -> BookResult<Vec<crate::search::SearchHit>> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        let active = inner
+            .active
+            .as_ref()
+            .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        crate::search::search(&active.root, query, limit)
+    }
+
     /// 追加一条审计事件到活动书的 追踪/audit.jsonl；失败零字节。
     pub fn append_audit(
         &self,

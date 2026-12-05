@@ -5,6 +5,7 @@ use crate::book::BookError;
 use crate::gate::GateOutcome;
 use crate::phase::PhaseLayer;
 use crate::review::ReviewOutcome;
+use crate::search::SearchHit;
 use crate::shelf::{ActiveInfo, AppState, AuditOutcome, BootInfo, ReadOutcome, ShelfBook, WriteOutcome};
 use crate::state::Overview;
 use tauri::State;
@@ -30,6 +31,15 @@ pub fn book_switch(state: State<'_, AppState>, id: String) -> Result<ActiveInfo,
 #[tauri::command]
 pub fn book_create(state: State<'_, AppState>, title: String) -> Result<ActiveInfo, BookError> {
     state.create(&title)
+}
+
+#[tauri::command]
+pub fn book_search(
+    state: State<'_, AppState>,
+    query: String,
+    limit: Option<usize>,
+) -> Result<Vec<SearchHit>, BookError> {
+    state.search(&query, limit.unwrap_or(20))
 }
 
 #[tauri::command]
