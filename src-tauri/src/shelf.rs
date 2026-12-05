@@ -39,6 +39,13 @@ pub struct BootInfo {
     pub active: Option<ActiveInfo>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadOutcome {
+    pub content: String,
+    pub revision: String,
+}
+
 #[allow(dead_code)] // 批 4 接写入命令后使用
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -162,6 +169,28 @@ impl AppState {
         crate::state::overview(&active.root)
     }
 
+    /// 只读活动书当前章；返回正文与 revision。
+    pub fn read_active(&self, book_id: &str, rel: &str) -> BookResult<ReadOutcome> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        if inner.switching {
+            return Err(BookError::new("E_SWITCHING", "正在切书，读请求未执行"));
+        }
+        let active = inner
+            .active
+            .as_ref()
+            .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        if active.id != book_id {
+            return Err(BookError::new(
+                "E_NOT_ACTIVE_BOOK",
+                format!("活动书是 {}，不是 {book_id}", active.id),
+            ));
+        }
+        let content = crate::book::read_text(&active.root, rel)?;
+        let revision = crate::book::file_revision(&active.root, rel)?
+            .ok_or_else(|| BookError::new("E_NOT_FOUND", format!("文件不存在：{rel}")))?;
+        Ok(ReadOutcome { content, revision })
+    }
+
     /// 只允许写活动书；bookId 或 epoch 不符一律拒绝。
     #[allow(dead_code)] // 批 4 接写入命令
     pub fn write_active(
@@ -171,6 +200,7 @@ impl AppState {
         content: &str,
         base_revision: Option<&str>,
         epoch: u64,
+        force: bool,
     ) -> BookResult<WriteOutcome> {
         let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
         if inner.switching {
@@ -189,7 +219,14 @@ impl AppState {
         if epoch != inner.epoch {
             return Err(BookError::new("E_SWITCHING", "写请求来自旧 epoch"));
         }
-        let revision = write_managed(&active.root, rel, content, base_revision)?;
+        // 强制覆盖只在作者明确确认后使用：以“当前磁盘 revision”为新基线再走一次 CAS，
+        // 不是无条件直写，避免覆盖期间又被别人改过。
+        let base = if force {
+            crate::book::file_revision(&active.root, rel)?
+        } else {
+            base_revision.map(str::to_string)
+        };
+        let revision = write_managed(&active.root, rel, content, base.as_deref())?;
         Ok(WriteOutcome { revision, epoch: inner.epoch })
     }
 }
@@ -274,12 +311,12 @@ mod tests {
         state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
         let a = state.switch("A").unwrap();
         let out = state
-            .write_active("A", "章节/正文/第001章.md", "A 的正文", None, a.epoch)
+            .write_active("A", "章节/正文/第001章.md", "A 的正文", None, a.epoch, false)
             .unwrap();
         assert_eq!(out.epoch, a.epoch);
         let b = state.switch("B").unwrap();
         let err = state
-            .write_active("A", "章节/正文/第001章.md", "被串写", Some(&out.revision), a.epoch)
+            .write_active("A", "章节/正文/第001章.md", "被串写", Some(&out.revision), a.epoch, false)
             .unwrap_err();
         assert_eq!(err.code, "E_NOT_ACTIVE_BOOK");
         let text = crate::book::read_text(&dir.join("A"), "章节/正文/第001章.md").unwrap();
@@ -297,10 +334,36 @@ mod tests {
         state.switch("B").unwrap();
         let back = state.switch("A").unwrap();
         let err = state
-            .write_active("A", "章节/正文/第001章.md", "旧请求", None, first.epoch)
+            .write_active("A", "章节/正文/第001章.md", "旧请求", None, first.epoch, false)
             .unwrap_err();
         assert_eq!(err.code, "E_SWITCHING");
         assert!(back.epoch > first.epoch);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn read_active_and_force_overwrite() {
+        let dir = shelf_with_two_books();
+        let state = AppState::new();
+        state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
+        let a = state.switch("A").unwrap();
+        let first = state
+            .write_active("A", "章节/正文/第001章.md", "第一版", None, a.epoch, false)
+            .unwrap();
+        let read = state.read_active("A", "章节/正文/第001章.md").unwrap();
+        assert_eq!(read.content, "第一版");
+        assert_eq!(read.revision, first.revision);
+        let err = state.read_active("B", "章节/正文/第001章.md").unwrap_err();
+        assert_eq!(err.code, "E_NOT_ACTIVE_BOOK");
+
+        let forced = state
+            .write_active("A", "章节/正文/第001章.md", "覆盖版", Some("stale"), a.epoch, true)
+            .unwrap();
+        assert_ne!(forced.revision, first.revision);
+        assert_eq!(
+            state.read_active("A", "章节/正文/第001章.md").unwrap().content,
+            "覆盖版"
+        );
         fs::remove_dir_all(dir).ok();
     }
 
@@ -313,7 +376,7 @@ mod tests {
         let reborn = state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
         assert!(reborn.active.is_none());
         let err = state
-            .write_active("A", "章节/正文/第001章.md", "x", None, a.epoch)
+            .write_active("A", "章节/正文/第001章.md", "x", None, a.epoch, false)
             .unwrap_err();
         assert_eq!(err.code, "E_NOT_ACTIVE_BOOK");
         fs::remove_dir_all(dir).ok();

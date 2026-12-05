@@ -85,3 +85,35 @@ export type OverviewData = {
 export function overviewLoad(): Promise<OverviewData> {
   return invoke<OverviewData>("overview_load");
 }
+
+export type ReadOutcome = {
+  content: string;
+  revision: string;
+};
+
+export type WriteOutcome = {
+  revision: string;
+  epoch: number;
+};
+
+export function readManaged(bookId: string, rel: string): Promise<ReadOutcome> {
+  return invoke<ReadOutcome>("read_managed", { bookId, rel });
+}
+
+export function writeManaged(
+  bookId: string,
+  rel: string,
+  content: string,
+  baseRevision: string | null,
+  epoch: number,
+  force = false,
+): Promise<WriteOutcome> {
+  return invoke<WriteOutcome>("write_managed", {
+    bookId,
+    rel,
+    content,
+    baseRevision,
+    epoch,
+    force,
+  });
+}

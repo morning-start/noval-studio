@@ -14,11 +14,19 @@
 ## Plan
 
 - [x] 1. TS 门禁引擎 4×12 + pending 语义 + Vitest `deps: —`（entry 1）
-- [ ] 2. Rust `read_managed` / `write_managed` 命令 + 冲突测试 `deps: —`
+- [x] 2. Rust `read_managed` / `write_managed` 命令 + 冲突测试 `deps: —`（entry 2）
 - [ ] 3. 编辑器视图：打开当前章、保存、409 两出口、stale 标记 `deps: 1,2`
 - [ ] 4. 批 4 文档回填并提交 `deps: 3`
 
 ## Entries
+
+## 2. 受管读写命令
+
+- Saw: `store::write_managed` 有 CAS，但命令层没有读写入口；冲突的「覆盖」出口也没有后端支持。
+- Decided: `read_active` 返回正文 + revision；`write_active` 增 `force`：只有显式确认后，以**当前磁盘 revision** 为新基线再走一次 CAS，不是无条件直写；命令透传 bookId/epoch。
+- Did: `shelf.rs` 加 `ReadOutcome`、`read_active`、`write_active(force)`；`commands.rs` 加 `read_managed` / `write_managed`；`api.ts` 加 `ReadOutcome/WriteOutcome/readManaged/writeManaged`；补读取与强制覆盖测试。
+- Evidence: `cargo test` 22 passed；`bun run build` 通过；`bun run gate` 7 命令 / 7 调用，todo=0。
+- Outcome: done。强制覆盖仍走 CAS；若确认期间文件又变，会再返回 E_CONFLICT，不会静默盖掉。
 
 ## 1. 门禁引擎 4×12
 
