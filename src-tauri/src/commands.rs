@@ -44,6 +44,14 @@ pub fn book_search(
 }
 
 #[tauri::command]
+pub fn worker_prepare(
+    state: State<'_, AppState>,
+    run_id: String,
+) -> Result<crate::worker::WorkerWorkspace, BookError> {
+    state.prepare_worker(&run_id)
+}
+
+#[tauri::command]
 pub fn book_versions(state: State<'_, AppState>) -> Result<Vec<String>, BookError> {
     state.versions()
 }

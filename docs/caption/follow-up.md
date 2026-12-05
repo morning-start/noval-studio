@@ -29,12 +29,22 @@
 - [x] 8a. B7a 编排规则：3 次被拒升级、切书取消、pending 永不当通过 + 测试 | deps: 6b（entry 15）
 - [x] 8b. B7b 切书监听 + 旧 epoch 拒写：watchEpoch/guardEpoch，真窗口探针 E_SWITCHING | deps: 8a（entry 16）
 - [x] 7a. B6c 隔离策略层：路径归区 + Agent 稿件只读/scratch 读写 + 测试 | deps: 6b（entry 12）
-- [ ] 7b. B6d 物理隔离运行时：worker/scratch cwd/只读快照/OS ACL 探针 | deps: 7a
+- [x] 7b. B6d 物理隔离：worker 工作区在书外、只读稿件快照 7 文件、写快照被 OS 拒绝 | deps: 7a（entry 17）
+- [ ] 7c. B6e OS 账户级 ACL 与独立进程沙箱：需要系统账户/AppContainer，本轮未做 | deps: 7b
+- [ ] 6c. 网关运行时接线：把 dispatchTool 接到命令层，消化 wiring 4 项 agent todo | deps: 6b,7a
 - [x] 8c. B7c 旧 epoch 拒写探针：真窗口 invoke 旧 epoch 写被 E_SWITCHING 拒绝、正文未变 | deps: 8b（entry 16）
 - [~] 5e. B5e 保存中途杀进程恢复验证：CDP 无法在写事务中途 SIGKILL，且无外部审计可证；需人工或用可注入延时的测试钩子 | deps: 5d
-- [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
+- [~] 8. B7 编排运行时：8a 规则/8b 监听/8c 探针已绿，剩「网关→编排→视图」接线，被 7b 隔离运行时挡住（Agent 无 cwd 就不存在可接的运行时） | deps: 7
 
 ## Entries
+
+## 17. B6d/B6e 物理隔离运行时
+
+- Saw: 隔离只有策略函数（路径归区），没有真实工作目录；Agent 拿到的是和用户同一套路径。
+- Decided: 做「进程级隔离的准备」——worker 工作区放在书架 `.workers/<run>`（书目录之外），稿件按 4 个可读层复制成快照并置只读，scratch 单独可写；不做 OS 账户级 ACL，也不声称做了。
+- Did: `worker.rs`（prepare + 只读标记 + 边界拒绝）、`worker_prepare` 命令与 API、2 条 Rust 测试；真窗口探针返回普通路径（先返回 `\\?\` 前缀，已 strip）。
+- Evidence: 真窗口 `worker_prepare` 返回 cwd=`…\books\.workers\run-probe`、snapshot 7 个文件全部 `readonly=True`、写快照被 OS 拒绝；`追踪/audit.jsonl` 未进快照。cargo 43、Vitest 41、build、gate 全绿。
+- Outcome: done（7b）。**未做**：OS 账户级 ACL、独立进程/AppContainer、快照随正文版本自动刷新——记入 7c。
 
 ## 16. B7b/B7c 切书监听与旧 epoch 拒写
 

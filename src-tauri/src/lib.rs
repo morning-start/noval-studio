@@ -12,6 +12,7 @@ mod state;
 mod search;
 mod pack;
 mod recovery;
+mod worker;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -24,6 +25,7 @@ pub fn run() {
             commands::book_switch,
             commands::book_create,
             commands::book_search,
+            commands::worker_prepare,
             commands::book_versions,
             commands::book_rollback,
             commands::book_recover,

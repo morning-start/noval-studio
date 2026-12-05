@@ -52,6 +52,18 @@ export function bookCreate(title: string): Promise<ActiveInfo> {
   return invoke<ActiveInfo>("book_create", { title });
 }
 
+export type WorkerWorkspace = {
+  root: string;
+  scratch: string;
+  snapshot: string;
+  files: number;
+  readonly: boolean;
+};
+
+export function workerPrepare(runId: string): Promise<WorkerWorkspace> {
+  return invoke<WorkerWorkspace>("worker_prepare", { runId });
+}
+
 export function bookVersions(): Promise<string[]> {
   return invoke<string[]>("book_versions");
 }

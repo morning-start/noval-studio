@@ -10,6 +10,7 @@ const actions = {
   "open-first": 'document.querySelectorAll(".sh-row")[0]?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))',
   "open-second": 'document.querySelectorAll(".sh-row")[1]?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))',
   "open-button": '[...document.querySelectorAll("button")].find((b) => b.textContent.includes("打开这本书"))?.click()',
+  "worker-prepare": '(async()=>await window.__TAURI_INTERNALS__.invoke("worker_prepare",{runId:"run-probe"}))()',
   "stale-epoch-write": '(async()=>{const a=await window.__TAURI_INTERNALS__.invoke("book_active");try{await window.__TAURI_INTERNALS__.invoke("write_managed",{bookId:a.id,rel:"章节/正文/第001章.md",content:"旧 epoch 写入",baseRevision:null,epoch:a.epoch-1,force:false});return "WROTE_UNEXPECTEDLY";}catch(e){return "REJECTED:"+JSON.stringify(e);}})()',
   "versions-call": '(async()=>await window.__TAURI_INTERNALS__.invoke("book_versions"))()',
   "rollback-buttons": '[...document.querySelectorAll("button")].map(b=>b.textContent.trim()).filter(t=>t.startsWith("回滚"))',

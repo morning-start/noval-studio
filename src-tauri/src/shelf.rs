@@ -238,6 +238,14 @@ impl AppState {
         crate::state::overview(&active.root)
     }
 
+    /// 为 Agent 准备隔离工作区（书外 cwd + 只读稿件快照）。
+    pub fn prepare_worker(&self, run_id: &str) -> BookResult<crate::worker::WorkerWorkspace> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        let active = inner.active.as_ref().ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        let workers = inner.shelf_root.join(".workers");
+        crate::worker::prepare(&active.root, &workers, run_id)
+    }
+
     /// 列出活动书里的版本快照：layers/<层>/<版本>/<rel>。
     pub fn versions(&self) -> BookResult<Vec<String>> {
         let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
