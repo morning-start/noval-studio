@@ -96,6 +96,19 @@ export type WriteOutcome = {
   epoch: number;
 };
 
+export type AuditOutcome = {
+  path: string;
+  bytes: number;
+};
+
+export function appendAudit(
+  bookId: string,
+  epoch: number,
+  event: Record<string, unknown>,
+): Promise<AuditOutcome> {
+  return invoke<AuditOutcome>("append_audit", { bookId, epoch, event });
+}
+
 export function readManaged(bookId: string, rel: string): Promise<ReadOutcome> {
   return invoke<ReadOutcome>("read_managed", { bookId, rel });
 }

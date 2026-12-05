@@ -41,6 +41,13 @@ pub struct BootInfo {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AuditOutcome {
+    pub path: String,
+    pub bytes: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ReadOutcome {
     pub content: String,
     pub revision: String,
@@ -167,6 +174,57 @@ impl AppState {
             .as_ref()
             .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
         crate::state::overview(&active.root)
+    }
+
+    /// 追加一条审计事件到活动书的 追踪/audit.jsonl；失败零字节。
+    pub fn append_audit(
+        &self,
+        book_id: &str,
+        epoch: u64,
+        event: serde_json::Value,
+    ) -> BookResult<AuditOutcome> {
+        if !event.is_object() || event.get("action").and_then(|v| v.as_str()).is_none() {
+            return Err(BookError::new("E_ARGS", "审计事件必须是对象且带 action"));
+        }
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        if inner.switching {
+            return Err(BookError::new("E_SWITCHING", "正在切书，审计未写入"));
+        }
+        let active = inner
+            .active
+            .as_ref()
+            .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        if active.id != book_id {
+            return Err(BookError::new(
+                "E_NOT_ACTIVE_BOOK",
+                format!("活动书是 {}，不是 {book_id}", active.id),
+            ));
+        }
+        if epoch != inner.epoch {
+            return Err(BookError::new("E_SWITCHING", "审计来自旧 epoch"));
+        }
+        let rel = std::path::Path::new("追踪").join("audit.jsonl");
+        let path = active.root.join(&rel);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| BookError::new("E_IO", format!("建审计目录失败：{e}")))?;
+        }
+        let mut line = serde_json::to_string(&event)
+            .map_err(|e| BookError::new("E_ARGS", format!("审计事件序列化失败：{e}")))?;
+        line.push('\n');
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .map_err(|e| BookError::new("E_IO", format!("打开审计文件失败：{e}")))?;
+        file.write_all(line.as_bytes())
+            .and_then(|_| file.flush())
+            .map_err(|e| BookError::new("E_IO", format!("写审计失败：{e}")))?;
+        Ok(AuditOutcome {
+            path: "追踪/audit.jsonl".to_string(),
+            bytes: line.len(),
+        })
     }
 
     /// 只读活动书当前章；返回正文与 revision。
@@ -364,6 +422,35 @@ mod tests {
             state.read_active("A", "章节/正文/第001章.md").unwrap().content,
             "覆盖版"
         );
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn audit_append_writes_one_line_and_rejects_wrong_book() {
+        let dir = shelf_with_two_books();
+        let state = AppState::new();
+        state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
+        let a = state.switch("A").unwrap();
+        let event = serde_json::json!({
+            "kind": "phase", "action": "approve", "layer": "L5", "chapter": 1, "actor": "author"
+        });
+        state.append_audit("A", a.epoch, event.clone()).unwrap();
+        let path = dir.join("A").join("追踪").join("audit.jsonl");
+        let text = fs::read_to_string(&path).unwrap();
+        assert_eq!(text.lines().count(), 1);
+        state.append_audit("A", a.epoch, event).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap().lines().count(), 2);
+
+        let err = state.append_audit("B", a.epoch, serde_json::json!({"action": "x"})).unwrap_err();
+        assert_eq!(err.code, "E_NOT_ACTIVE_BOOK");
+        assert!(!dir.join("B").join("追踪").join("audit.jsonl").exists());
+
+        let b = state.switch("B").unwrap();
+        let before = fs::read_to_string(&path).unwrap();
+        let err = state.append_audit("B", a.epoch, serde_json::json!({"action": "x"})).unwrap_err();
+        assert_eq!(err.code, "E_SWITCHING");
+        assert_eq!(fs::read_to_string(&path).unwrap(), before);
+        let _ = b;
         fs::remove_dir_all(dir).ok();
     }
 

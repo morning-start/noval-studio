@@ -17,6 +17,7 @@ pub fn run() {
             commands::shelf_scan,
             commands::book_switch,
             commands::book_active,
+            commands::append_audit,
             commands::read_managed,
             commands::write_managed,
             commands::overview_load

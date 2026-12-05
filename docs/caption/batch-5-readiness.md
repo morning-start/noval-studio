@@ -8,15 +8,26 @@
   4. 文档回填。
 - Gate: `bun run test` + `bun run build` + `bun run gate`；判据以 Vitest 用例为准。
 - Flow: changing code.
-- Approved: 用户 2026-12-05「继续」；批 5 范围已在上一轮说明。
+- Approved: 用户 2026-12-05「继续」；批 5 范围已在上一轮说明。5.2 追加同样经「继续」授权。
 
 ## Plan
 
 - [x] 1. readiness 五项 + reportFreshness + Vitest `deps: —`（entry 1）
 - [x] 2. finalize 唯一入口（E_PERM / 单次 approve）+ Vitest `deps: 1`（entry 1，与 1 同文件同批测试）
 - [x] 3. 批 5.1 文档回填并提交 `deps: 2`（entry 2）
+- [x] 4. Rust `append_audit` 命令 + 单行/零写入测试 `deps: —`（entry 3）
+- [ ] 5. 单章页：readiness 十项 + 定稿按钮；删四个临时 keep `deps: 4`
+- [ ] 6. 批 5.2 文档回填 `deps: 5`
 
 ## Entries
+
+## 3. 审计追加
+
+- Saw: 定稿判据只在内存里返回 audit 事件，没有落盘命令；`追踪/audit.jsonl` 还没有写者。
+- Decided: Rust 只做「追加一行」这一件事：要求活动书 + 当前 epoch + 事件带 action；失败零字节；不做判据/去重（去重靠 L5 状态与 finalize 单入口）。
+- Did: `AppState::append_audit`、`AuditOutcome`、命令 `append_audit`、`api.ts` 包装；测试单行、二次追加、错书零写入、旧 epoch 不写。
+- Evidence: `cargo test` 23 passed；`bun run build` 通过；`bun run gate` 8 命令 / 8 调用。
+- Outcome: done。
 
 ## 2. 批 5.1 回填
 

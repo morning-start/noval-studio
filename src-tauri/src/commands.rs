@@ -2,7 +2,7 @@
 //! 数据不变量在 shelf/book/store 里；命令只做参数透传。
 
 use crate::book::BookError;
-use crate::shelf::{ActiveInfo, AppState, BootInfo, ReadOutcome, ShelfBook, WriteOutcome};
+use crate::shelf::{ActiveInfo, AppState, AuditOutcome, BootInfo, ReadOutcome, ShelfBook, WriteOutcome};
 use crate::state::Overview;
 use tauri::State;
 
@@ -27,6 +27,16 @@ pub fn book_switch(state: State<'_, AppState>, id: String) -> Result<ActiveInfo,
 #[tauri::command]
 pub fn book_active(state: State<'_, AppState>) -> Option<ActiveInfo> {
     state.active()
+}
+
+#[tauri::command]
+pub fn append_audit(
+    state: State<'_, AppState>,
+    book_id: String,
+    epoch: u64,
+    event: serde_json::Value,
+) -> Result<AuditOutcome, BookError> {
+    state.append_audit(&book_id, epoch, event)
 }
 
 #[tauri::command]
