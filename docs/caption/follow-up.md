@@ -20,12 +20,21 @@
 - [x] 4a. B4a 书包后端：zip 导出/inspect/暂存原子导入/空壳拒绝 + 测试 | deps: 3（entry 4）
 - [x] 4b. B4b 书包命令/UI：pack_export/import/inspect、ShelfView 按钮、文件对话框 | deps: 4a（entry 5）
 - [x] 4c. B4c 真入口：导出→导入 revision 一致（webview 命令级；原生对话框未自动点） | deps: 4b（entry 6）
-- [ ] 5. B5 恢复：启动一致性/备份/回滚 + 杀进程测试 | deps: 4
+- [x] 5a. B5a 恢复后端：清理崩溃临时文件 + 清单/正文保留测试 | deps: 4（entry 7）
+- [ ] 5b. B5b 启动恢复命令/UI/杀进程真入口 | deps: 5a
 - [ ] 6. B6a 工具网关：权限矩阵/白名单/actor/拒绝审计 + 测试 | deps: 2
 - [ ] 7. B6b 物理隔离：worker/scratch/只读快照 + 探针 | deps: 6
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 7. B5a 恢复清理
+
+- Saw: 无 `recovery.rs`；崩溃残留临时文件没有清理入口。
+- Decided: 先做最小可证部分——只删 `.noval-tmp-*`，不碰正文/清单/审计；启动命令与杀进程测试留 B5b。
+- Did: 新增 `recovery::cleanup_temp` 与测试；清单仍可开、正文保留、2 个临时文件被删。
+- Evidence: `cargo test recovery::` 1 passed（总 40）。
+- Outcome: done（B5a 后端）。B5b 启动接线/杀进程未做，B5 未完成。
 
 ## 6. B4c 书包往返
 
