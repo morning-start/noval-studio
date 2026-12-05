@@ -1,4 +1,10 @@
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
+
+// 批 1：数据层（Rust 库）。命令与 UI 在批 2 接线；在此之前允许未引用。
+#[allow(dead_code)]
+mod book;
+#[allow(dead_code)]
+mod store;
 #[tauri::command]
 fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
