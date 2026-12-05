@@ -15,9 +15,17 @@
 - [x] 1. Rust book_create：创建清单+标准空目录，拒绝空/非法/同名；加测试 | deps: —（entry 1）
 - [x] 2. TS API + ShelfView 新建弹层 + App 创建后打开 | deps: 1（entry 1）
 - [x] 3. 真入口：空书架建书→概览 0 章，无正文；1280/863 截图 | deps: 2（entry 1）
-- [ ] 4. 文档回填（06/07/03/实现记录）与 caption entry | deps: 3
+- [x] 4. 文档回填（06/07/03/实现记录）与 caption entry | deps: 3（entry 2）
 
 ## Entries
+
+## 2. B1 回填
+
+- Saw: B1 代码、真窗口和错误态都过了；03/07/实现记录仍把新建书写成未开始。
+- Decided: 03 批 2 标注 B1 追加；07 进度表标 done；实现记录补 B1 节与统计 33/28/14。
+- Did: 03 行、07 进度、实现记录第十四节与验证统计。
+- Evidence: `cargo test` 33、Vitest 28、`build`、`gate` 14 命令全绿；截图 `assets/b1/`。
+- Outcome: done（B1 全闭合）。下一批按 07 是 B2 5.6b 四项校验器。
 
 ## 1. 空书架建书
 
