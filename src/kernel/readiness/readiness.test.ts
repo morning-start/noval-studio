@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { GATE_ITEMS } from "../closed-set";
-import { MAIN_GATES, type GateReport } from "../gates";
+import type { GateReport } from "../gates";
 import { chapterReadiness, finalizeChapter, reportFreshness } from "./index";
+
+const GROUPS = [
+  { id: "A", name: "合规与完整", items: [1, 2, 5] },
+  { id: "B", name: "一致性", items: [3, 8, 9] },
+  { id: "C", name: "结构", items: [4, 7, 10, 11] },
+  { id: "D", name: "质量", items: [6, 12] },
+] as const;
 
 function gateReport(revision = "r1", mainPassed = 4): GateReport {
   const items = GATE_ITEMS.map((spec) => ({
@@ -19,11 +26,11 @@ function gateReport(revision = "r1", mainPassed = 4): GateReport {
       itemsTotal: 12,
       blocking: 0,
     },
-    gates: MAIN_GATES.map((main) => ({
+    gates: GROUPS.map((main) => ({
       id: main.id,
       name: main.name,
       pass: mainPassed === 4,
-      items: items.filter((item) => main.items.includes(item.id)),
+      items: items.filter((item) => (main.items as readonly number[]).includes(item.id)),
     })),
     proseRevision: revision,
     generatedAt: 1,

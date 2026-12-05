@@ -5,6 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import ShelfView from "./views/ShelfView.vue";
 import OverviewView from "./views/OverviewView.vue";
 import WritingView from "./views/WritingView.vue";
+import ChapterView from "./views/ChapterView.vue";
 import { useOverviewStore } from "./stores/overview";
 import {
   appBoot,
@@ -26,7 +27,7 @@ const state = ref<ViewState>("loading");
 const error = ref<BookError | null>(null);
 const appWindow = getCurrentWindow();
 const store = useOverviewStore();
-const view = ref<"shelf" | "overview" | "writing">("shelf");
+const view = ref<"shelf" | "overview" | "writing" | "chapter">("shelf");
 
 watch(
   state,
@@ -118,6 +119,11 @@ function openWriting(): void {
   view.value = "writing";
 }
 
+function openChapter(): void {
+  if (!active.value || !store.data || store.data.chapter <= 0) return;
+  view.value = "chapter";
+}
+
 function backToOverview(): void {
   view.value = "overview";
   void store.load();
@@ -151,7 +157,7 @@ function toggleTheme(): void {
         <span class="brand-name">Noval Studio</span>
       </div>
       <div class="crumb">
-        <b>{{ view === "shelf" ? "书架" : view === "overview" ? "概览" : "写作" }}</b>
+        <b>{{ view === "shelf" ? "书架" : view === "overview" ? "概览" : view === "writing" ? "写作" : "单章" }}</b>
         <span class="sep">›</span>
         <span>本机</span>
         <span class="sep">›</span>
@@ -186,7 +192,7 @@ function toggleTheme(): void {
       <button class="rail-item" :class="{ 'is-on': view === 'writing' }" type="button" :aria-current="view === 'writing' ? 'page' : undefined" aria-label="写作" title="写作" :disabled="!active" @click="openWriting">
         <svg class="i"><use href="/icons.svg#i-writing" /></svg>
       </button>
-      <button class="rail-item" type="button" aria-label="单章" title="单章（批 4 接入）" disabled>
+      <button class="rail-item" :class="{ 'is-on': view === 'chapter' }" type="button" :aria-current="view === 'chapter' ? 'page' : undefined" aria-label="单章" title="单章" :disabled="!active" @click="openChapter">
         <svg class="i"><use href="/icons.svg#i-flow" /></svg>
       </button>
       <div class="rail-sep"></div>
@@ -218,12 +224,19 @@ function toggleTheme(): void {
       @write="openWriting"
     />
     <WritingView
-      v-else-if="active"
+      v-else-if="view === 'writing' && active"
       :book-id="active.id"
       :epoch="active.epoch"
       :chapter="store.data?.chapter ?? 1"
       @back="backToOverview"
       @saved="store.load()"
+    />
+    <ChapterView
+      v-else-if="view === 'chapter' && active"
+      :book-id="active.id"
+      :epoch="active.epoch"
+      :chapter="store.data?.chapter ?? 1"
+      @back="backToOverview"
     />
   </div>
 </template>

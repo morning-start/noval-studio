@@ -120,7 +120,8 @@ export function chapterReadiness(input: ReadinessInput): ReadinessResult {
   add("gate-fresh", fresh.ok, fresh.ok ? "门禁绑的是当前正文" : fresh.msg ?? "门禁是旧版本");
 
   const report = input.report;
-  add("report", !!report && report.conclusion === "pass", report ? "审读结论是「" + report.conclusion + "」" : "还没有审读报告", report ? "要 pass" : "先送审");
+  const reportPass = !!report && report.conclusion === "pass";
+  add("report", reportPass, reportPass ? "审读结论 pass" : report ? "审读结论是「" + report.conclusion + "」" : "还没有审读报告", reportPass ? "" : "要 pass");
 
   const scope = report?.scope;
   const hasScope = !!scope && scope.from >= 1 && scope.to >= scope.from;

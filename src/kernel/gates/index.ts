@@ -64,7 +64,7 @@ export type GateInput = {
   env?: GateEnv;
 };
 
-export const MAIN_GATES: { id: MainGate; name: string; items: number[] }[] = [
+const MAIN_GATES: { id: MainGate; name: string; items: number[] }[] = [
   { id: "A", name: "合规与完整", items: [1, 2, 5] },
   { id: "B", name: "一致性", items: [3, 8, 9] },
   { id: "C", name: "结构", items: [4, 7, 10, 11] },

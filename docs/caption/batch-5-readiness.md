@@ -16,10 +16,18 @@
 - [x] 2. finalize 唯一入口（E_PERM / 单次 approve）+ Vitest `deps: 1`（entry 1，与 1 同文件同批测试）
 - [x] 3. 批 5.1 文档回填并提交 `deps: 2`（entry 2）
 - [x] 4. Rust `append_audit` 命令 + 单行/零写入测试 `deps: —`（entry 3）
-- [ ] 5. 单章页：readiness 十项 + 定稿按钮；删四个临时 keep `deps: 4`
+- [x] 5. 单章页：readiness 十项 + 定稿按钮；删四个临时 keep `deps: 4`（entry 4）
 - [ ] 6. 批 5.2 文档回填 `deps: 5`
 
 ## Entries
+
+## 4. 单章页与 keep 清理
+
+- Saw: readiness/finalize 只有测试引用；没有单章页；四个导出在 allowlist 里。
+- Decided: 单章页显示真实十项检查，能读到的（正文 revision、审读报告、门禁快照）都读，读不到的明确写「未接入」；定稿按钮只在全绿时可点；删四个 keep，让门禁重新证明接线。
+- Did: 新增 `ChapterView.vue`，rail 单章入口；`App` 增加 chapter 视图；`MAIN_GATES` 不再导出、测试改用本地分组；allowlist 删除四个导出；补 `eval.mjs` 动作。
+- Evidence: 1280 与 863 实截（[1280](assets/batch-5/chapter-1280.png)、[863](assets/batch-5/chapter-863.png)）；页面 3/10 通过、定稿禁用；`bun run gate` 无 keep、todo=0；`bun run test` 18、`build` 通过。
+- Outcome: done（页面）。边界：L5 阶段与审读报告存储未接，门禁快照没落盘，真实路径还到不了全绿；finalize 成功路径只有 kernel 测试覆盖，审计命令 UI 未实际调用。
 
 ## 3. 审计追加
 

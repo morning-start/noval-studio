@@ -9,10 +9,12 @@ const actions = {
   close: 'document.querySelector(".win-controls .close").click()',
   "open-first": 'document.querySelectorAll(".sh-row")[0]?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))',
   "open-second": 'document.querySelectorAll(".sh-row")[1]?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))',
+  "open-button": '[...document.querySelectorAll("button")].find((b) => b.textContent.includes("打开这本书"))?.click()',
   "write": '[...document.querySelectorAll("button")].find((b) => b.textContent.includes("写第"))?.click()',
   "edit": '(() => { const t = document.querySelector("textarea"); t.value = t.value + " 新增一句。"; t.dispatchEvent(new Event("input", { bubbles: true })); return t.value.length; })()',
   "save": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "保存")?.click()',
   "load-disk": '[...document.querySelectorAll("button")].find((b) => b.textContent.includes("载入磁盘版本"))?.click()',
+  "chapter": 'document.querySelectorAll(".rail-item")[3]?.click()',
 };
 const raw = process.argv[3] || "";
 const expression = actions[raw] || raw;
