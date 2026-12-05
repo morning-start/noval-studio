@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>编排 · 第 010 章 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 本屏独有：编排表。
+   每行一个阶段：谁写、谁审、什么算过、卡住怎么退。 */
+
+.or-body { padding: var(--s3) var(--s5) var(--s12); }
+
+.or-table { width: 100%; border-collapse: collapse; font-size: var(--fs-12); }
+.or-table th {
+  padding: 7px var(--s2);
+  text-align: left;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+  border-bottom: 1px solid var(--line-2);
+  white-space: nowrap;
+}
+.or-table td {
+  padding: 10px var(--s2);
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  font-size: var(--fs-12);
+  line-height: 1.6;
+  color: var(--text-3);
+}
+.or-table tbody tr:hover td { background: var(--surface-2); }
+.or-table tr[aria-current="true"] td { background: var(--surface-3); }
+.or-table .k { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--accent); white-space: nowrap; }
+.or-table .who { color: var(--muted-2); white-space: nowrap; }
+.or-table .pass { color: var(--text-3); }
+.or-table .chip { margin-top: 1px; }
+.or-table .row-h { display: flex; align-items: center; gap: 6px; }
+.or-table .row-h b { font-weight: 600; color: var(--text-2); white-space: nowrap; }
+
+.or-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s4);
+  margin-top: var(--s4);
+}
+.or-card { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.or-card .card-h { padding: var(--s2) var(--s3); }
+.or-card .card-b { padding: var(--s2) var(--s3) var(--s3); }
+.or-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: var(--fs-12); line-height: 1.65; color: var(--text-3); }
+.or-steps li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: var(--s2); }
+.or-steps .n { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--accent); padding-top: 1px; }
+.or-ctx { list-style: none; margin: 0; padding: 0; font-size: var(--fs-12); }
+.or-ctx li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); padding: 5px 0; border-top: 1px dashed var(--line); color: var(--text-3); }
+.or-ctx li:first-child { border-top: 0; }
+.or-ctx b { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--text-2); font-weight: 500; }
+.or-note { margin: var(--s3) 0 0; font-size: var(--fs-11); line-height: 1.7; color: var(--muted-2); }
+</style>
+</head>
+<body data-ai="closed">
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span class="num">010</span>
+      <span>编排</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架"><svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span></a>
+    <a class="rail-item" href="overview.html" aria-label="概览"><svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span></a>
+    <a class="rail-item" href="flow.html" aria-label="流程"><svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span></a>
+    <a class="rail-item" href="writing.html" aria-label="写作"><svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span></a>
+    <a class="rail-item" href="chapter.html" aria-label="单章"><svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span></a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲"><svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span></a>
+    <a class="rail-item" href="world.html" aria-label="世界图"><svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span></a>
+    <a class="rail-item" href="ledger.html" aria-label="账本"><svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁"><svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span></a>
+    <a class="rail-item" href="annotations.html" aria-label="批注"><svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书"><svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span></a>
+    <a class="rail-item" href="derivation.html" aria-label="推导"><svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span></a>
+    <a class="rail-item" href="review.html" aria-label="审读"><svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span></a>
+    <a class="rail-item" href="audit.html" aria-label="审计"><svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span></a>
+    <a class="rail-item" href="health.html" aria-label="体检"><svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span></a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span></a>
+  </nav>
+
+  <main class="main">
+
+    <div class="head">
+      <div class="head-top">
+        <h1>编排</h1>
+        <span class="sub">第 010 章 · 谁写 / 谁审 / 什么算过 / 卡住怎么退</span>
+        <span class="spacer"></span>
+        <a class="btn" href="flow.html">
+          <svg class="i"><use href="icons.svg#i-link"/></svg>
+          回到流程
+        </a>
+        <a class="btn" href="chapter.html">
+          <svg class="i"><use href="icons.svg#i-flow"/></svg>
+          打开单章
+        </a>
+      </div>
+      <div class="head-bar">
+        <span class="mini"><i class="dot warn"></i>当前 L4 章纲 · 判据过期</span>
+        <span class="mini"><i class="dot pending"></i>下一步 重推 v4</span>
+        <span class="spacer"></span>
+        <span class="mono">9 个阶段 · 规则不是提示词，是本地表</span>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="or-body">
+
+        <table class="or-table">
+          <thead>
+            <tr>
+              <th scope="col">阶段</th>
+              <th scope="col">谁写 / 谁审</th>
+              <th scope="col">什么算过</th>
+              <th scope="col">卡住怎么退</th>
+              <th scope="col">状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="row-h"><span class="k">L0</span><b>立意</b></span></td>
+              <td class="who">作者写 · 作者审</td>
+              <td class="pass">一句话能说出这本书讲什么，不写题材标签</td>
+              <td>改到能说清；生成器只提建议，不替作者定</td>
+              <td><span class="chip ok">已批</span></td>
+            </tr>
+            <tr>
+              <td><span class="row-h"><span class="k">L1</span><b>世界图</b></span></td>
+              <td class="who">生成器提案 · 作者批</td>
+              <td class="pass">每个实体有出处，边不重复、不互斥</td>
+              <td>提案落「待回写」，不直接改图；作者批了才入图</td>
+              <td><span class="chip ok">已批</span></td>
+            </tr>
+            <tr>
+              <td><span class="row-h"><span class="k">L2</span><b>卷纲</b></span></td>
+              <td class="who">生成器代拟 · 作者改</td>
+              <td class="pass">每卷有弧目标；章节区间不重叠</td>
+              <td>退回重拟，不手工改旧版</td>
+              <td><span class="chip ok">已批</span></td>
+            </tr>
+            <tr>
+              <td><span class="row-h"><span class="k">L3</span><b>事件链</b></span></td>
+              <td class="who">生成器主写 · 作者改</td>
+              <td class="pass">每章有因果；改上游标下游失效</td>
+              <td>重推链，旧版留着；不覆盖 v4</td>
+              <td><span class="chip ok">已批</span></td>
+            </tr>
+            <tr aria-current="true">
+              <td><span class="row-h"><span class="k">L4</span><b>章纲</b></span></td>
+              <td class="who">生成器主写 · 作者批</td>
+              <td class="pass">5 场以内；每场有冲突、信息变化、可见后果</td>
+              <td>L3 改过 → 重推 v4 再批（当前）</td>
+              <td><span class="chip warn">待重推</span></td>
+            </tr>
+            <tr>
+              <td><span class="row-h"><span class="k">L5</span><b>正文</b></span></td>
+              <td class="who">作者主写 · 生成器代笔</td>
+              <td class="pass">字数区间、禁词、章末钩子三项都过</td>
+              <td>保存冲突两个出口；改完门禁标 stale</td>
+              <td><span class="chip brass">在写</span></td>
+            </tr>
+            <tr>
+              <td><span class="row-h"><span class="k">G</span><b>门禁</b></span></td>
+              <td class="who">系统算 · 作者重跑</td>
+              <td class="pass">4 主门 12 明细；pending 不算通过</td>
+              <td>补摘要 → 重跑 B 组；A·1 判据要查</td>
+              <td><span class="chip bad">卡住</span></td>
+            </tr>
+            <tr>
+              <td><span class="row-h"><span class="k">R</span><b>审读</b></span></td>
+              <td class="who">优化器写 · 作者读</td>
+              <td class="pass">conclusion=pass，且报告绑当前 revision</td>
+              <td>正文改了 → 重审；旧 reject 不作数</td>
+              <td><span class="chip warn">失效</span></td>
+            </tr>
+            <tr>
+              <td><span class="row-h"><span class="k">F</span><b>定稿</b></span></td>
+              <td class="who">作者 · 唯一入口</td>
+              <td class="pass">五项全过（活动书 / 正文 / 门禁 / 报告 / 无阻塞）</td>
+              <td>点了逐项说缺什么；不置灰</td>
+              <td><span class="chip mute">未开始</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="or-foot">
+          <section class="or-card">
+            <div class="card-h"><h2>被拒三次就升级</h2><span class="spacer"></span><span class="hint">0 / 3</span></div>
+            <div class="card-b">
+              <ol class="or-steps">
+                <li><span class="n">1</span><span>工具被权限拒绝时，把拒绝原因原样带回对话，不重试同一句。</span></li>
+                <li><span class="n">2</span><span>同一阶段第 3 次被拒：停下，列出缺的前置与建议的人来处理。</span></li>
+                <li><span class="n">3</span><span>升级不是失败：审计里记一条 escalate，作者接手后从断点继续。</span></li>
+              </ol>
+            </div>
+          </section>
+
+          <section class="or-card">
+            <div class="card-h"><h2>对话拿到的上下文</h2><span class="spacer"></span><span class="hint">每轮带</span></div>
+            <div class="card-b">
+              <ul class="or-ctx">
+                <li><span>当前章纲 + 场景卡</span><b>5 场</b></li>
+                <li><span>前 3 章摘要</span><b>3 份</b></li>
+                <li><span>账本相关条目</span><b>20 条</b></li>
+                <li><span>世界图实体与边</span><b>10 / 9</b></li>
+                <li><span>未闭合批注</span><b>2 条</b></li>
+              </ul>
+            </div>
+          </section>
+        </div>
+
+        <p class="or-note">这张表是本地规则，不是提示词：阶段、判据、退路都写在代码里；模型只能调用工具，不能自己宣布某一段通过。</p>
+
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="当前编排">
+    <div class="tabs">
+      <span class="tab is-on">当前</span>
+      <a class="tab" href="flow.html">流程</a>
+    </div>
+
+    <div class="inspect-body">
+
+      <section class="sect">
+        <div class="sect-head"><h3>现在在哪</h3><span class="hint">L4</span></div>
+        <p class="gname" style="margin-top:0">章纲 v3 · 已批但判据过期</p>
+        <p style="margin:var(--s2) 0 0;font-size:var(--fs-12);line-height:1.7;color:var(--muted)">L3 事件链在 10-30 从 v4 改到 v5，v3 的章纲是在 v4 上推的。下一步是重推 v4 再批，不是直接改正文。</p>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>下一步</h3></div>
+        <div class="items">
+          <div class="item"><span class="label">重推 L4 v4</span><span class="chip warn">待做</span><span class="evidence">按 L3 v5 重推；输出 5 场场景卡</span></div>
+          <div class="item"><span class="label">批 L4 v4</span><span class="chip mute">之后</span><span class="evidence">批了才算过；批之前 L5 只能看不能改</span></div>
+          <div class="item"><span class="label">回到正文</span><span class="chip mute">再之后</span><span class="evidence">第 010 章正在 L5，门禁卡在 B 组</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>工具循环里没有的四件</h3></div>
+        <div class="items">
+          <div class="item"><span class="label">切书</span><span class="chip mute">E_PERM</span></div>
+          <div class="item"><span class="label">导入 / 导出书包</span><span class="chip mute">E_PERM</span></div>
+          <div class="item"><span class="label">批准定稿</span><span class="chip mute">E_PERM</span></div>
+          <div class="item"><span class="label">写别书</span><span class="chip mute">E_NOT_ACTIVE_BOOK</span></div>
+        </div>
+        <p class="or-note">这四件事只由作者在界面上点；工具被调用时返回错误码，不弹窗。</p>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>最近被拒</h3></div>
+        <div class="items">
+          <div class="item"><span class="label mono">10-30 21:12 · gate</span><span class="chip mute">参数不完整</span></div>
+          <div class="item"><span class="label mono">10-30 20:58 · world_update</span><span class="chip mute">提案未批</span></div>
+        </div>
+      </section>
+
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">阶段 <b>L4 · 章纲</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">表 <b>9 条</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot warn"></i>判据过期</span>
+    <span class="spacer"></span>
+    <span class="sb-item">升级 <b>0 / 3</b></span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+</body>
+</html>

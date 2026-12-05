@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="zh-CN" data-state="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="default:已连接, unauth:401, timeout:超时">
+<title>设置 · Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+  /* ── 设置行：说明在左，控件在右 ── */
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s4) var(--s5);
+    padding: var(--s3) 0;
+    border-top: 1px dashed var(--line);
+  }
+  .row:first-child { border-top: 0; padding-top: 0; }
+  .row:last-child { padding-bottom: 0; }
+  .row-t { min-width: 0; }
+  .row-t .t { font-size: var(--fs-13); color: var(--text-2); }
+  .row-t .t code {
+    font-family: var(--font-mono);
+    font-size: var(--fs-11);
+    padding: 1px 5px;
+    border-radius: var(--r-xs);
+    background: var(--surface-3);
+    color: var(--text-3);
+  }
+  .row-t .d {
+    margin-top: 3px;
+    font-size: var(--fs-12);
+    line-height: 1.65;
+    color: var(--muted-2);
+  }
+  .ctl { display: flex; align-items: center; gap: var(--s2); flex: none; }
+
+  /* ── 开关 ── */
+  .sw { position: relative; display: inline-flex; width: 40px; height: 24px; flex: none; }
+  .sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .sw .track {
+    width: 40px; height: 24px; flex: none;
+    border-radius: var(--r-full);
+    background: var(--surface-3);
+    border: 1px solid var(--line-2);
+    transition: background 140ms, border-color 140ms;
+    pointer-events: none;
+  }
+  .sw .track::after {
+    content: ""; position: absolute; top: 5px; left: 5px;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--muted-2);
+    transition: transform 140ms, background 140ms;
+  }
+  .sw input:checked + .track { background: var(--accent-dim); border-color: var(--accent-line); }
+  .sw input:checked + .track::after { transform: translateX(16px); background: var(--accent); }
+  .sw input:focus-visible + .track { outline: 1px solid var(--accent); outline-offset: 2px; }
+
+  /* ── 滑块 ── */
+  .range {
+    -webkit-appearance: none; appearance: none;
+    width: 168px; height: 24px; margin: 0;
+    background: transparent; cursor: pointer;
+  }
+  .range::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent) 0 60%, var(--surface-3) 60% 100%);
+  }
+  .range::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 14px; height: 14px; margin-top: -5px;
+    border-radius: 50%; background: var(--accent);
+    border: 2px solid var(--bg);
+  }
+  .range:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
+  .range-v {
+    min-width: 34px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-12);
+    color: var(--text-3);
+    text-align: right;
+  }
+
+  /* ── 强调色：只留黄铜明暗两档 ── */
+  .swatch { display: flex; align-items: center; gap: var(--s2); }
+  .swatch button {
+    width: 26px; height: 26px; padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--line-2);
+    background: var(--c);
+    cursor: pointer;
+    position: relative;
+  }
+  .swatch button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--accent); }
+
+  /* ── 状态色：只读展示，不进主按钮槽 ── */
+  .set-state { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-12); color: var(--text-3); }
+
+  /* ── 路径框 ── */
+  .path { display: flex; align-items: center; gap: var(--s2); }
+  .path .input {
+    width: 300px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-11);
+    color: var(--text-3);
+  }
+
+  /* ── 快捷键 ── */
+  .kbd {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 22px; height: 22px; padding: 0 6px;
+    border: 1px solid var(--line-2);
+    border-bottom-width: 2px;
+    border-radius: var(--r-xs);
+    background: var(--surface-2);
+    font-family: var(--font-mono);
+    font-size: var(--fs-11);
+    color: var(--text-3);
+  }
+
+  .card + .card { margin-top: var(--s4); }
+  .card-body { display: flex; flex-direction: column; }
+
+  /* ── 侧栏类别 ── */
+  .cat {
+    display: flex; align-items: center; gap: var(--s2);
+    width: calc(100% - var(--s2) * 2);
+    margin: var(--s1) var(--s2);
+    padding: 7px var(--s2);
+    border-radius: var(--r-sm);
+    color: var(--text-3);
+    font-size: var(--fs-12);
+    text-decoration: none;
+  }
+  .cat .i { width: 15px; height: 15px; color: var(--muted-2); }
+  .cat:hover { background: var(--surface-2); color: var(--text-2); }
+  .cat[aria-current="true"] { background: var(--surface-3); color: var(--text); }
+  .cat[aria-current="true"] .i { color: var(--accent); }
+  .cat .n {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: var(--fs-11);
+    color: var(--muted-2);
+  }
+
+  /* ── 关于 ── */
+  .about { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+  .about .kv {
+    padding: var(--s3);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+  }
+  .about .kv .k {
+    font-size: var(--fs-11);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted-2);
+  }
+  .about .kv .v {
+    margin-top: 4px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-12);
+    color: var(--text-2);
+  }
+
+  @media (max-width: 900px) {
+    .row { grid-template-columns: minmax(0, 1fr); }
+    .ctl { justify-content: flex-start; }
+    .path .input { width: 100%; }
+    .about { grid-template-columns: 1fr; }
+  }
+  .test-state { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--ok); }
+  .test-state.is-bad { color: var(--bad); }
+  .test-state.is-warn { color: var(--warn); }
+  .ai-note { margin: var(--s2) 0 0; font-size: var(--fs-11); line-height: 1.7; color: var(--muted-2); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>设置</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索设置"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <a class="icon-btn" href="settings.html" title="设置" aria-current="page"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <div class="rail-spacer"></div>    <a class="rail-item" href="health.html" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-current="page" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="设置类别">
+    <div class="side-head">
+      <span class="side-title">设置</span>
+      <button class="icon-btn" title="恢复默认"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+    <div class="side-body">
+      <nav aria-label="设置类别">
+        <a class="cat" href="#appearance" aria-current="true">
+          <svg class="i"><use href="icons.svg#i-sun"/></svg>外观
+        </a>
+        <a class="cat" href="#editor">
+          <svg class="i"><use href="icons.svg#i-writing"/></svg>编辑器
+        </a>
+        <a class="cat" href="#ai">
+          <svg class="i"><use href="icons.svg#i-spark"/></svg>AI 与模型
+        </a>
+        <a class="cat" href="#gates">
+          <svg class="i"><use href="icons.svg#i-gates"/></svg>门禁
+        </a>
+        <a class="cat" href="#data">
+          <svg class="i"><use href="icons.svg#i-file"/></svg>数据与备份
+        </a>
+        <a class="cat" href="#keys">
+          <svg class="i"><use href="icons.svg#i-link"/></svg>快捷键
+        </a>
+        <a class="cat" href="#about">
+          <svg class="i"><use href="icons.svg#i-logo"/></svg>关于
+          <span class="n">1.4.2</span>
+        </a>
+      </nav>
+
+      <div class="side-sep" style="height:1px;background:var(--line);margin:var(--s3) var(--s2)"></div>
+
+      <div class="side-note">
+        <div class="side-note-h">当前配置</div>
+        <div class="side-note-row"><span>主题</span><b id="side-theme">—</b></div>
+        <div class="side-note-row"><span>正文字体</span><b>思源宋体</b></div>
+        <div class="side-note-row"><span>模型</span><b>deepseek-v4.1</b></div>
+        <div class="side-note-row"><span>自动保存</span><b>30s</b></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="main-scroll">
+      <div class="page">
+
+        <div class="doc-head" style="padding-left:0;padding-right:0">
+          <div class="eyebrow">
+            <svg class="i" style="width:13px;height:13px"><use href="icons.svg#i-settings"/></svg>
+            偏好
+          </div>
+          <h1 class="doc-title">设置</h1>
+          <div class="doc-sub">
+            <span>改动即时生效，自动写回本机配置</span>
+            <span class="dot ok"></span>
+            <span>已同步 · 22:41</span>
+          </div>
+        </div>
+
+        <!-- ── 外观 ── -->
+        <section class="card" id="appearance" style="margin-top:var(--s6)">
+          <div class="card-head">
+            <h2>外观</h2>
+            <div class="spacer"></div>
+            <span class="hint">只影响当前设备</span>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="row-t">
+                <div class="t">主题</div>
+                <div class="d">墨色书斋是深色暖调，长时间写作眼睛不累；浅色适合校对与打印预览。</div>
+              </div>
+              <div class="ctl">
+                <div class="seg" role="group" aria-label="主题">
+                  <button data-theme-btn="dark" aria-pressed="true">深色</button>
+                  <button data-theme-btn="light" aria-pressed="false">浅色</button>
+                  <button data-theme-btn="system" aria-pressed="false">跟随系统</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">强调色</div>
+                <div class="d">用于当前行、选中、可点击的提示。只用黄铜一色，明暗两档。</div>
+              </div>
+              <div class="ctl">
+                <div class="swatch" role="group" aria-label="强调色">
+                  <button aria-pressed="true" style="--c:var(--accent)" aria-label="黄铜（标准）"></button>
+                  <button aria-pressed="false" style="--c:var(--accent-strong)" aria-label="黄铜（亮）"></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">状态色</div>
+                <div class="d">通过、提醒、冲突、信息 四色固定，只标记状态，不参与强调色，也不用于主按钮。</div>
+              </div>
+              <div class="ctl">
+                <span class="set-state"><i class="dot ok"></i>通过</span>
+                <span class="set-state"><i class="dot warn"></i>提醒</span>
+                <span class="set-state"><i class="dot bad"></i>冲突</span>
+                <span class="set-state"><i class="dot info"></i>信息</span>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">界面密度</div>
+                <div class="d">紧凑会把行高与内边距各收 20%，一屏多放三到四行。</div>
+              </div>
+              <div class="ctl">
+                <div class="seg" role="group" aria-label="界面密度">
+                  <button aria-pressed="true">舒适</button>
+                  <button aria-pressed="false">紧凑</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── 编辑器 ── -->
+        <section class="card" id="editor">
+          <div class="card-head">
+            <h2>编辑器</h2>
+            <div class="spacer"></div>
+            <span class="hint">正文写作区</span>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="row-t">
+                <div class="t">自动保存间隔</div>
+                <div class="d">停止输入后计时，到点落盘。断网时先存本地，恢复后再推。</div>
+              </div>
+              <div class="ctl">
+                <div class="seg" role="group" aria-label="自动保存间隔">
+                  <button aria-pressed="false">关闭</button>
+                  <button aria-pressed="true">30 秒</button>
+                  <button aria-pressed="false">2 分钟</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">标点挤压</div>
+                <div class="d">句号、逗号、引号的两侧留白自动收窄，中文段落更连贯。</div>
+              </div>
+              <div class="ctl">
+                <label class="sw">
+                  <input type="checkbox" checked aria-label="标点挤压">
+                  <span class="track"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">显示行号</div>
+                <div class="d">左侧标出段落序号，方便在批注里指「第 12 段」。</div>
+              </div>
+              <div class="ctl">
+                <label class="sw">
+                  <input type="checkbox" aria-label="显示行号">
+                  <span class="track"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">专注模式</div>
+                <div class="d">写作时隐藏侧栏、检查器和状态栏，只留正文与光标。</div>
+              </div>
+              <div class="ctl">
+                <label class="sw">
+                  <input type="checkbox" checked aria-label="专注模式">
+                  <span class="track"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">首行缩进</div>
+                <div class="d">段首空两字。关掉后改用段间距，适合短句与对白密集的章节。</div>
+              </div>
+              <div class="ctl">
+                <label class="sw">
+                  <input type="checkbox" checked aria-label="首行缩进">
+                  <span class="track"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── AI 与模型 ── -->
+        <section class="card" id="ai">
+          <div class="card-head">
+            <h2>AI 与模型</h2>
+            <div class="spacer"></div>
+            <span class="chip ok">已连接</span>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="row-t">
+                <div class="t">默认模型</div>
+                <div class="d">拆书、推导、门禁检查都用这个模型。切换后新任务生效，进行中的不打断。</div>
+              </div>
+              <div class="ctl">
+                <input class="input" style="width:180px" value="deepseek-v4.1" aria-label="默认模型" readonly>
+                <button class="btn"><svg class="i"><use href="icons.svg#i-chevron-down"/></svg>更换</button>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">接口地址</div>
+                <div class="d">Provider 的 base URL。只存本机，导出书包时不带走。</div>
+              </div>
+              <div class="ctl">
+                <input class="input" style="width:300px" value="https://api.deepseek.com/v1" aria-label="接口地址">
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">温度</div>
+                <div class="d">低一些更贴原稿，高一些更容易出意外的句子。推理类任务会临时压到 0.2。</div>
+              </div>
+              <div class="ctl">
+                <input class="range" type="range" min="0" max="100" value="60" aria-label="温度">
+                <span class="range-v">0.60</span>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">上下文窗口</div>
+                <div class="d">单次最多塞进多少正文与设定。超出部分按「人物 → 设定 → 远景」的顺序裁掉。</div>
+              </div>
+              <div class="ctl">
+                <span class="chip brass">128K tokens</span>
+                <span class="muted" style="font-size:var(--fs-12)">已用 34%</span>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">API 密钥</div>
+                <div class="d">只存在本机钥匙串，不上传。换机器要重新填一次。</div>
+              </div>
+              <div class="ctl">
+                <span class="chip ok"><svg class="i" style="width:11px;height:11px"><use href="icons.svg#i-check"/></svg>sk-••••7f2a</span>
+                <button class="btn ghost">更换</button>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">连接测试</div>
+                <div class="d">用当前地址与密钥发一次最小请求。401 是密钥问题；超时多半是网络或代理，不能当成密钥错。</div>
+              </div>
+              <div class="ctl">
+                <button class="btn" type="button" data-test>测试连接</button>
+                <span class="test-state" data-test-state>已连接 · 312ms</span>
+              </div>
+            </div>
+
+            <p class="ai-note">没有配置密钥时，对话栏会明说「没有模型」；门禁、搜索、版本这些本地功能照常可用。</p>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">流式输出</div>
+                <div class="d">边生成边显示。关掉后要等整段回来，长段落会显得卡。</div>
+              </div>
+              <div class="ctl">
+                <label class="sw">
+                  <input type="checkbox" checked aria-label="流式输出">
+                  <span class="track"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── 门禁 ── -->
+        <section class="card" id="gates">
+          <div class="card-head">
+            <h2>门禁</h2>
+            <div class="spacer"></div>
+            <span class="hint">保存前自动检查</span>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="row-t">
+                <div class="t">保存即跑门禁</div>
+                <div class="d">每次保存跑一遍硬规则：人名、时间、称谓、伏笔回收。跑完在状态栏报数。</div>
+              </div>
+              <div class="ctl">
+                <label class="sw">
+                  <input type="checkbox" checked aria-label="保存即跑门禁">
+                  <span class="track"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">拦截阈值</div>
+                <div class="d">到这条线以上就挡住保存。调低更严，也更容易被琐碎规则打断。</div>
+              </div>
+              <div class="ctl">
+                <div class="seg" role="group" aria-label="拦截阈值">
+                  <button aria-pressed="false">阻断</button>
+                  <button aria-pressed="true">主要</button>
+                  <button aria-pressed="false">次要</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">自动挂批注</div>
+                <div class="d">门禁失败的位置直接生成批注，带上复现步骤，不用手动抄。</div>
+              </div>
+              <div class="ctl">
+                <label class="sw">
+                  <input type="checkbox" checked aria-label="自动挂批注">
+                  <span class="track"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">包含已解决项</div>
+                <div class="d">批注列表里也显示改完的条目，方便回看这一章都动过什么。</div>
+              </div>
+              <div class="ctl">
+                <label class="sw">
+                  <input type="checkbox" aria-label="包含已解决项">
+                  <span class="track"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── 数据与备份 ── -->
+        <section class="card" id="data">
+          <div class="card-head">
+            <h2>数据与备份</h2>
+            <div class="spacer"></div>
+            <span class="hint">本地优先</span>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="row-t">
+                <div class="t">书稿目录</div>
+                <div class="d">所有章节、设定、账本都在这一个文件夹里，可以放进 Git。</div>
+              </div>
+              <div class="ctl">
+                <div class="path">
+                  <input class="input" value="E:\Workplace\Novels\潮汐纪年" aria-label="书稿目录" readonly>
+                  <button class="btn ghost">打开</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">自动备份</div>
+                <div class="d">打包成 zip 放到同级 <code>_backup</code> 目录，保留最近 20 份。</div>
+              </div>
+              <div class="ctl">
+                <div class="seg" role="group" aria-label="自动备份">
+                  <button aria-pressed="false">关闭</button>
+                  <button aria-pressed="true">每小时</button>
+                  <button aria-pressed="false">每天</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">启动一致性检查</div>
+                <div class="d">异常退出后先检查临时文件与最后一致版本；恢复会先备份，再落新版本。</div>
+              </div>
+              <div class="ctl">
+                <a class="btn" href="recovery.html">查看上次检查</a>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">书包</div>
+                <div class="d">整本打包成 .noval.zip：清单、正文、设定、门禁、版本与审计；密钥不进包。</div>
+              </div>
+              <div class="ctl">
+                <a class="btn" href="pack.html">导出 / 导入</a>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="row-t">
+                <div class="t">清理缓存</div>
+                <div class="d">清掉拆书索引与向量缓存，下次打开会重建，约 40 秒。</div>
+              </div>
+              <div class="ctl">
+                <span class="muted" style="font-size:var(--fs-12)">占用 186 MB</span>
+                <button class="btn">清理</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── 快捷键 ── -->
+        <section class="card" id="keys">
+          <div class="card-head">
+            <h2>快捷键</h2>
+            <div class="spacer"></div>
+            <a href="settings.html">全部 <svg class="i" style="width:11px;height:11px;display:inline-block;vertical-align:-1px"><use href="icons.svg#i-chevron-right"/></svg></a>
+          </div>
+          <div class="card-body">
+            <div class="row">
+              <div class="row-t"><div class="t">保存当前章</div></div>
+              <div class="ctl"><span class="kbd">Ctrl</span><span class="kbd">S</span></div>
+            </div>
+            <div class="row">
+              <div class="row-t"><div class="t">全局搜索</div></div>
+              <div class="ctl"><span class="kbd">Ctrl</span><span class="kbd">K</span></div>
+            </div>
+            <div class="row">
+              <div class="row-t"><div class="t">跑一遍门禁</div></div>
+              <div class="ctl"><span class="kbd">Ctrl</span><span class="kbd">Enter</span></div>
+            </div>
+            <div class="row">
+              <div class="row-t"><div class="t">专注模式</div></div>
+              <div class="ctl"><span class="kbd">Ctrl</span><span class="kbd">.</span></div>
+            </div>
+            <div class="row">
+              <div class="row-t"><div class="t">下一章 / 上一章</div></div>
+              <div class="ctl"><span class="kbd">Alt</span><span class="kbd">↓</span><span class="kbd">Alt</span><span class="kbd">↑</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── 关于 ── -->
+        <section class="card" id="about">
+          <div class="card-head">
+            <h2>关于</h2>
+          </div>
+          <div class="card-body">
+            <div class="about">
+              <div class="kv">
+                <div class="k">版本</div>
+                <div class="v">1.4.2 (2026-02-18)</div>
+              </div>
+              <div class="kv">
+                <div class="k">构建</div>
+                <div class="v">d8f2a91 · release</div>
+              </div>
+              <div class="kv">
+                <div class="k">许可</div>
+                <div class="v">个人版 · 本机</div>
+              </div>
+            </div>
+            <div class="row" style="margin-top:var(--s4)">
+              <div class="row-t">
+                <div class="d">Noval Studio 是一个本地优先的小说工作台：写作、设定、账本、门禁、拆书、推导都在这一个窗口里。</div>
+              </div>
+              <div class="ctl">
+                <button class="btn ghost">查看更新日志</button>
+                <button class="btn">检查更新</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <footer class="statusbar">
+    <span class="sb-item"><span class="dot ok"></span>设置已自动保存</span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">配置写回 <b>%APPDATA%\Noval Studio\config.json</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item">1.4.2</span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><span class="kbd" style="height:18px;min-width:18px;font-size:var(--fs-11)">Ctrl</span> <span class="kbd" style="height:18px;min-width:18px;font-size:var(--fs-11)">K</span> 搜索设置</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* 主题三选一：偏好存在 localStorage（noval:theme），真正生效的只有
+     dark / light 两个值 —— 「跟随系统」在 theme.js 里解析。
+     这里只做「点亮哪一档」和「点了之后写回去」。 */
+  var btns = [].slice.call(document.querySelectorAll('[data-theme-btn]'));
+  if (!btns.length || !window.novalTheme) return;
+
+  var NAME = { dark: '墨色书斋', light: '宣纸', system: '跟随系统' };
+  var sideBox = document.getElementById('side-theme');
+
+  function paint() {
+    var pref = window.novalTheme.get().pref;
+    btns.forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.themeBtn === pref));
+    });
+    // 左栏说「当前配置」就得是当前生效的那档，不是写死的默认值
+    if (sideBox) sideBox.textContent = NAME[pref] || pref;
+  }
+
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      window.novalTheme.set(b.dataset.themeBtn);
+      paint();
+    });
+  });
+
+  paint();
+})();
+</script>
+<script>
+/* 连接测试：默认成功；?state=unauth 与 ?state=timeout 是另外两态。
+   401 与超时分开说，因为它们的修法不一样。 */
+(function () {
+  'use strict';
+
+  var btn = document.querySelector('[data-test]');
+  var out = document.querySelector('[data-test-state]');
+  var chip = document.querySelector('#ai .card-head .chip');
+  if (!btn || !out) return;
+
+  function paint(s) {
+    out.className = 'test-state' + (s === 'unauth' ? ' is-bad' : s === 'timeout' ? ' is-warn' : '');
+    out.textContent = s === 'unauth'
+      ? '401 · 密钥失效或没有权限'
+      : s === 'timeout'
+        ? '超时 · 8s · 网络或代理的问题'
+        : '已连接 · 312ms';
+    if (chip) {
+      chip.className = 'chip ' + (s === 'unauth' ? 'bad' : s === 'timeout' ? 'warn' : 'ok');
+      chip.textContent = s === 'unauth' ? '401' : s === 'timeout' ? '超时' : '已连接';
+    }
+  }
+
+  btn.addEventListener('click', function () {
+    btn.disabled = true;
+    out.className = 'test-state';
+    out.textContent = '测试中…';
+    setTimeout(function () {
+      btn.disabled = false;
+      paint('ok');
+    }, 800);
+  });
+
+  var st = new URLSearchParams(location.search).get('state') ||
+    document.documentElement.getAttribute('data-state') || 'default';
+  if (st === 'unauth' || st === 'timeout') paint(st);
+})();
+</script>
+</body>
+</html>

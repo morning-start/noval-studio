@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-state="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="default:正常, conflict:保存冲突, writefail:磁盘已满">
+<title>写作 · 潮汐纪年 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 保存冲突：不是弹窗，是一条摆在正文上面的后果。
+   两个出口都在这条里，覆盖要给理由；正文与磁盘都不在后台偷偷动。 */
+.save-conflict {
+  display: none;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--bad-line);
+  background: var(--bad-dim);
+}
+[data-state="conflict"] .save-conflict { display: flex; }
+.save-conflict[hidden] { display: none; }
+.sc-ico { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--bad); }
+.sc-body { flex: 1; min-width: 0; }
+.sc-body b { font-size: var(--fs-12); font-weight: 600; color: var(--text); }
+.sc-body b .code { font-family: var(--font-mono); font-weight: 400; color: var(--bad); }
+.sc-body p { margin: 3px 0 0; max-width: 56ch; font-size: var(--fs-12); line-height: 1.65; color: var(--text-3); }
+.sc-reason { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s2); font-size: var(--fs-11); color: var(--muted); }
+.sc-reason .input { width: 260px; max-width: 100%; height: 26px; }
+.sc-act { display: flex; flex-direction: column; align-items: stretch; gap: var(--s1); flex: none; }
+.sc-act .btn { white-space: nowrap; }
+.btn.danger { border-color: var(--bad-line); background: var(--bad-dim); color: var(--bad); }
+.btn.danger:hover { border-color: var(--bad-soft); background: var(--bad-dim); color: var(--text); }
+.btn.danger:disabled { opacity: .45; }
+
+/* 写盘失败：和冲突不是一回事 —— 冲突是版本，写盘失败是介质。
+   原文件不变，临时文件清掉，给重试与「先放着」。 */
+.save-io {
+  display: none;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--bad-line);
+  background: var(--bad-dim);
+}
+[data-state="writefail"] .save-io { display: flex; }
+.save-io[hidden] { display: none; }
+.statusbar .sc-sb { display: none; }
+[data-state="conflict"] .statusbar .sc-sb { display: inline-flex; }
+[data-state="conflict"] .statusbar .sb-save { display: none; }
+.sc-meta { display: none; color: var(--bad); }
+[data-state="conflict"] .sc-meta { display: inline; }
+[data-state="conflict"] .doc-bar-meta[data-meta="prose"]:not(.sc-meta) { display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>卷一 · 退潮</span>
+      <span class="sep">›</span>
+      <span class="num">010</span>
+      <span>半封的水门</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <button class="icon-btn" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></button>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-current="page" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <div class="rail-spacer"></div>    <a class="rail-item" href="health.html" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="章节目录">
+    <div class="side-head">
+      <span class="side-title">目录</span>
+      <button class="icon-btn" title="新建章节"><svg class="i"><use href="icons.svg#i-plus"/></svg></button>
+    </div>
+    <label class="side-search">
+      <svg class="i"><use href="icons.svg#i-search"/></svg>
+      <input type="search" placeholder="章名 / 章号 / 正文" aria-label="搜索章节">
+    </label>
+
+    <div class="side-body">
+      <button class="volume" aria-expanded="true">
+        <svg class="i"><use href="icons.svg#i-chevron-down"/></svg>
+        卷一 · 退潮
+        <span class="count">10</span>
+      </button>
+      <div class="chapter-list">
+        <button class="chapter"><span class="no">001</span><span class="name">旧宅的灯</span><span class="wc">2.1k</span></button>
+        <button class="chapter"><span class="no">002</span><span class="name">带海图的人</span><span class="wc">2.3k</span></button>
+        <button class="chapter"><span class="no">003</span><span class="name">潜回码头</span><span class="wc">1.9k</span></button>
+        <button class="chapter"><span class="no">004</span><span class="name">潮会的规矩</span><span class="wc">2.0k</span></button>
+        <button class="chapter"><span class="no">005</span><span class="name">三箱货</span><span class="wc">2.2k</span></button>
+        <button class="chapter"><span class="no">006</span><span class="name">眼线</span><span class="wc">2.0k</span></button>
+        <button class="chapter"><span class="no">007</span><span class="name">水门半封</span><span class="wc">2.4k</span></button>
+        <button class="chapter"><span class="no">008</span><span class="name">残部</span><span class="wc">2.1k</span></button>
+        <button class="chapter"><span class="no">009</span><span class="name">丑时以后</span><span class="wc">2.3k</span></button>
+        <button class="chapter" aria-current="true"><span class="no">010</span><span class="name">半封的水门</span><span class="wc">2.2k</span></button>
+      </div>
+
+      <button class="volume" aria-expanded="false">
+        <svg class="i"><use href="icons.svg#i-chevron-right"/></svg>
+        卷二 · 逆潮
+        <span class="count">0</span>
+      </button>
+    </div>
+
+    <div class="side-foot">
+      <div class="row"><span>全书进度</span><b>21,540 / 60,000</b></div>
+      <div class="bar"><i style="width:36%"></i></div>
+      <div class="row"><span>已批章</span><b>8 / 10</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <div class="doc-bar">
+      <span class="doc-bar-t"><span class="num">010</span>半封的水门</span>
+      <span class="spacer"></span>
+      <span class="doc-bar-meta" data-meta="prose">2,158 字 · 自动存 30s</span>
+      <span class="doc-bar-meta sc-meta" data-meta="prose">保存失败 · R1 未写入</span>
+      <span class="doc-bar-meta" data-meta="outline" hidden>章纲 v3 · 已批</span>
+      <div class="seg" role="group" aria-label="切换视图">
+        <button type="button" data-tab="prose" aria-pressed="true">正文</button>
+        <button type="button" data-tab="outline" aria-pressed="false">大纲</button>
+      </div>
+          <a class="btn sm" href="chapter.html" title="一屏走完本章：写作 → 审稿 → 修稿 → 定稿">
+            <svg class="i"><use href="icons.svg#i-flow"/></svg>单章视图
+          </a>
+    </div>
+
+    <div class="save-conflict" role="alert">
+      <svg class="i sc-ico"><use href="icons.svg#i-history"/></svg>
+      <div class="sc-body">
+        <b>保存失败 · <span class="code">E_CONFLICT</span></b>
+        <p>磁盘上的正文已经是 R2（今天 12:34 在外部改过）。你手上这份基于 R1 —— 这次一个字节都没写进去，审计也没有多一条。</p>
+        <label class="sc-reason">
+          <span>覆盖理由</span>
+          <input class="input" type="text" placeholder="例如：把外部改的两处标点带过来" data-sc-reason>
+        </label>
+      </div>
+      <div class="sc-act">
+        <button class="btn sm" type="button" data-sc-load>载入磁盘版本（R2）</button>
+        <button class="btn sm danger" type="button" data-sc-over disabled>以我的版本覆盖</button>
+        <button class="btn ghost sm" type="button" data-sc-close>先放着</button>
+      </div>
+    </div>
+
+    <div class="save-io" role="alert" data-io>
+      <svg class="i sc-ico"><use href="icons.svg#i-x"/></svg>
+      <div class="sc-body">
+        <b>保存失败 · <span class="code">E_IO</span> · 磁盘已满</b>
+        <p>磁盘剩余 0 B。正文没有写进去，磁盘上仍是 R2；临时文件已由系统清理。清理空间后重试。</p>
+      </div>
+      <div class="sc-act">
+        <button class="btn sm" type="button" data-io-retry>重试</button>
+        <button class="btn ghost sm" type="button" data-io-close>先放着</button>
+      </div>
+    </div>
+
+    <section class="doc-pane" data-pane="prose" aria-label="本章正文">
+      <div class="doc-scroll">
+        <article class="prose">
+          <p>天快亮时林昭上了内河的船。怀表揣在怀里，指针仍然停在丑时。</p>
+          <p>船工是个六十上下的老头，撑篙的手背上全是旧疤，一道一道横着，像晒裂的桐油。他把船撑离岸，橹声一下一下压进水里，闷得像谁在很远的地方捶一件湿衣裳。</p>
+          <p>“水门那儿，今早封了半条。”老头忽然说，声音很低，眼睛没看她。</p>
+          <p>林昭没接话。她把手伸进衣襟，摸到那块黄铜的壳，凉的。父亲走的那夜，表停在丑时，她一直没敢找人修。指针停在原处，像是有人替她把那一个时辰按住了，不让它走。</p>
+          <p>内河的水比港里清，能看见水底的缆绳一段段浮着青苔。两岸的吊脚楼还亮着几盏灯，灯下有人在淘米，米汤倒进河里，泛起一圈淡淡的白。船从那儿过去，那圈白就碎了。</p>
+          <p>“半条是什么意思？”她终于问。</p>
+          <p>“半条就是不让人过。”老头把篙横过来，抵住船帮，“剩下那半条，官府的人夜里守着。昨夜有人从那儿过去了，你猜是谁家的人？”</p>
+          <p>林昭抬起头。水门就在前头了，青石垒的闸墩，爬满了黑苔，闸板落下一半，另一半悬在半空，水从缝里挤出去，声音细得像有人在里面吹哨。</p>
+          <p>她没有回答老头的话。她只是把怀表取出来，用拇指把表盖擦了擦，然后打开——指针还是停在丑时，一分不差。</p>
+          <p>船从水门下过的时候，她闻到了一股煤油味。闸墩上有人往下看，看不清脸，只能看见一点红——是烟头，还是别的什么。</p>
+          <p>“水门封了半条，剩下的半条门由谁守着？”她低声念了一句，像是在问水，也像是在问自己。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="doc-pane" data-pane="outline" data-mode="view" aria-label="本章章纲" hidden>
+      <div class="outline-edit-bar">
+        <svg class="i"><use href="icons.svg#i-gates"/></svg>
+        <span>改完章纲，本章门禁的 A/C 组要重跑才作数。</span>
+        <span class="spacer"></span>
+        <button class="btn xs" type="button" data-outline-reset>放弃改动</button>
+        <button class="btn primary xs" type="button" data-outline-done>保存并重跑门禁</button>
+      </div>
+      <div class="doc-scroll">
+        <div class="ol-cols">
+
+          <section class="card">
+            <div class="card-h">
+              <h2>本章场景卡</h2>
+              <span class="spacer"></span>
+              <span class="hint">5 场 · 目标 2,200 字</span>
+              <button class="btn xs" type="button" data-outline-edit title="改章纲会让本章门禁的 A/C 组失效，需要重跑">改</button>
+            </div>
+            <div class="card-b">
+              <div class="scene">
+                <span class="no">S1</span>
+                <div>
+                  <h3>上船 · 内河渡口</h3>
+                  <div class="goal">她要在天亮前到水门，又不能让船工知道她在查什么。这一场只做一件事：把「父亲最后走的就是这条水路」按实。</div>
+                  <div class="tag-row"><span class="chip brass">冷开场</span><span class="chip mute">POV 林昭</span><span class="chip mute">无对白</span></div>
+                  <div class="cast">在场：<b>林昭</b> · 船工（无名）</div>
+                </div>
+              </div>
+
+              <div class="scene">
+                <span class="no">S2</span>
+                <div>
+                  <h3>船工开口 · 河心</h3>
+                  <div class="goal">船工主动提起水门。信息先于动机到读者手里——她不追问，读者替她急。</div>
+                  <div class="tag-row"><span class="chip brass">信息延迟</span><span class="chip mute">POV 林昭</span><span class="chip warn">伏笔 fs-0007 触发</span></div>
+                  <div class="cast">在场：<b>林昭</b> · 船工</div>
+                </div>
+              </div>
+
+              <div class="scene">
+                <span class="no">S3</span>
+                <div>
+                  <h3>内河景 · 吊脚楼段</h3>
+                  <div class="goal">节奏缓冲。把河写成她的处境：水比港里清，清得能看见底下压着的东西。</div>
+                  <div class="tag-row"><span class="chip brass">节奏缓冲</span><span class="chip mute">内心景</span></div>
+                  <div class="cast">在场：<b>林昭</b></div>
+                </div>
+              </div>
+
+              <div class="scene">
+                <span class="no">S4</span>
+                <div>
+                  <h3>追问 · 近水门</h3>
+                  <div class="goal">她终于开口。老头说「官府的人夜里守着」——第 9 章「改投黑帆」的后果第一次落到对话里。</div>
+                  <div class="tag-row"><span class="chip brass">禁忌对话</span><span class="chip mute">POV 林昭</span><span class="chip warn">认知差 Δ1</span></div>
+                  <div class="cast">在场：<b>林昭</b> · 船工</div>
+                </div>
+              </div>
+
+              <div class="scene">
+                <span class="no">S5</span>
+                <div>
+                  <h3>水门下 · 章末</h3>
+                  <div class="goal">煤油味与闸墩上的红点。不写她猜到了什么，只写她把这句问出来了。</div>
+                  <div class="tag-row"><span class="chip brass">章末钩子</span><span class="chip ok">钩子已定</span></div>
+                  <div class="cast">在场：<b>林昭</b> · 闸墩上的无名者</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div class="ol-side">
+            <section class="card">
+              <div class="card-h">
+                <h2>本章约束</h2>
+                <span class="spacer"></span>
+                <span class="hint">brief 第 11 块</span>
+              </div>
+              <div class="card-b">
+                <dl class="prop">
+                  <dt>承接口</dt>
+                  <dd>承接第 9 章：<b>沈砚改投黑帆，林昭仍未察觉</b></dd>
+                </dl>
+                <dl class="prop">
+                  <dt>章末钩子</dt>
+                  <dd>「水门封了半条，剩下的半条门由谁守着？」</dd>
+                </dl>
+                <dl class="prop">
+                  <dt>禁词</dt>
+                  <dd>很窄 / 极 / 十分</dd>
+                </dl>
+                <dl class="prop">
+                  <dt>事件链</dt>
+                  <dd><b>ev-v1-010</b> · 卷一 · 序 10</dd>
+                </dl>
+                <dl class="prop">
+                  <dt>POV</dt>
+                  <dd>林昭（单一视角，禁上帝视角）</dd>
+                </dl>
+              </div>
+            </section>
+
+            <div class="note-line">
+              <svg class="i"><use href="icons.svg#i-lock"/></svg>
+              <span>手改会让 A/C 两组门禁失效——改完请重跑门禁。</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <aside class="inspector" aria-label="检视">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true">门禁 <span class="n">5/12</span></button>
+      <button class="tab" role="tab" aria-selected="false">开写包</button>
+      <button class="tab" role="tab" aria-selected="false">批注 <span class="n">2</span></button>
+    </div>
+
+    <div class="inspect-body">
+      <section class="sect">
+        <div class="sect-head">
+          <h3>本章门禁</h3>
+          <span class="spacer"></span>
+          <span class="gate-state">5/12 通过</span>
+        </div>
+        <div class="gates-summary">
+          <div class="ring" style="--p:42">
+            <b>5<small>/12</small></b>
+            <span>项通过</span>
+          </div>
+          <div class="gate-rows">
+            <div class="gate-row"><span class="letter">A</span><span class="name"><i class="dot bad"></i>合规与完整</span><span class="score">2/3</span></div>
+            <div class="gate-row"><span class="letter">B</span><span class="name"><i class="dot pending"></i>一致性</span><span class="score">0/3</span></div>
+            <div class="gate-row"><span class="letter">C</span><span class="name"><i class="dot pending"></i>结构</span><span class="score">2/4</span></div>
+            <div class="gate-row"><span class="letter">D</span><span class="name"><i class="dot ok"></i>质量</span><span class="score">1/2</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head">
+          <h3>阻塞项</h3>
+          <span class="hint">1 项拦住提交</span>
+        </div>
+        <div class="items">
+          <div class="item fail">
+            <span class="label"><i class="dot bad"></i><span class="idx">A·1</span>字数区间</span>
+            <span class="chip bad">未过</span>
+            <span class="evidence">2,158 字 — 落在 2000–2400 区间内，此项应为通过</span>
+          </div>
+          <div class="item fail">
+            <span class="label"><i class="dot pending"></i><span class="idx">B·3</span>引证入账</span>
+            <span class="chip mute">未跑</span>
+            <span class="evidence">跑不了：候选摘要不存在 → 账本/摘要/第010章.json</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot pending"></i><span class="idx">C·7</span>衔接四路</span>
+            <span class="chip mute">未接通</span>
+            <span class="evidence">M1 仅词表 + 延续，未接通</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head">
+          <h3>已通过的硬门</h3>
+          <a href="gates.html">全部 ›</a>
+        </div>
+        <div class="items">
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="idx">A·2</span>禁泄扫描</span>
+            <span class="chip ok">通过</span>
+            <span class="evidence">词表 2 个，无命中</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="idx">A·5</span>章末钩子</span>
+            <span class="chip ok">通过</span>
+            <span class="evidence">水门封了半条，剩下的半条门由谁守着？</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="idx">C·4</span>计划遵循</span>
+            <span class="chip ok">通过</span>
+            <span class="evidence">覆盖率 1.00 ≥ 0.6</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <a class="btn block" href="chapter.html?state=finalize">
+          <svg class="i"><use href="icons.svg#i-flow"/></svg>
+          去单章看定稿五项
+        </a>
+        <div class="sect-head" style="margin: var(--s3) 0 0">
+          <span class="hint">定稿只有一条路：门禁全过、报告绑当前正文、无阻塞，五项全过才算。</span>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">字数 <b>2,158</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">行 <b>34</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item sb-save"><i class="dot warn"></i>未提交</span>
+    <span class="sb-item sc-sb"><i class="dot bad"></i>保存失败 · R1 未写入</span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">阶段 <b>L5 正文</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item">第 10 / 10 章</span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+<script>
+/* 正文 | 大纲 两个视图切换：同一块内容区换内容，不并排。
+   文档条右侧的元信息跟着换，⌘1 ⌘2 也能切，选择记在本机。 */
+(function () {
+  'use strict';
+  var seg = document.querySelector('.doc-bar .seg');
+  if (!seg) return;
+
+  var buttons = [].slice.call(seg.querySelectorAll('button[data-tab]'));
+  var panes = [].slice.call(document.querySelectorAll('.doc-pane[data-pane]'));
+  var metas = [].slice.call(document.querySelectorAll('[data-meta]'));
+  var KEY = 'noval:doc-view';
+
+  function show(name) {
+    buttons.forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-tab') === name));
+    });
+    panes.forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== name; });
+    metas.forEach(function (m) { m.hidden = m.getAttribute('data-meta') !== name; });
+    try { localStorage.setItem(KEY, name); } catch (e) { /* 忽略 */ }
+  }
+
+  seg.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-tab]') : null;
+    if (b) show(b.getAttribute('data-tab'));
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (!(e.metaKey || e.ctrlKey)) return;
+    if (e.key === '1') { e.preventDefault(); show('prose'); }
+    if (e.key === '2') { e.preventDefault(); show('outline'); }
+  });
+
+  var saved = 'prose';
+  try {
+    if (localStorage.getItem(KEY) === 'outline') saved = 'outline';
+  } catch (e) { /* 忽略 */ }
+  show(saved);
+})();
+
+/* 大纲的只读态 ↔ 编辑态。
+   只读态没有输入框；进编辑态才让正文区可编辑，并顶出「要重跑门禁」的提示。
+   放弃 = 直接切回只读（不入库）；保存 = 提交改动并标记门禁待重跑。 */
+(function () {
+  'use strict';
+  var pane = document.querySelector('.doc-pane[data-pane="outline"]');
+  if (!pane) return;
+
+  var editBtn = document.querySelector('[data-outline-edit]');
+  var doneBtn = document.querySelector('[data-outline-done]');
+  var resetBtn = document.querySelector('[data-outline-reset]');
+  var EDITABLE = '.scene h3, .scene .goal, .prop dd';
+
+  function setMode(mode) {
+    pane.setAttribute('data-mode', mode);
+    if (mode === 'edit') {
+      pane.querySelectorAll(EDITABLE).forEach(function (el) {
+        el.setAttribute('contenteditable', 'plaintext-only');
+        el.setAttribute('spellcheck', 'false');
+      });
+      editBtn.textContent = '编辑中';
+      editBtn.disabled = true;
+      var first = pane.querySelector('.scene h3');
+      if (first) first.focus();
+    } else {
+      pane.querySelectorAll(EDITABLE).forEach(function (el) {
+        el.removeAttribute('contenteditable');
+        el.removeAttribute('spellcheck');
+      });
+      editBtn.textContent = '改';
+      editBtn.disabled = false;
+    }
+  }
+
+  editBtn.addEventListener('click', function () {
+    setMode('edit');
+  });
+
+  resetBtn.addEventListener('click', function () {
+    setMode('view');
+  });
+
+  doneBtn.addEventListener('click', function () {
+    setMode('view');
+    var gate = document.querySelector('.gate-state');
+    if (gate) {
+      gate.textContent = '待重跑';
+      gate.classList.add('stale');
+    }
+    doneBtn.textContent = '已保存，门禁待重跑';
+    doneBtn.disabled = true;
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && pane.getAttribute('data-mode') === 'edit') {
+      setMode('view');
+    }
+  });
+})();
+</script>
+<script>
+/* 冲突的两条出口：载入磁盘 = 丢掉自己这份；覆盖 = 必须写理由。
+   两条都会关掉提示条；关掉不等于「保存成功」——状态栏会跟着改。 */
+(function () {
+  'use strict';
+
+  var bar = document.querySelector('.save-conflict');
+  if (!bar) return;
+
+  var reason = bar.querySelector('[data-sc-reason]');
+  var over = bar.querySelector('[data-sc-over]');
+  var meta = document.querySelector('.doc-bar-meta[data-meta="prose"]');
+
+  function dismiss(text) {
+    bar.hidden = true;
+    document.documentElement.setAttribute('data-state', 'default');
+    if (meta) meta.textContent = text;
+    var back = document.querySelector('.doc-bar .seg button[data-tab="prose"]');
+    if (back) back.focus();
+  }
+
+  function sync() {
+    over.disabled = !reason.value.trim();
+    over.title = over.disabled ? '先写覆盖理由；理由会进审计' : '用我手上这版覆盖 R2';
+  }
+
+  reason.addEventListener('input', sync);
+
+  bar.querySelector('[data-sc-load]').addEventListener('click', function () {
+    dismiss('已载入 R2 · 2,158 字');
+  });
+
+  over.addEventListener('click', function () {
+    if (over.disabled) return;
+    dismiss('已覆盖 · R3 · 门禁待重跑');
+    var gate = document.querySelector('.gate-state');
+    if (gate) {
+      gate.textContent = '待重跑';
+      gate.classList.add('stale');
+    }
+  });
+
+  bar.querySelector('[data-sc-close]').addEventListener('click', function () {
+    bar.hidden = true;
+  });
+
+  var io = document.querySelector('[data-io]');
+  if (io) {
+    var ioRetry = io.querySelector('[data-io-retry]');
+    var ioClose = io.querySelector('[data-io-close]');
+    ioRetry.addEventListener('click', function () {
+      ioRetry.disabled = true;
+      ioRetry.textContent = '重试中…';
+      setTimeout(function () {
+        io.hidden = true;
+        document.documentElement.setAttribute('data-state', 'default');
+        if (meta) meta.textContent = '已保存 · R3 · 门禁待重跑';
+        var gate = document.querySelector('.gate-state');
+        if (gate) {
+          gate.textContent = '待重跑';
+          gate.classList.add('stale');
+        }
+      }, 800);
+    });
+    ioClose.addEventListener('click', function () {
+      io.hidden = true;
+    });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!bar.hidden) bar.hidden = true;
+    if (io && !io.hidden) io.hidden = true;
+  });
+
+  sync();
+})();
+</script>
+</body>
+</html>

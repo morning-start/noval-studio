@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>盲评 · 第 010 章 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 本屏局部样式：盲评双候选。
+   盲 = 两栏长得一样，只有 A / B 两个字母；来源在裁决后才有。
+   色只从 tokens.css 取：黄铜只标「当前选中」。 */
+
+/* ── 盲评条：一条状态带，右侧是对照方式 ─────────────────── */
+.blind-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s8);
+  background: var(--bg-window);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.blind-in {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+}
+.blind-in .spacer { flex: 1; }
+.blind-bar .i { width: 13px; height: 13px; flex: none; color: var(--accent); }
+.blind-t {
+  font-size: var(--fs-12);
+  line-height: 1.6;
+  color: var(--text-3);
+  letter-spacing: 0.01em;
+}
+
+/* ── 两栏对照 ─────────────────────────────────────────────
+   两栏等宽、等高：脚注底对齐，眼睛才比得动。 */
+.ab-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  max-width: 920px;
+  margin: 0 auto;
+  padding: var(--s5) var(--s8) var(--s12);
+}
+.ab {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s4);
+  align-items: stretch;
+}
+
+.cand {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  transition: border-color 140ms, background 140ms;
+}
+.cand[data-picked="true"] { border-color: var(--accent-line); }
+
+.cand-h {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--r-md) var(--r-md) 0 0;
+}
+.cand[data-picked="true"] .cand-h { background: var(--accent-dim); }
+.cand-h .spacer { flex: 1; }
+.cand-h .btn { flex: none; }
+.cand[data-picked="true"] .btn.xs {
+  background: var(--accent-dim);
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.nm {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-3);
+}
+.cand[data-picked="true"] .nm {
+  border-color: var(--accent-line);
+  background: var(--bg);
+  color: var(--accent);
+}
+
+/* 正文：衬线、段首缩进 2em。两栏各约 22 字/行，比阅读栏窄，
+   但这一屏是「并排比」，不是「读下去」。 */
+.cand-b {
+  flex: 1;
+  padding: var(--s3) var(--s3) var(--s2);
+  font-family: var(--font-serif);
+  font-size: var(--fs-14);
+  line-height: 1.95;
+  color: var(--text-2);
+}
+.cand-b p { margin: 0 0 1.05em; text-indent: 2em; }
+.cand-b p:last-child { margin-bottom: 0; }
+
+.cand-f {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--s2) var(--s3) var(--s3);
+  border-top: 1px solid var(--line);
+}
+.cand-f .row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+  font-size: var(--fs-11);
+  color: var(--muted-2);
+}
+.cand-f .row b {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+/* ── 机械分对照表 ────────────────────────────────────────── */
+.ab-table th.ab-num,
+.ab-table td.ab-num { text-align: right; }
+.ab-table th.ab-num { width: 84px; }
+.ab-cap {
+  margin: var(--s3) 0 0;
+  font-size: var(--fs-12);
+  line-height: 1.7;
+  color: var(--muted-2);
+}
+.ab-body .note-line { margin: 0; }
+
+/* ── 右栏：当前选择 ─────────────────────────────────────── */
+.pick-now {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 1px dashed var(--line-3);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  transition: background 140ms, border-color 140ms;
+}
+.pick-now[data-pick="a"],
+.pick-now[data-pick="b"] {
+  border-style: solid;
+  border-color: var(--accent-line);
+  background: var(--accent-dim);
+}
+.pick-big {
+  font-family: var(--font-mono);
+  font-size: var(--fs-26);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--muted-2);
+}
+.pick-now[data-pick="a"] .pick-big,
+.pick-now[data-pick="b"] .pick-big { color: var(--accent); }
+.pick-sub { font-size: var(--fs-11); color: var(--muted-2); }
+
+.pick-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: var(--s3);
+}
+
+.pick-reason { min-height: 88px; }
+.pick-kbd {
+  margin-top: var(--s3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  color: var(--muted-2);
+  text-align: center;
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>写作</span>
+      <span class="sep">›</span>
+      <span>第 010 章</span>
+      <span class="sep">›</span>
+      <span>盲评</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <button class="icon-btn" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></button>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览"><svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span></a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-current="page" aria-label="写作"><svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span></a>
+    <a class="rail-item" href="chapter.html" aria-label="单章"><svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span></a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲"><svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span></a>
+    <a class="rail-item" href="world.html" aria-label="世界图"><svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span></a>
+    <a class="rail-item" href="ledger.html" aria-label="账本"><svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁"><svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span></a>
+    <a class="rail-item" href="annotations.html" aria-label="批注"><svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书"><svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span></a>
+    <a class="rail-item" href="derivation.html" aria-label="推导"><svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span></a>
+    <a class="rail-item" href="review.html" aria-label="审读"><svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span></a>
+    <a class="rail-item" href="audit.html" aria-label="审计"><svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span></a>
+    <a class="rail-item" href="health.html" aria-label="体检"><svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span></a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span></a>
+  </nav>
+
+  <aside class="side" aria-label="章节">
+    <div class="side-head">
+      <span class="side-title">章节</span>
+      <button class="icon-btn" title="新建章节"><svg class="i"><use href="icons.svg#i-plus"/></svg></button>
+    </div>
+
+    <div class="side-body">
+      <button class="volume" aria-expanded="true">
+        <svg class="i"><use href="icons.svg#i-chevron-down"/></svg>
+        卷一 · 退潮
+        <span class="count">10</span>
+      </button>
+      <div class="chapter-list">
+        <button class="chapter"><span class="no">008</span><span class="name">残部</span><span class="wc">已裁决</span></button>
+        <button class="chapter"><span class="no">009</span><span class="name">丑时以后</span><span class="wc">已裁决</span></button>
+        <button class="chapter" aria-current="true"><span class="no">010</span><span class="name">半封的水门</span><span class="wc">待裁决</span></button>
+        <button class="chapter"><span class="no">011</span><span class="name">（待写）</span><span class="wc">—</span></button>
+      </div>
+    </div>
+
+    <div class="side-foot">
+      <div class="row"><span>待裁决</span><b>1 章</b></div>
+      <div class="row"><span>已裁决</span><b>9 章</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="main-scroll">
+
+      <header class="doc-head">
+        <div class="eyebrow"><span>第 010 章 · 双候选</span></div>
+        <h1 class="doc-title">半封的水门</h1>
+        <div class="doc-sub">
+          <span class="kv"><svg class="i"><use href="icons.svg#i-spark"/></svg>触发 <b>low-confidence</b></span>
+          <span class="kv"><svg class="i"><use href="icons.svg#i-history"/></svg>生成于 <b>22:14</b></span>
+          <span class="kv"><svg class="i"><use href="icons.svg#i-gates"/></svg>机械分 <b>A 0.74</b> / <b>B 0.81</b></span>
+          <span class="kv"><svg class="i"><use href="icons.svg#i-lock"/></svg><b>盲评中</b> · 裁决前不显示来源</span>
+        </div>
+      </header>
+
+      <div class="blind-bar">
+        <div class="blind-in">
+          <svg class="i"><use href="icons.svg#i-lock"/></svg>
+          <span class="blind-t">盲评进行中 —— 裁决前不显示来源与生成方式</span>
+          <span class="spacer"></span>
+          <div class="seg" role="group" aria-label="对照方式">
+            <button type="button" aria-pressed="true">并排</button>
+            <button type="button" aria-pressed="false">逐段</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ab-body">
+
+        <div class="ab">
+
+          <article class="cand" data-cand="a" data-picked="false" aria-label="候选 A">
+            <div class="cand-h">
+              <span class="nm">A</span>
+              <span class="chip mute">2,158 字</span>
+              <span class="spacer"></span>
+              <button class="btn xs" type="button" aria-pressed="false">选这个</button>
+            </div>
+            <div class="cand-b">
+              <p>潮水退到第三级台阶的时候，林昭才听见水门那头有动静。</p>
+              <p>不是风。风不会在闸墩上停三下。她把斗笠往下压了压，沿着水渠的阴影走过去，鞋底踩在湿沙上，没有声音。</p>
+              <p>水门只关了半扇。另外半扇被什么东西从底下顶住了，露出一道缝，缝里透出来的不是河水的味道，是桐油和铁锈。</p>
+              <p>她数到第七块条石，停下。条石上有一小截烟灰，还没有被潮气化开。</p>
+              <p>有人比她想得更早。而且那个人不怕她知道。</p>
+            </div>
+            <div class="cand-f">
+              <div class="row"><span>章末钩子</span><b>62</b></div>
+              <div class="row"><span>信息密度</span><b>83</b></div>
+              <div class="row"><span>计划遵循度</span><b>0.74</b></div>
+            </div>
+          </article>
+
+          <article class="cand" data-cand="b" data-picked="false" aria-label="候选 B">
+            <div class="cand-h">
+              <span class="nm">B</span>
+              <span class="chip mute">2,102 字</span>
+              <span class="spacer"></span>
+              <button class="btn xs" type="button" aria-pressed="false">选这个</button>
+            </div>
+            <div class="cand-b">
+              <p>卯时三刻，潮退了。</p>
+              <p>林昭蹲在水渠的石沿上，看水门的影子一寸一寸从河底爬上来。半扇门关着，另外半扇卡在淤泥里，谁也推不动。</p>
+              <p>她数过闸墩上的烟头——两个，都还是新的。</p>
+              <p>父亲失踪那晚，水门也是半封的。这个念头一冒出来，她就没有再往下想。</p>
+              <p>远处传来橹声。她把袖口里的刀子往里推了推，站起来，朝橹声走过去。</p>
+            </div>
+            <div class="cand-f">
+              <div class="row"><span>章末钩子</span><b>78</b></div>
+              <div class="row"><span>信息密度</span><b>71</b></div>
+              <div class="row"><span>计划遵循度</span><b>0.81</b></div>
+            </div>
+          </article>
+
+        </div>
+
+        <section class="card">
+          <div class="card-h">
+            <h2>机械分对照</h2>
+            <span class="spacer"></span>
+            <span class="hint">6 个维度 · 只做初筛</span>
+          </div>
+          <div class="card-b">
+            <table class="table ab-table">
+              <thead>
+                <tr>
+                  <th>维度</th>
+                  <th class="ab-num">A</th>
+                  <th class="ab-num">B</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="strong">字数</td>
+                  <td class="num ab-num">2,158</td>
+                  <td class="num ab-num">2,102</td>
+                </tr>
+                <tr>
+                  <td class="strong">与上一版 LCS</td>
+                  <td class="num ab-num">0.74</td>
+                  <td class="num ab-num">0.81</td>
+                </tr>
+                <tr>
+                  <td class="strong">章末钩子</td>
+                  <td class="num ab-num">62</td>
+                  <td class="num ab-num">78</td>
+                </tr>
+                <tr>
+                  <td class="strong">信息密度</td>
+                  <td class="num ab-num">83</td>
+                  <td class="num ab-num">71</td>
+                </tr>
+                <tr>
+                  <td class="strong">视角一致</td>
+                  <td class="num ab-num">76</td>
+                  <td class="num ab-num">88</td>
+                </tr>
+                <tr>
+                  <td class="strong">禁词命中</td>
+                  <td class="num ab-num">0</td>
+                  <td class="num ab-num">0</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="ab-cap">机械分只做初筛：它看得懂字数和计划遵循度，看不懂「那个人不怕她知道」够不够狠。</p>
+          </div>
+        </section>
+
+        <div class="note-line">
+          <svg class="i"><use href="icons.svg#i-lock"/></svg>
+          <span>选 B 之后会再跑一次复审；复审不过会自动回退到 A，并在审计流里留一条 fallback 记录。</span>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="裁决">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-tab="pick">裁决</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="rule">规则</button>
+    </div>
+
+    <div class="inspect-body">
+
+      <div data-tab-panel="pick">
+      <section class="sect">
+        <div class="sect-head">
+          <h3>当前选择</h3>
+          <span class="hint">盲评</span>
+        </div>
+        <div class="pick-now" data-pick="none">
+          <b class="pick-big">未选</b>
+          <span class="pick-sub">点任一栏的「选这个」</span>
+        </div>
+        <div class="pick-rows">
+          <div class="side-note-row"><span>已选来源</span><b>裁决后揭晓</b></div>
+          <div class="side-note-row"><span>裁决时间</span><b>—</b></div>
+          <div class="side-note-row"><span>复审</span><b>未跑</b></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head">
+          <h3>理由</h3>
+          <span class="hint">进审计流</span>
+        </div>
+        <textarea class="field pick-reason" placeholder="为什么选它？裁决会写进审计流，无法删除。"></textarea>
+      </section>
+
+      <section class="sect">
+        <button class="btn primary block" type="button">提交裁决</button>
+        <div class="pick-kbd">A / B 选候选 · ⌘↵ 提交 · 提交后不可撤销</div>
+      </section>
+
+      </div>
+
+      <div data-tab-panel="rule" hidden>
+      <section class="sect">
+        <div class="sect-head">
+          <h3>规则</h3>
+          <span class="hint">3 条</span>
+        </div>
+        <div class="items">
+          <div class="item">
+            <span class="label"><i class="dot bad"></i>未生成双候选</span>
+            <span class="chip bad">拒绝</span>
+            <span class="evidence">只有一版正文，没有可对照的第二段；机械分算不出差异，退回重跑。</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot warn"></i>选 B 但 B 复审不过</span>
+            <span class="chip warn">自动回退 A · 留痕</span>
+            <span class="evidence">复审在裁决之后跑；不通过就回退到 A，审计流记一条 fallback，已写的理由留着。</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot bad"></i>候选 JSON 坏</span>
+            <span class="chip bad">拒绝</span>
+            <span class="evidence">缺段或字段类型不对时不猜；拒绝，原稿不动，坏在第几个字段会写出来。</span>
+          </div>
+        </div>
+      </section>
+      </div>
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">章 <b>第 010 章</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">候选 <b>2 个</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot warn"></i>待裁决</span>
+    <span class="spacer"></span>
+    <span class="sb-item">阶段 <b>L5 正文</b></span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+<script>
+/* 盲评的三件事：
+   1. 点「选这个」→ 那一栏亮起，右栏大字变成 A / B；
+      但「已选来源」永远写「裁决后揭晓」——选完也不揭晓，这是盲评的关键。
+   2. 并排 / 逐段 只切选中的样子，不做排版切换。
+   3. A / B 选候选；⌘↵ / Ctrl+↵ 在理由框里是提交裁决，在别处是跳到理由框。 */
+(function () {
+  'use strict';
+
+  var cards = [].slice.call(document.querySelectorAll('.cand[data-cand]'));
+  var box = document.querySelector('.pick-now');
+  var big = document.querySelector('.pick-big');
+
+  function pick(letter) {
+    cards.forEach(function (card) {
+      var on = card.getAttribute('data-cand') === letter;
+      card.setAttribute('data-picked', String(on));
+      var btn = card.querySelector('.cand-h .btn');
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.textContent = on ? '已选' : '选这个';
+    });
+    if (box) box.setAttribute('data-pick', letter);
+    if (big) big.textContent = letter.toUpperCase();
+  }
+
+  cards.forEach(function (card) {
+    var btn = card.querySelector('.cand-h .btn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      chosen = card.getAttribute('data-cand');
+      pick(chosen);
+      if (pickSub) pickSub.textContent = '已选 ' + chosen.toUpperCase() + ' · 写一句理由再 ⌘↵';
+    });
+  });
+
+  var seg = document.querySelector('.blind-bar .seg');
+  if (seg) {
+    seg.addEventListener('click', function (e) {
+      var hit = e.target.closest ? e.target.closest('button') : null;
+      if (!hit || !seg.contains(hit)) return;
+      [].slice.call(seg.querySelectorAll('button')).forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b === hit));
+      });
+    });
+  }
+
+  /* 键盘：A / B 选候选，⌘↵ 在理由框里是提交、在别处是跳到理由框 */
+  var reason = document.querySelector('textarea.pick-reason');
+  var pickSub = document.querySelector('.pick-sub');
+  var pickRows = document.querySelector('.pick-rows');
+  var submitBtn = document.querySelector('.btn.primary.block');
+  var chosen = 'none';
+
+  function pickRowsSet(label, value) {
+    if (!pickRows) return;
+    var rows = pickRows.querySelectorAll('.side-note-row');
+    if (rows[0]) rows[0].querySelector('b').textContent = value;
+    if (rows[1]) rows[1].querySelector('b').textContent = label;
+    if (rows[2]) rows[2].querySelector('b').textContent = '未跑';
+  }
+
+  function submit() {
+    if (chosen === 'none') {
+      if (pickSub) pickSub.textContent = '还没选候选 —— 按 A 或 B 选一栏';
+      return;
+    }
+    var why = (reason && reason.value || '').trim();
+    if (!why) {
+      if (reason) reason.focus();
+      if (pickSub) pickSub.textContent = '写一句理由才能提交（理由进审计流）';
+      return;
+    }
+    if (pickSub) pickSub.textContent = '已提交 · ' + chosen.toUpperCase() + ' · 理由进审计流';
+    pickRowsSet(new Date().toTimeString().slice(0, 8), chosen === 'a' ? 'A（来源不揭晓）' : 'B（来源不揭晓）');
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '已提交'; }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var inReason = e.target && e.target.tagName === 'TEXTAREA';
+
+    if (e.key === 'Escape' && inReason) {
+      e.preventDefault();
+      e.target.blur();
+      return;
+    }
+
+    if (e.key === 'a' || e.key === 'A' || e.key === 'b' || e.key === 'B') {
+      if (inReason) return;                 // 在理由框里打字就是打字
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      e.preventDefault();
+      pick(e.key.toLowerCase());
+      chosen = e.key.toLowerCase();
+      if (pickSub) pickSub.textContent = '已选 ' + chosen.toUpperCase() + ' · 写一句理由再 ⌘↵';
+      return;
+    }
+
+    if (!(e.metaKey || e.ctrlKey) || e.key !== 'Enter') return;
+    e.preventDefault();
+    if (inReason) {
+      submit();
+    } else if (reason) {
+      reason.focus();
+    }
+  });
+
+  if (submitBtn) {
+    submitBtn.addEventListener('click', function () {
+      if (chosen === 'none') {
+        // 没按过 A / B 也没点卡片时，从卡片的 aria-pressed 反推
+        var on = cards.filter(function (c) { return c.getAttribute('data-picked') === 'true'; })[0];
+        if (on) chosen = on.getAttribute('data-cand');
+      }
+      submit();
+    });
+  }
+
+  /* 右栏两个 tab：裁决 / 规则 */
+  var tabs = [].slice.call(document.querySelectorAll('.tab[data-tab]'));
+  var panels = [].slice.call(document.querySelectorAll('[data-tab-panel]'));
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      tabs.forEach(function (x) {
+        x.setAttribute('aria-selected', x === t ? 'true' : 'false');
+      });
+      panels.forEach(function (p) {
+        p.hidden = p.getAttribute('data-tab-panel') !== t.getAttribute('data-tab');
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

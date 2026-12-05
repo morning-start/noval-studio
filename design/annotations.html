@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>批注 · Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>/* 批注 */ .filter{ display: flex; flex-direction: column; gap: 1px; padding: var(--s1) var(--s2) var(--s3); }.flt{
+    display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: var(--s2);
+    padding: 7px var(--s2); border: 0; border-radius: var(--r-sm);
+    background: transparent; color: var(--text-3); font: inherit; font-size: var(--fs-12); text-align: left; cursor: pointer;
+  }.flt:hover{ background: var(--surface-2); color: var(--text); }.flt[aria-current="true"]{ background: var(--surface-3); color: var(--text); }.flt .n{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.flt .n.bad{ color: var(--bad); }.list{ flex: 1; min-height: 0; overflow-y: auto; padding: var(--s2) var(--s6) var(--s8); }.ch-group{ margin-top: var(--s4); }.ch-group:first-child{ margin-top: 0; }.ch-h{ display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-12); color: var(--muted); padding-bottom: var(--s2); }.ch-h .no{ font-family: var(--font-mono); color: var(--accent); }.ch-h .rule{ flex: 1; height: 1px; background: var(--line); }.note{
+    display: grid; grid-template-columns: 3px 1fr; gap: 0;
+    border: 1px solid var(--line); border-radius: var(--r-md);
+    background: var(--surface); margin-bottom: var(--s2); cursor: pointer;
+  }.note:hover{ border-color: var(--line-2); }.note[aria-selected="true"]{ border-color: var(--accent-line); background: var(--surface-2); }.note .stripe{ border-radius: var(--r-md) 0 0 var(--r-md); background: var(--line-2); }.note.sev-block .stripe{ background: var(--bad); }.note.sev-major .stripe{ background: var(--warn); }.note.sev-minor .stripe{ background: var(--info); }.note.sev-done .stripe{ background: var(--ok); }.note-b{ padding: var(--s3) var(--s4); min-width: 0; }.note-meta{ display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; font-size: var(--fs-12); color: var(--muted-2); }.note-meta .who{ color: var(--text-3); }.note-meta .spacer{ flex: 1; }.quote{
+    margin: var(--s2) 0 0;
+    padding-left: var(--s3);
+    border-left: 2px solid var(--line-2);
+    font-family: var(--font-serif);
+    font-size: var(--fs-13);
+    line-height: 1.75;
+    color: var(--text-2);
+  }.quote mark{ background: var(--accent-dim); color: var(--accent-strong); padding: 0 2px; border-radius: var(--r-xs); }.note-body{ margin-top: var(--s2); max-width: 58ch; font-size: var(--fs-12); line-height: 1.7; color: var(--text-3); }.note-foot{ display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); }.note-foot .code{ min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.note-foot .btn{ flex: none; white-space: nowrap; }.note-foot .spacer{ flex: 1; }/* 检查器 */ .flow{ display: flex; flex-direction: column; gap: 0; }.flow li{ position: relative; display: grid; grid-template-columns: 16px 1fr; gap: var(--s2); padding: 0 0 var(--s3); list-style: none; font-size: var(--fs-12); color: var(--text-3); }.flow li:last-child{ padding-bottom: 0; }.flow li .d{ width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; border: 1px solid var(--line-3); }.flow li.on .d{ background: var(--accent); border-color: var(--accent); }.flow li .t{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.flow li::before{ content: ""; position: absolute; left: 3.5px; top: 13px; bottom: 0; width: 1px; background: var(--line); }.flow li:last-child::before{ display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>批注</span>
+      <span class="sep">·</span>
+      <span class="num">未闭合 6 条</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <button class="icon-btn" title="按严重度排序"><svg class="i"><use href="icons.svg#i-filter"/></svg></button>
+      <button class="icon-btn" title="导出批注"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-current="page" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <div class="rail-spacer"></div>    <a class="rail-item" href="health.html" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="批注筛选">
+    <div class="side-head">
+      <span class="side-title">状态</span>
+      <span class="hint" style="font-family:var(--font-mono);font-size:var(--fs-12);color:var(--muted-2)">6 条</span>
+    </div>
+    <div class="side-body">
+      <div class="filter">
+        <button class="flt" aria-current="true" data-status="open,fixed"><i class="dot bad"></i><span>全部未闭合</span><span class="n bad">6</span></button>
+        <button class="flt" data-status="open"><i class="dot bad"></i><span>open 待修</span><span class="n bad">3</span></button>
+        <button class="flt" data-status="closed"><i class="dot warn"></i><span>closed 已关闭</span><span class="n">1</span></button>
+        <button class="flt" data-status="fixed"><i class="dot ok"></i><span>fixed 已修</span><span class="n">2</span></button>
+        <button class="flt" data-status="confirmed"><i class="dot info"></i><span>confirmed 已确认</span><span class="n">9</span></button>
+        <button class="flt" data-status="wontfix"><i class="dot pending"></i><span>wontfix 不修</span><span class="n">1</span></button>
+      </div>
+
+      <div class="side-sep"></div>
+
+      <div class="side-note">
+        <div class="side-note-h">按章</div>
+        <div class="side-note-row"><span>第 010 章</span><b>4 条</b></div>
+        <div class="side-note-row"><span>第 009 章</span><b>2 条</b></div>
+        <div class="side-note-row"><span>> 009</span><b>全部闭合</b></div>
+      </div>
+    </div>
+
+    <div class="side-foot" style="gap:var(--s2)">
+      <div class="row"><span>剩余阻塞</span><b style="color:var(--bad)">2 条</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="head">
+      <div class="head-top">
+        <h1>批注 · 潮汐纪年</h1>
+        <span class="sub">未闭合 6 · 阻塞 2 · 最近 23:04</span>
+        <span class="spacer"></span>
+        <a class="btn sm" href="recheck.html">复审 2</a>
+        <div class="seg">
+          <button aria-pressed="true">按章</button>
+          <button aria-pressed="false">按严重度</button>
+        </div>
+      </div>
+      <div class="head-bar">
+        <span class="mini"><i class="dot bad"></i>blocking 2</span>
+        <span class="mini"><i class="dot warn"></i>major 3</span>
+        <span class="mini"><i class="dot info"></i>minor 1</span>
+        <span class="spacer"></span>
+        <span class="mono">引文锚定：anchorText ≤ 40 字 + occurrence</span>
+      </div>
+    </div>
+
+    <div class="list">
+
+      <div class="ch-group">
+        <div class="ch-h"><span class="no">010</span><span>半封的水门</span><span class="rule"></span><span class="mono">4 条未闭合</span></div>
+
+        <article class="note sev-block" aria-selected="true">
+          <span class="stripe"></span>
+          <div class="note-b">
+            <div class="note-meta">
+              <span class="chip bad">blocking</span>
+              <span class="code mono" data-code="hook">hook（钩子缺失）</span>
+              <span class="who">平台责编 · 22:31</span>
+              <span class="spacer"></span>
+              <span class="chip mute">open</span>
+            </div>
+            <blockquote class="quote">水门封了<mark>半条</mark>，剩下的<mark>半条门</mark>由谁守着？</blockquote>
+            <p class="note-body">「半条」在这里出现两次，读者第一遍会以为是门板的一半，第二遍才反应过来是两条水道。建议第二处改成「另一条」，把歧义压在第一处。</p>
+            <div class="note-foot">
+              <span class="code">anchorText「半条门」· occurrence 2/2 · 锚点有效</span>
+              <span class="spacer"></span>
+              <button class="btn sm">标为已修</button>
+              <button class="btn sm">定位原文</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="note sev-block">
+          <span class="stripe"></span>
+          <div class="note-b">
+            <div class="note-meta">
+              <span class="chip bad">blocking</span>
+              <span class="code mono" data-code="cognition">cognition（认知越界）</span>
+              <span class="who">平台责编 · 22:29</span>
+              <span class="spacer"></span>
+              <span class="chip mute">open</span>
+            </div>
+            <blockquote class="quote">他并不知道，此刻<mark>林昭夜</mark>已经在城西的渡口等着了。</blockquote>
+            <p class="note-body">POV 越界：本章是林昭夜视角，「他并不知道」是上帝视角。要么删掉这半句，要么把它换成林昭夜的错觉。</p>
+            <div class="note-foot">
+              <span class="code">anchorText「林昭夜」· occurrence 1/1 · 锚点有效</span>
+              <span class="spacer"></span>
+              <button class="btn sm">标为已修</button>
+              <button class="btn sm">定位原文</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="note sev-major">
+          <span class="stripe"></span>
+          <div class="note-b">
+            <div class="note-meta">
+              <span class="chip warn">major</span>
+              <span class="code mono" data-code="pacing">pacing（节奏）</span>
+              <span class="who">平台责编 · 22:27</span>
+              <span class="spacer"></span>
+              <span class="chip mute">open</span>
+            </div>
+            <blockquote class="quote">他沿着水渠走了<mark>很久</mark>，<mark>很久</mark>都没有看到一个人。</blockquote>
+            <p class="note-body">连续两个「很久」把节奏拖平了。上一版已经改过一次，这次重开后还是在同一句上——建议直接给一个具体的东西。</p>
+            <div class="note-foot">
+              <span class="code">anchorText「很久」· occurrence 2/2 · 已重开 1 次（回到 open）</span>
+              <span class="spacer"></span>
+              <button class="btn sm">标为已修</button>
+              <button class="btn sm">定位原文</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="note sev-major">
+          <span class="stripe"></span>
+          <div class="note-b">
+            <div class="note-meta">
+              <span class="chip warn">major</span>
+              <span class="code mono" data-code="consistency">consistency（一致性）</span>
+              <span class="who">平台责编 · 22:25</span>
+              <span class="spacer"></span>
+              <span class="chip ok">fixed</span>
+            </div>
+            <blockquote class="quote">账本上写着<mark>三月初七</mark>，可上一章说的是二月末。</blockquote>
+            <p class="note-body">日期对不上。已在正文里改成「二月廿九」，账本条目也同步了。</p>
+            <div class="note-foot">
+              <span class="code">anchorText「三月初七」· occurrence 1/2 · 已修复</span>
+              <span class="spacer"></span>
+              <button class="btn sm">确认关闭</button>
+              <button class="btn sm">定位原文</button>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="ch-group">
+        <div class="ch-h"><span class="no">009</span><span>灯芯与潮位</span><span class="rule"></span><span class="mono">2 条未闭合</span></div>
+
+        <article class="note sev-major">
+          <span class="stripe"></span>
+          <div class="note-b">
+            <div class="note-meta">
+              <span class="chip warn">major</span>
+              <span class="code mono" data-code="style">style（文笔）</span>
+              <span class="who">平台责编 · 21:02</span>
+              <span class="spacer"></span>
+              <span class="chip mute">open</span>
+            </div>
+            <blockquote class="quote">「你来了。」「嗯。」「坐吧。」</blockquote>
+            <p class="note-body">三段对话全是功能性的，没有一个字带信息。至少让第三句露一点他为什么来。</p>
+            <div class="note-foot">
+              <span class="code">anchorText「你来了。」· occurrence 1/1 · 锚点有效</span>
+              <span class="spacer"></span>
+              <button class="btn sm">标为已修</button>
+              <button class="btn sm">定位原文</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="note sev-minor">
+          <span class="stripe"></span>
+          <div class="note-b">
+            <div class="note-meta">
+              <span class="chip info">minor</span>
+              <span class="code mono" data-code="style">style（文笔）</span>
+              <span class="who">平台责编 · 20:58</span>
+              <span class="spacer"></span>
+              <span class="chip mute">open</span>
+            </div>
+            <blockquote class="quote">潮水<mark>退</mark>下去的时候，他才发现岸<mark>退</mark>得比想象中远。</blockquote>
+            <p class="note-body">一句里两个「退」，第二个可以换成「露」。</p>
+            <div class="note-foot">
+              <span class="code">anchorText「退」· occurrence 2/2 · 锚点有效</span>
+              <span class="spacer"></span>
+              <button class="btn sm">标为已修</button>
+              <button class="btn sm">定位原文</button>
+            </div>
+          </div>
+        </article>
+      </div>
+
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="批注详情">
+    <div class="tabs"><span class="tab is-on">详情 · 锚点 · 历史</span></div>
+
+    <div class="inspect-body">
+      <section class="sect">
+        <div class="gk">第 010 章 · hook</div>
+        <div class="gname">「半条门」有歧义</div>
+        <div style="display:flex;gap:6px;margin-top:var(--s3);flex-wrap:wrap">
+          <span class="chip bad">blocking</span>
+          <span class="chip mute">open</span>
+          <span class="chip brass">阻断提交</span>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>锚点</h3><span class="hint">改行号也能找回</span></div>
+        <dl style="margin:0">
+          <div class="prop"><dt>引文</dt><dd>半条门</dd></div>
+          <div class="prop"><dt>出现序</dt><dd>第 2 次 / 共 2 次</dd></div>
+          <div class="prop"><dt>定位</dt><dd>第 010 章 · 第 34 行</dd></div>
+          <div class="prop"><dt>状态</dt><dd style="color:var(--ok)">锚点有效</dd></div>
+        </dl>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>流转</h3><span class="hint">append-only</span></div>
+        <ul class="flow">
+          <li class="on"><span class="d"></span><span><span class="t">22:31</span> 编辑 open</span></li>
+          <li><span class="d"></span><span><span class="t">—</span> 写书 fixed（附说明）</span></li>
+          <li><span class="d"></span><span><span class="t">—</span> 编辑 confirmed</span></li>
+        </ul>
+        <button class="btn primary block" style="margin-top:var(--s3)">
+          <svg class="i"><use href="icons.svg#i-check"/></svg>
+          标为已修
+        </button>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>修完记什么</h3><span class="hint">append-only</span></div>
+        <div class="cmd"><span class="c"># 写书侧修完</span>
+<span class="p">$</span> annotation_resolve --book . --id ann-010-003 --action fixed \
+    --resolution "第二处改成『另一条』"</div>
+        <p class="muted" style="margin: var(--s3) 0 0; font-size: var(--fs-12); line-height: 1.7">
+          追加一行，不覆盖：<code class="mono">status: open → fixed</code>，带理由与时间。批注删不掉，只能一直往后写。
+        </p>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>同章</h3><a href="writing.html">去写作 ›</a></div>
+        <div class="items">
+          <div class="item">
+            <span class="label"><i class="dot bad"></i><span class="idx">cognition（认知越界）</span></span>
+            <span class="chip mute">open</span>
+            <span class="evidence">「他并不知道，此刻林昭夜已经在城西的渡口等着了。」</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot warn"></i><span class="idx">pacing（节奏）</span></span>
+            <span class="chip mute">open</span>
+            <span class="evidence">「他沿着水渠走了很久，很久都没有看到一个人。」</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">批注 <b>6 未闭合</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot bad"></i>2 条阻塞提交</span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">当前预设 <b>平台责编</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item">锚点 <b>有效 · 2/2</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">选中 <b id="note-sel">—</b></span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* 批注清单跨章分组：↑↓ / j·k 逐条走查，Home / End 跳首尾。
+     批注只能流转不能删 —— 选中只是定位，不产生任何写入。 */
+  var notes = [].slice.call(document.querySelectorAll('.note'));
+  var selBox = document.getElementById('note-sel');
+  var idx = 0;
+
+  function label(note) {
+    if (!note) return '';
+    var ch = note.closest('.ch-group');
+    var no = ch && ch.querySelector('.ch-h .no');
+    var code = note.querySelector('.note-meta .code');
+    var sev = note.querySelector('.note-meta .chip');
+    var st = note.querySelector('.note-meta .chip.mute') || note.querySelector('.note-meta .chip.ok');
+    return [
+      no ? ((no.textContent || '').trim() + ' 章') : '',
+      ((code && code.textContent) || '').trim(),
+      ((sev && sev.textContent) || '').trim(),
+      ((st && st.textContent) || '').trim(),
+    ].filter(Boolean).join(' · ');
+  }
+
+  function select(i) {
+    if (!notes.length) return;
+    idx = Math.max(0, Math.min(notes.length - 1, i));
+    notes.forEach(function (note, n) {
+      note.setAttribute('aria-selected', String(n === idx));
+    });
+    if (selBox) selBox.textContent = label(notes[idx]);
+    var note = notes[idx];
+    if (note && note.scrollIntoView) note.scrollIntoView({ block: 'nearest' });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); select(idx + 1); }
+    else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); select(idx - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); select(0); }
+    else if (e.key === 'End') { e.preventDefault(); select(notes.length - 1); }
+  });
+
+  notes.forEach(function (note, n) {
+    note.setAttribute('tabindex', '0');
+    note.addEventListener('click', function () { select(n); });
+  });
+  select(0);
+})();
+</script>
+</body>
+</html>

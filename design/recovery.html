@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>恢复检查 · Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 本屏独有：启动恢复卡片。
+   它发生在书架之前，所以主栏只有一张卡；左右留白就是「还没进书」。 */
+
+.rc-wrap { display: flex; justify-content: center; padding: var(--s10) var(--s6) var(--s12); }
+.rc-card {
+  width: 100%;
+  max-width: 640px;
+  padding: var(--s6);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.rc-eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+.rc-card h1 {
+  margin: var(--s3) 0 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-26);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+.rc-lead { margin: var(--s3) 0 0; max-width: 46ch; font-size: var(--fs-13); line-height: 1.75; color: var(--muted); }
+
+.rc-find { margin-top: var(--s5); border-top: 1px solid var(--line); }
+.rc-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 2px var(--s2);
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rc-row .nm { font-size: var(--fs-12); color: var(--text-3); }
+.rc-row .why { grid-column: 2 / -1; font-family: var(--font-mono); font-size: var(--fs-11); line-height: 1.6; color: var(--muted-2); }
+.rc-row b { color: var(--text-2); font-weight: 500; }
+
+.rc-quote {
+  margin: var(--s3) 0 0;
+  padding: var(--s2) var(--s3);
+  border-left: 2px solid var(--accent-line);
+  background: var(--accent-dim);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-12);
+  line-height: 1.75;
+  color: var(--text-3);
+}
+.rc-quote b { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--accent); font-weight: 500; }
+
+.rc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s5); }
+.rc-note { margin: var(--s3) 0 0; font-size: var(--fs-11); line-height: 1.7; color: var(--muted-2); }
+
+.rc-done {
+  display: none;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin-top: var(--s4);
+  padding: var(--s3);
+  border: 1px solid var(--ok-line);
+  border-radius: var(--r-sm);
+  background: var(--ok-dim);
+  font-size: var(--fs-12);
+  line-height: 1.7;
+  color: var(--text-3);
+}
+.rc-done.is-on { display: flex; }
+.rc-done .i { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--ok); }
+.rc-done b { color: var(--text-2); font-weight: 600; }
+.rc-done a { color: var(--accent); text-decoration: none; }
+.rc-done a:hover { text-decoration: underline; }
+
+.rc-skip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 2px; margin-left: auto; font-size: var(--fs-11); color: var(--muted-2); text-decoration: none; }
+.rc-skip:hover { color: var(--text-2); }
+[data-ai="hidden"] .ai-dock { display: none; }
+</style>
+</head>
+<body data-ai="hidden">
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <span>启动</span>
+      <span class="sep">›</span>
+      <b>恢复检查</b>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架"><svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span></a>
+    <a class="rail-item" href="overview.html" aria-label="概览"><svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span></a>
+    <a class="rail-item" href="flow.html" aria-label="流程"><svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span></a>
+    <a class="rail-item" href="writing.html" aria-label="写作"><svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span></a>
+    <a class="rail-item" href="chapter.html" aria-label="单章"><svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span></a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲"><svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span></a>
+    <a class="rail-item" href="world.html" aria-label="世界图"><svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span></a>
+    <a class="rail-item" href="ledger.html" aria-label="账本"><svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁"><svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span></a>
+    <a class="rail-item" href="annotations.html" aria-label="批注"><svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书"><svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span></a>
+    <a class="rail-item" href="derivation.html" aria-label="推导"><svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span></a>
+    <a class="rail-item" href="review.html" aria-label="审读"><svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span></a>
+    <a class="rail-item" href="audit.html" aria-label="审计"><svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span></a>
+    <a class="rail-item" href="health.html" aria-label="体检"><svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span></a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span></a>
+  </nav>
+
+  <main class="main">
+    <div class="content">
+      <div class="rc-wrap">
+        <div class="rc-card">
+          <div class="rc-eyebrow">启动检查 · 2026-12-05 12:58</div>
+          <h1>上次没有正常退出</h1>
+          <p class="rc-lead">进程在保存到一半时被关掉。先看清楚了再动：最后一致版本是 v18，另有一份 42 字的缓冲没落盘。</p>
+
+          <div class="rc-find">
+            <div class="rc-row">
+              <i class="dot bad"></i>
+              <span class="nm">临时文件：<b>第 010 章</b> · 与正文同目录</span>
+              <span class="chip warn">待处理</span>
+              <span class="why">章节/正文/第010章.md 旁边的写入残留 · 9 KB · 未改名成正文</span>
+            </div>
+            <div class="rc-row">
+              <i class="dot ok"></i>
+              <span class="nm">最后一致版本：<b>v18</b> · 今天 12:31</span>
+              <span class="chip ok">可恢复</span>
+              <span class="why">versions/ · 校验通过 · 与审计最后一条对得上</span>
+            </div>
+            <div class="rc-row">
+              <i class="dot warn"></i>
+              <span class="nm">未落盘的编辑：<b>42 字</b></span>
+              <span class="chip mute">缓冲</span>
+              <span class="why">写在本机缓冲里，不在书目录里；恢复时可存成新版本</span>
+            </div>
+          </div>
+
+          <blockquote class="rc-quote">“她只是把怀表取出来，用拇指把表盖擦了擦，然后打开——指针还是停在丑时，一分不差。”<br><b>缓冲最后一段 · 第 010 章</b></blockquote>
+
+          <div class="rc-acts">
+            <button class="btn primary" type="button" data-recover>
+              <svg class="i"><use href="icons.svg#i-undo"/></svg>
+              <span data-recover-t>恢复到 v18 并保留缓冲</span>
+            </button>
+            <button class="btn" type="button" data-plain>只恢复到 v18</button>
+            <a class="btn ghost" href="audit.html">看恢复日志</a>
+            <a class="rc-skip" href="shelf.html">跳过，直接进书架 ›</a>
+          </div>
+
+          <p class="rc-note">恢复会先备份当前目录再写；不覆盖 v18。保留下来的 42 字会存成 v19 草稿，要不要合并由你在单章页决定。</p>
+
+          <div class="rc-done" data-done>
+            <svg class="i"><use href="icons.svg#i-check"/></svg>
+            <div>
+              <b>已恢复到 v18 · 12:59</b><br>
+              备份在 <span class="mono">恢复-20261205-1259.zip</span>（追踪目录）；缓冲存为 v19 草稿（42 字）。
+              <a href="chapter.html">打开第 010 章</a> · <a href="history.html">看版本历史</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="恢复规则">
+    <div class="tabs">
+      <span class="tab is-on">恢复</span>
+      <a class="tab" href="history.html">版本</a>
+    </div>
+
+    <div class="inspect-body">
+
+      <section class="sect">
+        <div class="sect-head"><h3>恢复不会被当成保存</h3></div>
+        <div class="items">
+          <div class="item"><span class="label">先备份，再写</span><span class="chip ok">保证</span><span class="evidence">备份是 zip，放在追踪/，不含密钥</span></div>
+          <div class="item"><span class="label">不覆盖旧版本</span><span class="chip ok">保证</span><span class="evidence">v18 不动；恢复写 v19</span></div>
+          <div class="item"><span class="label">缓冲单独存</span><span class="chip ok">保证</span><span class="evidence">42 字进草稿，不直接并进正文</span></div>
+          <div class="item"><span class="label">恢复也进审计</span><span class="chip mute">append-only</span><span class="evidence">记 recover，不记 edit</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>同一次启动里</h3><span class="hint">1 / 1</span></div>
+        <div class="items">
+          <div class="item"><span class="label">临时文件</span><span class="chip warn">1 个</span><span class="evidence">章节/正文 下的残留，恢复后由系统清</span></div>
+          <div class="item"><span class="label">未完成导入</span><span class="chip ok">0 个</span><span class="evidence">.import-tmp 不存在</span></div>
+          <div class="item"><span class="label">未完成导出</span><span class="chip ok">0 个</span><span class="evidence">没有半截 zip</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>最近三次启动</h3></div>
+        <div class="items">
+          <div class="item"><span class="label mono">今天 12:58</span><span class="chip bad">异常退出</span></div>
+          <div class="item"><span class="label mono">今天 10:22</span><span class="chip ok">正常</span></div>
+          <div class="item"><span class="label mono">10-31 23:40</span><span class="chip ok">正常</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>恢复之后</h3></div>
+        <p class="note-line" style="margin:0">
+          <svg class="i"><use href="icons.svg#i-lock"/></svg>
+          <span>恢复只回到最后一个一致版本，不猜进度。缓冲里的字在单章页逐段看，可以要，也可以不要。</span>
+        </p>
+      </section>
+
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">启动检查 <b>12:58</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot warn"></i>1 个临时文件</span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">最后一致 <b>v18</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item"><i class="dot pending"></i>未进入书架</span>
+    <span class="sb-sep"></span>
+    <span class="preset">恢复模式</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+<script>
+/* 恢复：先禁按钮、再给结果；保留缓冲是默认，也可以只恢复。
+   恢复完不自动跳走——先把「备份在哪、缓冲在哪」写清楚。 */
+(function () {
+  'use strict';
+
+  var main = document.querySelector('[data-recover]');
+  var mainT = document.querySelector('[data-recover-t]');
+  var plain = document.querySelector('[data-plain]');
+  var done = document.querySelector('[data-done]');
+
+  function run(keepBuffer) {
+    if (main.disabled) return;
+    main.disabled = true;
+    plain.disabled = true;
+    mainT.textContent = '恢复中…';
+    setTimeout(function () {
+      mainT.textContent = '已恢复 · v18';
+      done.classList.add('is-on');
+      if (!keepBuffer) {
+        done.querySelector('div').innerHTML = '<b>已恢复到 v18 · 12:59</b><br>备份在 <span class="mono">恢复-20261205-1259.zip</span>（追踪目录）；42 字缓冲没有保留。<a href="chapter.html">打开第 010 章</a> · <a href="history.html">看版本历史</a>';
+      }
+    }, 1100);
+  }
+
+  if (main) main.addEventListener('click', function () { run(true); });
+  if (plain) plain.addEventListener('click', function () { run(false); });
+})();
+</script>
+</body>
+</html>

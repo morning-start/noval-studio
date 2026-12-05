@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-state="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="default:版本列表, rollback:回滚确认">
+<title>版本历史 · 潮汐纪年 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 本屏独有：版本列表 / diff / 回滚确认。
+   版本只增不改：回滚不是覆盖，是再写一版。 */
+
+.hs-cols {
+  display: grid;
+  grid-template-columns: 292px minmax(0, 1fr);
+  gap: var(--s4);
+  padding: var(--s4) var(--s5) var(--s12);
+  align-items: start;
+}
+
+.hs-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background: var(--surface);
+}
+.hs-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 2px var(--s2);
+  padding: 9px var(--s3);
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms;
+}
+.hs-row:first-child { border-top: 0; }
+.hs-row:hover { background: var(--surface-2); }
+.hs-row[aria-current="true"] { background: var(--surface-3); }
+.hs-row .v { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); padding-top: 2px; }
+.hs-row[aria-current="true"] .v { color: var(--accent); }
+.hs-row .mid b { display: block; font-size: var(--fs-12); font-weight: 600; color: var(--text-2); }
+.hs-row .mid span { display: block; margin-top: 2px; font-size: var(--fs-11); color: var(--muted-2); }
+.hs-row .chip { grid-column: 3; grid-row: 1 / 3; align-self: center; }
+
+.hs-detail {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+.hs-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+.hs-head b { font-family: var(--font-mono); font-size: var(--fs-13); color: var(--text); }
+.hs-head .meta { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+.hs-head .spacer { flex: 1; }
+
+.hs-confirm {
+  display: none;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--warn-line);
+  background: var(--warn-dim);
+  font-size: var(--fs-12);
+  color: var(--text-2);
+}
+.hs-confirm.is-on { display: flex; }
+.hs-confirm .i { width: 13px; height: 13px; flex: none; color: var(--warn); }
+.hs-confirm .spacer { flex: 1; }
+
+.hs-diff { padding: var(--s3) var(--s4) var(--s4); }
+.hs-hunk { margin-top: var(--s4); }
+.hs-hunk:first-child { margin-top: 0; }
+.hs-h { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); padding-bottom: 3px; border-bottom: 1px dashed var(--line); }
+.hs-lines { list-style: none; margin: 0; padding: var(--s1) 0 0; font-family: var(--font-mono); font-size: var(--fs-11); line-height: 1.9; }
+.hs-lines li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: var(--s2); }
+.hs-lines .ln { color: var(--muted-2); text-align: right; }
+.hs-lines del { text-decoration: line-through; color: var(--bad); background: var(--bad-dim); border-radius: 2px; padding: 0 1px; }
+.hs-lines ins { text-decoration: none; color: var(--ok); background: var(--ok-dim); border-radius: 2px; padding: 0 1px; }
+.hs-lines .ctx { color: var(--text-3); }
+.hs-note {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border-top: 1px dashed var(--line);
+  font-size: var(--fs-11);
+  line-height: 1.7;
+  color: var(--muted-2);
+}
+.hs-note b { color: var(--warn); font-weight: 500; }
+
+/* 右栏最近审计：两列，时间 + 一条 */
+.arow {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: var(--s2);
+  padding: 6px 0;
+  border-top: 1px dashed var(--line);
+  font-size: var(--fs-11);
+  line-height: 1.6;
+  color: var(--muted-2);
+}
+.arow:first-child { border-top: 0; }
+.arow span:first-child { font-family: var(--font-mono); }
+.arow b { color: var(--text-3); font-weight: 500; }
+.note-line a { color: var(--accent); text-decoration: none; }
+.note-line a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>版本历史</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架"><svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span></a>
+    <a class="rail-item" href="overview.html" aria-label="概览"><svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span></a>
+    <a class="rail-item" href="flow.html" aria-label="流程"><svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span></a>
+    <a class="rail-item" href="writing.html" aria-label="写作"><svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span></a>
+    <a class="rail-item" href="chapter.html" aria-label="单章"><svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span></a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲"><svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span></a>
+    <a class="rail-item" href="world.html" aria-label="世界图"><svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span></a>
+    <a class="rail-item" href="ledger.html" aria-label="账本"><svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁"><svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span></a>
+    <a class="rail-item" href="annotations.html" aria-label="批注"><svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书"><svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span></a>
+    <a class="rail-item" href="derivation.html" aria-label="推导"><svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span></a>
+    <a class="rail-item" href="review.html" aria-label="审读"><svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span></a>
+    <a class="rail-item" href="audit.html" aria-label="审计"><svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span></a>
+    <a class="rail-item" href="health.html" aria-label="体检"><svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span></a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span></a>
+  </nav>
+
+  <main class="main">
+
+    <div class="head">
+      <div class="head-top">
+        <h1>版本历史</h1>
+        <span class="sub">潮汐纪年 · 18 版 · 最新 v18</span>
+        <span class="spacer"></span>
+        <a class="btn" href="chapter.html">
+          <svg class="i"><use href="icons.svg#i-flow"/></svg>
+          回到单章
+        </a>
+        <a class="btn" href="audit.html">
+          <svg class="i"><use href="icons.svg#i-audit"/></svg>
+          审计流
+        </a>
+      </div>
+      <div class="head-bar">
+        <span class="mini"><i class="dot ok"></i>只增不改</span>
+        <span class="mini"><i class="dot warn"></i>回滚产生新版本</span>
+        <span class="spacer"></span>
+        <span class="mono">每版带 revision · 随书走</span>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="hs-cols">
+
+        <div class="hs-list" role="list" aria-label="版本列表">
+          <button class="hs-row" type="button" data-v="18" aria-current="true">
+            <span class="v">v18</span>
+            <span class="mid"><b>保存 · 第 010 章</b><span>今天 12:31 · +42 字</span></span>
+            <span class="chip brass">当前</span>
+          </button>
+          <button class="hs-row" type="button" data-v="17">
+            <span class="v">v17</span>
+            <span class="mid"><b>保存 · 第 010 章</b><span>今天 11:02 · +18 字</span></span>
+            <span class="chip mute">R2</span>
+          </button>
+          <button class="hs-row" type="button" data-v="16">
+            <span class="v">v16</span>
+            <span class="mid"><b>定稿 · 第 009 章</b><span>10-28 21:40 · 门禁全过</span></span>
+            <span class="chip ok">已定稿</span>
+          </button>
+          <button class="hs-row" type="button" data-v="15">
+            <span class="v">v15</span>
+            <span class="mid"><b>保存 · 第 010 章</b><span>10-28 20:12 · +120 字</span></span>
+            <span class="chip mute">R1</span>
+          </button>
+          <button class="hs-row" type="button" data-v="14">
+            <span class="v">v14</span>
+            <span class="mid"><b>回滚 · 第 010 章</b><span>10-27 22:14 · 回到 v13</span></span>
+            <span class="chip warn">回滚</span>
+          </button>
+        </div>
+
+        <div class="hs-detail">
+          <div class="hs-head">
+            <b data-d-v>v18</b>
+            <span class="meta" data-d-meta>保存 · 第 010 章 · 今天 12:31</span>
+            <span class="spacer"></span>
+            <button class="btn sm" type="button" data-roll>回滚到这一版</button>
+          </div>
+
+          <div class="hs-confirm" data-confirm>
+            <svg class="i"><use href="icons.svg#i-undo"/></svg>
+            <span>回滚会生成 <b>v19</b>（回到这一版的内容），不覆盖 v16 本身。</span>
+            <span class="spacer"></span>
+            <button class="btn sm" type="button" data-cancel>取消</button>
+            <button class="btn primary sm" type="button" data-do>确认回滚</button>
+          </div>
+
+          <div class="hs-diff" data-diff></div>
+
+          <p class="hs-note" data-d-note>版本只增不改：这一版保存之后的每一次保存、定稿、回滚都会再写一版；旧版本永远能回来。</p>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="版本规则">
+    <div class="tabs">
+      <span class="tab is-on">版本</span>
+      <a class="tab" href="audit.html">审计</a>
+    </div>
+
+    <div class="inspect-body">
+
+      <section class="sect">
+        <div class="sect-head"><h3>当前</h3><span class="hint">活动书</span></div>
+        <dl class="prop">
+          <dt>最新</dt>
+          <dd><b>v18</b> · 今天 12:31</dd>
+        </dl>
+        <dl class="prop">
+          <dt>共</dt>
+          <dd>18 版 · 最早 09-01</dd>
+        </dl>
+        <dl class="prop">
+          <dt>占用</dt>
+          <dd>42 MB · 每版只存差异</dd>
+        </dl>
+        <dl class="prop">
+          <dt>随书</dt>
+          <dd>versions/ 跟着书走 · 导出也带</dd>
+        </dl>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>四条规则</h3></div>
+        <div class="items">
+          <div class="item"><span class="label">只增不改</span><span class="chip ok">保证</span><span class="evidence">旧版本永远能回来；没有「覆盖 v16」这个动作</span></div>
+          <div class="item"><span class="label">回滚产生新版本</span><span class="chip ok">保证</span><span class="evidence">回滚到 v16 得到 v19，v16 本身不变</span></div>
+          <div class="item"><span class="label">回滚也进审计</span><span class="chip mute">append-only</span><span class="evidence">审计里记 revert，不记 delete</span></div>
+          <div class="item"><span class="label">版本随书</span><span class="chip mute">书包</span><span class="evidence">换机器导入后，历史还在</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>最近审计</h3><a href="audit.html">全部 ›</a></div>
+        <div class="arow"><span>12:31</span><span><b>version</b> v18 · 保存 · 第 010 章</span></div>
+        <div class="arow"><span>11:02</span><span><b>version</b> v17 · 保存 · 第 010 章</span></div>
+        <div class="arow"><span>10-28</span><span><b>version</b> v16 · 定稿 · 第 009 章</span></div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>另一条路</h3></div>
+        <p class="note-line" style="margin:0">
+          <svg class="i"><use href="icons.svg#i-undo"/></svg>
+          <span>上次进程没有正常退出时，先看 <a href="recovery.html">恢复检查</a>，再决定回滚到哪一版。</span>
+        </p>
+      </section>
+
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">书 <b>潮汐纪年</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">版本 <b data-sb-v>v18</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">共 <b>18 版</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item" data-sb-hint>选中 v18 · 与当前一致</span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+<script>
+/* 版本列表选中 → 右侧 diff；回滚先要确认，确认后生成新版本，不覆盖旧版。 */
+(function () {
+  'use strict';
+
+  var DATA = {
+    18: {
+      meta: '保存 · 第 010 章 · 今天 12:31',
+      note: '这一版保存之后的每一次保存、定稿、回滚都会再写一版；v18 是当前正文。',
+      hunks: [
+        { h: '@@ 第 4 段 · 3 行', lines: [
+          ['3', '<span class="ctx">她把手伸进衣襟，摸到那块黄铜的壳，凉的。</span>'],
+          ['4', '<del>天色将亮未亮</del> <ins>天光未亮</ins>，船工把篙横过来。'],
+          ['5', '<span class="ctx">“半条就是不让人过。”他说。</span>']
+        ] },
+        { h: '@@ 第 9 段 · 2 行', lines: [
+          ['9', '船从<del>水门</del> <ins>闸口</ins>下过的时候，她闻到了一股煤油味。'],
+          ['10', '<span class="ctx">闸墩上有人往下看，看不清脸。</span>']
+        ] }
+      ]
+    },
+    17: {
+      meta: '保存 · 第 010 章 · 今天 11:02',
+      note: '这次保存只动了两处标点；门禁随后被标为待重跑。',
+      hunks: [
+        { h: '@@ 第 9 段 · 2 行', lines: [
+          ['9', '船从水门下过的时候，她闻到<del>了</del>一股煤油味。'],
+          ['10', '<span class="ctx">闸墩上有人往下看，看不清脸。</span>']
+        ] }
+      ]
+    },
+    16: {
+      meta: '定稿 · 第 009 章 · 10-28 21:40',
+      note: '第 009 章在这一版定稿：门禁全过、审读绑 R1 且 pass，写了一条 approve。',
+      hunks: [
+        { h: '@@ 第 009 章 · 章末 · 2 行', lines: [
+          ['44', '<del>她知道沈砚改投了黑帆。</del>'],
+          ['44', '<ins>她不知道沈砚改投了黑帆。</ins>'],
+          ['45', '<span class="ctx">她只是把那半张海图折好，塞回衣襟。</span>']
+        ] }
+      ]
+    },
+    15: {
+      meta: '保存 · 第 010 章 · 10-28 20:12',
+      note: '这一版打开了第 010 章的新场景（S4 追问 · 近水门），加了 120 字。',
+      hunks: [
+        { h: '@@ 第 6 段 · 3 行', lines: [
+          ['6', '<span class="ctx">“半条是什么意思？”她终于问。</span>'],
+          ['7', '<ins>“半条就是不让人过。”老头把篙横过来，抵住船帮。</ins>'],
+          ['8', '<ins>“剩下那半条，官府的人夜里守着。”</ins>']
+        ] }
+      ]
+    },
+    14: {
+      meta: '回滚 · 第 010 章 · 10-27 22:14',
+      note: '这一版是回滚产生的：内容回到 v13，v13 本身没有被覆盖。',
+      hunks: [
+        { h: '@@ 第 7 段 · 2 行', lines: [
+          ['7', '<del>“剩下那半条，是官船的。”她说。</del>'],
+          ['7', '<ins><span class="ctx">“剩下那半条，官府的人夜里守着。”老头说。</span></ins>']
+        ] }
+      ]
+    }
+  };
+
+  var rows = [].slice.call(document.querySelectorAll('.hs-row'));
+  var diff = document.querySelector('[data-diff]');
+  var dV = document.querySelector('[data-d-v]');
+  var dMeta = document.querySelector('[data-d-meta]');
+  var dNote = document.querySelector('[data-d-note]');
+  var roll = document.querySelector('[data-roll]');
+  var confirm = document.querySelector('[data-confirm]');
+  var sbV = document.querySelector('[data-sb-v]');
+  var sbHint = document.querySelector('[data-sb-hint]');
+  var cur = 18;
+  var rolled = false;
+
+  function render(v) {
+    var d = DATA[v];
+    if (!d) return;
+    cur = v;
+    dV.textContent = 'v' + v;
+    dMeta.textContent = d.meta;
+    dNote.textContent = d.note;
+    diff.innerHTML = d.hunks.map(function (hunk) {
+      return '<div class="hs-hunk"><div class="hs-h">' + hunk.h + '</div><ol class="hs-lines">' +
+        hunk.lines.map(function (l) {
+          return '<li><span class="ln">' + l[0] + '</span><span>' + l[1] + '</span></li>';
+        }).join('') +
+        '</ol></div>';
+    }).join('');
+    rows.forEach(function (r) {
+      var on = parseInt(r.getAttribute('data-v'), 10) === v;
+      if (on) r.setAttribute('aria-current', 'true');
+      else r.removeAttribute('aria-current');
+      r.tabIndex = on ? 0 : -1;
+    });
+    roll.disabled = v === 18 || rolled;
+    roll.title = v === 18 ? '当前版本，不用回滚' : (rolled ? '已经回滚过' : '生成新版本，不覆盖这一版');
+    confirm.classList.remove('is-on');
+    sbV.textContent = 'v' + v;
+    sbHint.textContent = v === 18 ? '选中 v18 · 与当前一致' : '选中 v' + v + ' · 回滚会生成 v19';
+  }
+
+  rows.forEach(function (r) {
+    r.addEventListener('click', function () {
+      render(parseInt(r.getAttribute('data-v'), 10));
+    });
+    r.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        render(parseInt(r.getAttribute('data-v'), 10));
+        return;
+      }
+      var next = null;
+      var at = rows.indexOf(r);
+      if (e.key === 'ArrowDown') next = rows[Math.min(rows.length - 1, at + 1)];
+      else if (e.key === 'ArrowUp') next = rows[Math.max(0, at - 1)];
+      else if (e.key === 'Home') next = rows[0];
+      else if (e.key === 'End') next = rows[rows.length - 1];
+      if (!next) return;
+      e.preventDefault();
+      render(parseInt(next.getAttribute('data-v'), 10));
+      next.focus();
+    });
+  });
+
+  roll.addEventListener('click', function () {
+    if (roll.disabled) return;
+    confirm.classList.add('is-on');
+    confirm.querySelector('[data-do]').focus();
+  });
+
+  confirm.querySelector('[data-cancel]').addEventListener('click', function () {
+    confirm.classList.remove('is-on');
+    roll.focus();
+  });
+
+  confirm.querySelector('[data-do]').addEventListener('click', function () {
+    confirm.classList.remove('is-on');
+    rolled = true;
+    roll.disabled = true;
+    roll.textContent = '已回滚 · 生成 v19';
+    sbV.textContent = 'v19';
+    sbHint.textContent = '已生成 v19（回到 v' + cur + '）· 旧版本没被覆盖';
+    dNote.innerHTML = '已生成 <b>v19</b>：内容回到 v' + cur + '，v' + cur + ' 与 v18 都还在。审计记了一条 <b>revert</b>。';
+  });
+
+  var qs = new URLSearchParams(location.search);
+  if (qs.get('state') === 'rollback' || document.documentElement.getAttribute('data-state') === 'rollback') {
+    render(16);
+    confirm.classList.add('is-on');
+  } else {
+    render(18);
+  }
+})();
+</script>
+</body>
+</html>

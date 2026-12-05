@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>推导 · Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>/* 推导 */ .chain-nav{ display: flex; flex-direction: column; gap: 1px; padding: var(--s1) var(--s2) var(--s3); }.chain-nav-i{
+    display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: var(--s2);
+    padding: 7px var(--s2); border: 0; border-radius: var(--r-sm);
+    background: transparent; color: var(--text-3); font: inherit; text-align: left; cursor: pointer;
+  }.chain-nav-i:hover{ background: var(--surface-2); color: var(--text); }.chain-nav-i[aria-current="true"]{ background: var(--surface-3); color: var(--text); }.chain-nav-i .lv{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.chain-nav-i[aria-current="true"] .lv{ color: var(--accent); }.chain-nav-i .nm{ font-size: var(--fs-12); }.chain-nav-i .st{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.chain-nav-i .st.ok{ color: var(--ok); }.chain-nav-i .st.warn{ color: var(--warn); }.body{ flex: 1; min-height: 0; overflow-y: auto; padding: var(--s4) var(--s6) var(--s8); }.card{ background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); margin-bottom: var(--s3); }.chain{ display: flex; flex-direction: column; gap: 0; }.chain li{
+    position: relative; display: grid; grid-template-columns: 16px 1fr; gap: var(--s2);
+    padding-bottom: var(--s3); list-style: none; font-size: var(--fs-12); color: var(--text-3);
+  }.chain li:last-child{ padding-bottom: 0; }.chain li .d{ width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; border: 1px solid var(--line-3); }.chain li.on .d{ background: var(--accent); border-color: var(--accent); }.chain li .h{ display: flex; align-items: baseline; gap: var(--s2); }.chain li .h b{ font-weight: 500; color: var(--text-2); }.chain li .h .t{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.chain li .why{ margin-top: 2px; font-size: var(--fs-12); color: var(--muted-2); line-height: 1.6; }.chain li::before{ content: ""; position: absolute; left: 3px; top: 14px; bottom: 0; width: 1px; background: var(--line); }.chain li:last-child::before{ display: none; }/* 检查器 */ .gk{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--accent); letter-spacing: .06em; }.q{ padding: var(--s3) 0; border-top: 1px dashed var(--line); }.q:first-child{ border-top: 0; }.q .t{ font-size: var(--fs-12); color: var(--text-3); }.q .a{ margin-top: 6px; font-size: var(--fs-12); line-height: 1.7; color: var(--muted); }.q .a b{ color: var(--ok); font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>推导</span>
+      <span class="sep">·</span>
+      <span class="num">L4 章纲</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <button class="icon-btn" title="反向校验"><svg class="i"><use href="icons.svg#i-derivation"/></svg></button>
+      <button class="icon-btn" title="版本历史"><svg class="i"><use href="icons.svg#i-audit"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-current="page" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <div class="rail-spacer"></div>    <a class="rail-item" href="health.html" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="推导层">
+    <div class="side-head">
+      <span class="side-title">推导链</span>
+      <span class="hint" style="font-family:var(--font-mono);font-size:var(--fs-12);color:var(--muted-2)">L0–L5</span>
+    </div>
+    <div class="side-body">
+      <div class="chain-nav">
+        <button class="chain-nav-i"><span class="lv">L0</span><span class="nm">立意</span><span class="st ok">已批</span></button>
+        <button class="chain-nav-i"><span class="lv">L1</span><span class="nm">世界图</span><span class="st ok">已批</span></button>
+        <button class="chain-nav-i"><span class="lv">L2</span><span class="nm">卷纲</span><span class="st ok">已批</span></button>
+        <button class="chain-nav-i"><span class="lv">L3</span><span class="nm">事件链</span><span class="st ok">已批</span></button>
+        <button class="chain-nav-i" aria-current="true"><span class="lv">L4</span><span class="nm">章纲</span><span class="st warn">待审</span></button>
+        <button class="chain-nav-i"><span class="lv">L5</span><span class="nm">正文</span><span class="st">进行中</span></button>
+      </div>
+
+      <div class="side-sep"></div>
+
+      <div class="side-note">
+        <div class="side-note-h">本章</div>
+        <div class="side-note-row"><span>章号</span><b>010</b></div>
+        <div class="side-note-row"><span>场景</span><b>5 场</b></div>
+        <div class="side-note-row"><span>事件链</span><b>ev-v1-14 → ev-v1-18</b></div>
+        <div class="side-note-row"><span>承接口</span><b>3 块</b></div>
+      </div>
+
+      <div class="side-sep"></div>
+
+      <div class="side-note">
+        <div class="side-note-h">回写</div>
+        <div class="side-note-row"><span>向上回写</span><b style="color:var(--warn)">待确认</b></div>
+        <div class="side-note-row"><span>偏差等级</span><b>小抖动</b></div>
+      </div>
+    </div>
+    <div class="side-foot">
+      <div class="row"><span>进度</span><b>L4 / 6</b></div>
+      <div class="bar"><i style="width:70%"></i></div>
+      <div class="row"><span>最近推进</span><b>22:10</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="head">
+      <div class="head-top">
+        <h1>第 010 章 · 章纲</h1>
+        <span class="sub">L4 · 5 场 · 事件 ev-v1-14 → ev-v1-18</span>
+        <span class="spacer"></span>
+        <button class="btn">
+          <svg class="i"><use href="icons.svg#i-derivation"/></svg>
+          反向校验
+        </button>
+        <button class="btn primary">
+          <svg class="i"><use href="icons.svg#i-check"/></svg>
+          批准本章纲
+        </button>
+      </div>
+      <div class="stepper">
+        <div class="step done"><span class="no">0</span><span class="nm">立意</span></div>
+        <span class="step-sep"></span>
+        <div class="step done"><span class="no">1</span><span class="nm">世界图</span></div>
+        <span class="step-sep"></span>
+        <div class="step done"><span class="no">2</span><span class="nm">卷纲</span></div>
+        <span class="step-sep"></span>
+        <div class="step done"><span class="no">3</span><span class="nm">事件链</span></div>
+        <span class="step-sep"></span>
+        <div class="step now"><span class="no">4</span><span class="nm">章纲</span></div>
+        <span class="step-sep"></span>
+        <div class="step"><span class="no">5</span><span class="nm">正文</span></div>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="card">
+        <div class="card-h">
+          <h2>本章场景卡</h2>
+          <span class="spacer"></span>
+          <span class="hint">5 场 · 目标字数 2,200</span>
+        </div>
+        <div class="card-b">
+          <div class="scene">
+            <span class="no">S1</span>
+            <div>
+              <h3>渡口等船，林昭夜确认潮位</h3>
+              <div class="goal">他提前一个时辰到，是为了看水退到哪里。这一场只做一件事：让读者知道「半条门」是多宽。</div>
+              <div class="tag-row"><span class="chip brass">冷开场</span><span class="chip mute">POV 林昭夜</span><span class="chip mute">无对白</span></div>
+              <div class="cast">在场：<b>林昭夜</b> · 船夫（无名）</div>
+            </div>
+          </div>
+          <div class="scene">
+            <span class="no">S2</span>
+            <div>
+              <h3>水门封堵现场，值守者换人</h3>
+              <div class="goal">他原以为会见到老周，见到的是生面孔。信息延迟：不解释为什么换人，只写他手指在袖口里动了一下。</div>
+              <div class="tag-row"><span class="chip brass">信息延迟</span><span class="chip mute">POV 林昭夜</span><span class="chip warn">伏笔 fs-0007 触发</span></div>
+              <div class="cast">在场：<b>林昭夜</b> · <b>值守者</b>（新角色）</div>
+            </div>
+          </div>
+          <div class="scene">
+            <span class="no">S3</span>
+            <div>
+              <h3>半条门下的缝</h3>
+              <div class="goal">他蹲下去摸那道缝。这一场是本章的「触感锚」——凉、糙、湿，三个字各有各的来处。</div>
+              <div class="tag-row"><span class="chip brass">器物线索</span><span class="chip mute">POV 林昭夜</span></div>
+              <div class="cast">在场：<b>林昭夜</b></div>
+            </div>
+          </div>
+          <div class="scene">
+            <span class="no">S4</span>
+            <div>
+              <h3>值守者的一句话</h3>
+              <div class="goal">「剩下那半条，夜里有人守。」——他说的是「夜里」，可现在是白天。林昭夜记住了这个错。</div>
+              <div class="tag-row"><span class="chip brass">禁忌对话</span><span class="chip mute">POV 林昭夜</span><span class="chip warn">认知差 Δ1</span></div>
+              <div class="cast">在场：<b>林昭夜</b> · <b>值守者</b></div>
+            </div>
+          </div>
+          <div class="scene">
+            <span class="no">S5</span>
+            <div>
+              <h3>走回水渠，章末钩子</h3>
+              <div class="goal">不写他决定做什么，只写他往回走，走到第三道渠口停下。章末问句留给读者自己问。</div>
+              <div class="tag-row"><span class="chip brass">留白收束</span><span class="chip mute">POV 林昭夜</span><span class="chip ok">钩子已定</span></div>
+              <div class="cast">在场：<b>林昭夜</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>事件链位置</h2><span class="spacer"></span><span class="hint">ev-v1-14 → ev-v1-18</span></div>
+        <div class="card-b">
+          <ul class="chain">
+            <li><span class="d"></span><span><span class="h"><b>ev-v1-13</b><span class="t">第 009 章</span></span><span class="why">灯芯短了一截 → 他意识到有人在替班</span></span></li>
+            <li class="on"><span class="d"></span><span><span class="h"><b>ev-v1-14</b><span class="t">第 010 章 · 起</span></span><span class="why">到渡口确认潮位（S1）</span></span></li>
+            <li><span class="d"></span><span><span class="h"><b>ev-v1-15</b><span class="t">第 010 章</span></span><span class="why">值守者换人（S2）</span></span></li>
+            <li><span class="d"></span><span><span class="h"><b>ev-v1-16</b><span class="t">第 010 章</span></span><span class="why">摸到缝（S3）</span></span></li>
+            <li><span class="d"></span><span><span class="h"><b>ev-v1-17</b><span class="t">第 010 章</span></span><span class="why">「夜里有人守」（S4）</span></span></li>
+            <li><span class="d"></span><span><span class="h"><b>ev-v1-18</b><span class="t">第 010 章 · 收</span></span><span class="why">第三道渠口停下（S5）</span></span></li>
+            <li><span class="d"></span><span><span class="h"><b>ev-v1-19</b><span class="t">第 011 章</span></span><span class="why">（未定）</span></span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="推导纪律">
+    <div class="tabs"><span class="tab is-on">向下推导 · 反向校验 · 向上回写</span></div>
+
+    <div class="inspect-body">
+      <section class="sect">
+        <div class="gk">L4 · 章纲 · 第 010 章</div>
+        <div class="gname">每层产物必须过这三问</div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>① 向下推导</h3><span class="hint">引用上层依据</span></div>
+        <div class="q">
+          <div class="t">这场戏服务哪个弧节点？</div>
+          <div class="a">弧二 · 节点「水门的缝」。<b>已引用</b>：大纲 §3.2 第 4 条。</div>
+        </div>
+        <div class="q">
+          <div class="t">抽掉 S4，剧情受影响吗？</div>
+          <div class="a">受影响：ev-v1-17 是 Δ1 认知差的唯一来源，抽掉后第 011 章的怀疑没有落点。</div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>② 反向校验</h3><span class="hint">从结局倒推</span></div>
+        <div class="q">
+          <div class="t">从第 012 章的结局倒推</div>
+          <div class="a">结局是「他决定不交账本」，倒推需要他在第 010 章已经知道账本有问题——S4 的「夜里」正是这条线。<b>通过</b>。</div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>③ 向上回写</h3><span class="hint">写飞了不许沉默</span></div>
+        <div class="q">
+          <div class="t">本章与大纲有偏差吗？</div>
+          <div class="a">有：大纲原定 S1 在船上，本章改成在渡口。属<b>小抖动</b>，不需要回写大纲；若下一章继续脱开船，则升级为骨架级偏离。</div>
+        </div>
+        <button class="btn block" style="margin-top:var(--s3)">记为小抖动</button>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>提交</h3><a href="gates.html">门禁 ›</a></div>
+        <div class="cmd"><span class="c"># 章纲批准后才能写正文</span>
+<span class="p">$</span> novel_phase --book . --layer L4 --action approve</div>
+        <p style="margin:var(--s3) 0 0;font-size:var(--fs-12);line-height:1.7;color:var(--text-3)">
+          批准后章纲才生效，正文才能开写；页头的「批准本章纲」执行这一步。
+        </p>
+      </section>
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">当前层 <b>L4 章纲</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">状态 <b>待审</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">三问 <b>2 / 3 通过</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item">跳过需 <b>novel_override + reason</b></span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+</body>
+</html>

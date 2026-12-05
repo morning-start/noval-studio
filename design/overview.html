@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-state="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="default:有数据, empty:新书空章">
+<title>概览 · Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+  /* 当前书 */
+  .hero {
+    display: grid;
+    grid-template-columns: 176px 1fr;
+    gap: var(--s8);
+    padding-bottom: var(--s8);
+    border-bottom: 1px solid var(--line);
+  }
+  .cover {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-md);
+    background: var(--bg-deep);
+    overflow: hidden;
+  }
+  .cover svg { width: 100%; height: 100%; display: block; }
+  .hero-body { display: flex; flex-direction: column; min-width: 0; }
+  .eyebrow2 { font-family: var(--font-mono); font-size: var(--fs-11); letter-spacing: .16em; color: var(--accent); text-transform: uppercase; }
+  .hero h1 {
+    margin: var(--s2) 0 0;
+    font-family: var(--font-serif);
+    font-size: var(--fs-34);
+    font-weight: 600;
+    letter-spacing: -.01em;
+    line-height: 1.15;
+  }
+  .hero .tagline { margin: var(--s2) 0 0; font-size: var(--fs-13); color: var(--muted); max-width: 46ch; }
+  .meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: var(--s4); font-size: var(--fs-12); color: var(--muted); }
+  .meta-row .kv { display: inline-flex; align-items: center; gap: 5px; }
+  .meta-row b { color: var(--text-3); font-weight: 500; }
+  .meta-row .i { width: 13px; height: 13px; color: var(--muted-2); }
+
+  .progress { margin-top: var(--s5); }
+  .progress .top { display: flex; align-items: baseline; justify-content: space-between; font-size: var(--fs-12); color: var(--muted); }
+  .progress .top b { font-family: var(--font-mono); color: var(--text-2); font-weight: 500; font-size: var(--fs-13); }
+  .bar.lg { height: 4px; margin-top: var(--s2); }
+
+  .actions { display: flex; align-items: center; gap: var(--s2); margin-top: auto; padding-top: var(--s5); }
+  .actions .btn { height: 34px; }
+  .actions .more { margin-left: auto; font-size: var(--fs-12); color: var(--muted); display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+  .actions .more:hover { color: var(--accent); }
+
+  /* 指标 */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin: var(--s6) 0 0; background: var(--line); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+  .kpi { background: var(--surface); padding: var(--s4); }
+  .kpi .k { font-size: var(--fs-11); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .kpi .v { margin-top: var(--s2); font-family: var(--font-mono); font-size: var(--fs-26); line-height: 1; color: var(--text); display: flex; align-items: baseline; gap: 5px; }
+  .kpi .v small { font-size: var(--fs-12); color: var(--muted-2); letter-spacing: 0; }
+  .kpi .d { margin-top: var(--s2); font-size: var(--fs-11); color: var(--muted-2); display: flex; align-items: center; gap: 5px; }
+  .kpi .v.warn { color: var(--warn); }
+  .kpi .v.bad { color: var(--bad); }
+
+  /* 两列 */
+  .cols { display: grid; grid-template-columns: 1.05fr .95fr; gap: var(--s6); margin-top: var(--s6); align-items: start; }
+
+  /* 七日字数 */
+  .chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--s2); align-items: end; height: 132px; padding-top: var(--s2); }
+  .col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; height: 100%; }
+  .col .b { width: 100%; max-width: 30px; border-radius: 2px 2px 0 0; background: var(--surface-4); }
+  .col.peak .b { background: var(--accent); }
+  .col.today .b { background: var(--accent-strong); }
+  .col .lab { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+  .col .n { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted); }
+  .col.peak .n { color: var(--accent); }
+  /* 没有提交记录的那天：空柱（虚线底），不是贴着底线的 0 */
+  .col.empty .b { background: transparent; border-top: 2px dashed var(--line-3); border-radius: 0; height: 0; }
+  .col.empty .n { color: var(--muted-2); }
+  .col.neg .b { background: var(--bad); }
+  .col.neg .n { color: var(--bad); }
+  .chart-sum { display: flex; align-items: baseline; gap: var(--s3); margin-bottom: var(--s2); }
+  .chart-sum b { font-family: var(--font-mono); font-size: var(--fs-20); font-weight: 500; }
+  .chart-sum span { font-size: var(--fs-11); color: var(--muted); }
+
+  /* 待办 */
+  .todo { display: flex; flex-direction: column; }
+  .todo a {
+    display: grid;
+    grid-template-columns: 18px 1fr auto;
+    align-items: start;
+    gap: var(--s2);
+    padding: 10px 0;
+    border-top: 1px dashed var(--line);
+    text-decoration: none;
+    color: var(--text-3);
+  }
+  .todo a:first-child { border-top: 0; }
+  .todo a:hover { color: var(--text); }
+  .todo a:hover .go { color: var(--accent); }
+  .todo .i { width: 14px; height: 14px; margin-top: 3px; color: var(--muted-2); }
+  .todo .t { font-size: var(--fs-12); line-height: 1.5; }
+  .todo .t code { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--accent); background: var(--accent-dim); padding: 1px 5px; border-radius: var(--r-xs); }
+  .todo .why { display: block; font-size: var(--fs-11); color: var(--muted-2); margin-top: 2px; }
+  .todo .go { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); white-space: nowrap; margin-top: 2px; }
+
+  /* 伏笔 */
+  .row-line { display: flex; align-items: center; gap: var(--s2); padding: 9px 0; border-top: 1px dashed var(--line); font-size: var(--fs-12); }
+  .row-line:first-child { border-top: 0; }
+  .row-line .nm { color: var(--text-3); }
+  .row-line .ch { margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+  .row-line .due { font-family: var(--font-mono); font-size: var(--fs-11); }
+
+  /* 新书空章：不给 0 字进度条，也不给假 KPI */
+  .ov-empty { display: none; align-items: flex-start; gap: var(--s6); max-width: 760px; padding: var(--s10) var(--s2) var(--s12); }
+  [data-state="empty"] .ov-empty { display: flex; }
+  [data-state="empty"] .hero,
+  [data-state="empty"] .kpis,
+  [data-state="empty"] .cols,
+  [data-state="empty"] .side { display: none; }
+  .ov-cover {
+    width: 96px;
+    height: 128px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-md);
+    background: var(--bg-deep);
+    font-family: var(--font-serif);
+    font-size: var(--fs-34);
+    color: var(--accent);
+  }
+  .ov-body { min-width: 0; }
+  .ov-k { margin: 0; font-family: var(--font-mono); font-size: var(--fs-11); letter-spacing: .08em; color: var(--muted-2); }
+  .ov-empty h1 { margin: var(--s2) 0 0; font-family: var(--font-serif); font-size: var(--fs-26); font-weight: 600; color: var(--text); }
+  .ov-lead { margin: var(--s2) 0 0; max-width: 44ch; font-size: var(--fs-13); line-height: 1.75; color: var(--muted); }
+  .ov-steps { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s4); }
+  .ov-step { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid var(--line); border-radius: var(--r-full); font-size: var(--fs-11); color: var(--muted); }
+  .ov-step.is-done { color: var(--ok); border-color: var(--ok-line); }
+  .ov-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s5); }
+  .ov-cta { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .ov-cta:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-ink); }
+  .ov-note { margin: var(--s3) 0 0; font-size: var(--fs-11); color: var(--muted-2); }
+
+  /* 活动 */
+  .acts { padding: 0 var(--s4) var(--s3); }
+  .act { display: grid; grid-template-columns: 52px 1fr auto; gap: var(--s3); align-items: baseline; padding: 7px 0; border-top: 1px dashed var(--line); font-size: var(--fs-12); }
+  .act:first-child { border-top: 0; }
+  .act .t { font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }
+  .act .m { color: var(--text-3); }
+  .act .m code { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--text-2); }
+  .act .s { font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>概览</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-current="page" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <div class="rail-spacer"></div>    <a class="rail-item" href="health.html" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="书库">
+    <div class="side-head">
+      <span class="side-title">书库</span>
+      <button class="icon-btn" title="新建书目"><svg class="i"><use href="icons.svg#i-plus"/></svg></button>
+    </div>
+    <div class="side-body">
+      <div class="booklist">
+        <a class="book" href="overview.html" aria-current="true">
+          <span class="bk-cover" style="--c:var(--accent)">
+            <svg viewBox="0 0 24 32" aria-hidden="true"><path d="M4 27c6-2 10-2 16 0M4 21c6-2 10-2 16 0M4 15c6-2 10-2 16 0" stroke="currentColor" stroke-width="1" fill="none" opacity=".55"/><path d="M12 4v9" stroke="currentColor" stroke-width="1.2"/><path d="M8 13h8l-1.5 3h-5z" fill="currentColor" opacity=".8"/></svg>
+          </span>
+          <span class="bk-meta">
+            <span class="bk-name">潮汐纪年</span>
+            <span class="bk-sub">悬疑 · 年代 · 28 章</span>
+            <span class="bk-bar"><i style="width:36%"></i></span>
+          </span>
+          <span class="bk-dot" title="正在写"></span>
+        </a>
+        <a class="book" href="overview.html">
+          <span class="bk-cover" style="--c:var(--muted)">
+            <svg viewBox="0 0 24 32" aria-hidden="true"><circle cx="12" cy="10" r="4.2" stroke="currentColor" stroke-width="1.1" fill="none"/><path d="M12 14.2V26M6 26h12" stroke="currentColor" stroke-width="1.1"/><path d="M4 6c4 2 12 2 16 0" stroke="currentColor" stroke-width="1" fill="none" opacity=".5"/></svg>
+          </span>
+          <span class="bk-meta">
+            <span class="bk-name">短篇练习</span>
+            <span class="bk-sub">练习集 · 1 章 · 1,204 字</span>
+            <span class="bk-bar"><i style="width:60%"></i></span>
+          </span>
+        </a>
+        <a class="book" href="overview.html">
+          <span class="bk-cover" style="--c:var(--muted-2)">
+            <svg viewBox="0 0 24 32" aria-hidden="true"><path d="M12 5v22" stroke="currentColor" stroke-width="1.1"/><path d="M12 9c-3 0-5 1.6-5 4 3 0 5-1.6 5-4zM12 9c3 0 5 1.6 5 4-3 0-5-1.6-5-4zM12 17c-3 0-5 1.6-5 4 3 0 5-1.6 5-4zM12 17c3 0 5 1.6 5 4-3 0-5-1.6-5-4z" fill="currentColor" opacity=".55"/></svg>
+          </span>
+          <span class="bk-meta">
+            <span class="bk-name">雾港</span>
+            <span class="bk-sub">年代 · 12 章 · 缺清单</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="side-sep"></div>
+
+      <div class="side-note">
+        <div class="side-note-h">今日</div>
+        <div class="side-note-row"><span>写作</span><b>2 章</b></div>
+        <div class="side-note-row"><span>字数</span><b id="side-today">—</b></div>
+        <div class="side-note-row"><span>通过硬门</span><b>5 / 12</b></div>
+      </div>
+    </div>
+    <div class="side-foot">
+      <div class="row"><span>本周目标</span><b>14,000 / 20,000</b></div>
+      <div class="bar"><i style="width:70%"></i></div>
+      <div class="row"><span>连续写作</span><b>12 天</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="content">
+      <div class="page">
+
+        <div class="ov-empty">
+          <div class="ov-cover">潮</div>
+          <div class="ov-body">
+            <p class="ov-k">潮汐纪年 · 悬疑 · 年代 · 卷一 退潮</p>
+            <h1>这本书还没有章节</h1>
+            <p class="ov-lead">清单和目录已经建好。先写第一章，或者先把立意与卷纲立住 —— 概览不会用一个 0 字的进度条假装有进展。</p>
+            <div class="ov-steps">
+              <span class="ov-step is-done"><i class="dot ok"></i>立意 · 一句话</span>
+              <span class="ov-step is-done"><i class="dot ok"></i>清单 · 目标 60,000 字</span>
+              <span class="ov-step"><i class="dot pending"></i>第一章 · 待写</span>
+            </div>
+            <div class="ov-acts">
+              <a class="btn ov-cta" href="new-chapter.html">写第一章</a>
+              <a class="btn" href="outline.html">先看卷纲</a>
+              <a class="btn ghost" href="init.html">看开书落下的文件</a>
+            </div>
+            <p class="ov-note">写第一章会同时建章纲与正文；章纲批过之后才进 L5。</p>
+          </div>
+        </div>
+
+        <header class="hero">
+          <div class="cover">
+            <svg viewBox="0 0 120 160" aria-label="潮汐纪年 封面">
+              <defs>
+                <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="var(--paper)"/><stop offset="1" stop-color="var(--bg-deep)"/>
+                </linearGradient>
+              </defs>
+              <rect width="120" height="160" fill="url(#sea)"/>
+              <circle cx="86" cy="30" r="15" fill="none" stroke="var(--accent)" stroke-width=".6" opacity=".5"/>
+              <circle cx="86" cy="30" r="8" fill="var(--accent)" opacity=".12"/>
+              <path d="M0 96h120M0 108h120M0 120h120M0 132h120" stroke="var(--accent)" stroke-width=".4" opacity=".18"/>
+              <path d="M30 160V92h20M50 92V60M50 60h30M80 60v32" stroke="var(--accent)" stroke-width="1.1" fill="none" opacity=".85"/>
+              <path d="M50 76h30" stroke="var(--accent)" stroke-width=".6" opacity=".4"/>
+              <path d="M0 148c14-3 26 2 40 0s26-4 40 0 26 2 40 0" stroke="var(--accent-strong)" stroke-width=".8" fill="none" opacity=".5"/>
+              <text x="14" y="34" font-family="serif" font-size="11" fill="var(--text)" letter-spacing="2">潮汐纪年</text>
+              <text x="14" y="46" font-family="monospace" font-size="9" fill="var(--muted-2)" letter-spacing=".6">TIDE · CHRONICLE</text>
+            </svg>
+          </div>
+          <div class="hero-body">
+            <div class="eyebrow2">正在写 · 卷一 · 退潮</div>
+            <h1>潮汐纪年</h1>
+            <p class="tagline">父亲死在丑时，怀表也停在丑时。十年后林昭回到内河，要把那半刻钟找回来。</p>
+            <div class="meta-row">
+              <span class="kv"><svg class="i"><use href="icons.svg#i-file"/></svg><b>21,540</b> 字 · 目标 60,000</span>
+              <span class="kv"><svg class="i"><use href="icons.svg#i-writing"/></svg><b>10</b> / 28 章</span>
+              <span class="kv"><svg class="i"><use href="icons.svg#i-gates"/></svg>硬门 <b>5 / 12</b></span>
+              <span class="chip brass">作家模式</span>
+            </div>
+            <div class="progress">
+              <div class="top"><span>全书进度</span><span><b>36%</b> · 剩 38,460 字</span></div>
+              <div class="bar lg"><i style="width:36%"></i></div>
+            </div>
+            <div class="actions">
+              <a class="btn primary" href="writing.html">
+                <svg class="i"><use href="icons.svg#i-writing"/></svg>
+                继续写第 10 章
+              </a>
+              <a class="btn" href="gates.html">
+                <svg class="i"><use href="icons.svg#i-gates"/></svg>
+                处理 1 项阻塞
+              </a>
+              <a class="more" href="audit.html">看看今天做了什么 ›</a>
+            </div>
+          </div>
+        </header>
+
+        <div class="kpis">
+          <div class="kpi">
+            <div class="k">今日字数</div>
+            <div class="v" id="kpi-today">—</div>
+            <div class="d" id="kpi-today-d"><i class="dot ok"></i>—</div>
+          </div>
+          <div class="kpi">
+            <div class="k">硬门通过</div>
+            <div class="v warn">5<small>/12</small></div>
+            <div class="d"><i class="dot bad"></i>1 项拦住提交</div>
+          </div>
+          <div class="kpi">
+            <div class="k">待处理批注</div>
+            <div class="v">2</div>
+            <div class="d"><i class="dot info"></i>都在第 10 章</div>
+          </div>
+          <div class="kpi">
+            <div class="k">伏笔将到期</div>
+            <div class="v">3</div>
+            <div class="d"><i class="dot warn"></i>最近 4 章内</div>
+          </div>
+        </div>
+
+        <div class="cols">
+          <section class="card">
+            <div class="card-head">
+              <h2>近七日</h2>
+              <span class="spacer"></span>
+              <a href="audit.html">明细 ›</a>
+            </div>
+            <div class="card-body">
+              <div class="chart-sum"><b id="chart-total">—</b><span id="chart-sub">—</span></div>
+              <div class="chart" id="chart"></div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>接下来</h2>
+              <span class="spacer"></span>
+              <span class="hint">按顺序做</span>
+            </div>
+            <div class="card-body">
+              <div class="todo">
+                <a href="gates.html">
+                  <svg class="i"><use href="icons.svg#i-gates"/></svg>
+                  <span class="t">跑 <code>validate-citation</code> 生成第 010 章摘要
+                    <span class="why">B·3 引证入账缺候选摘要，B 门三项都还没解锁</span>
+                  </span>
+                  <span class="go">处理 ›</span>
+                </a>
+                <a href="writing.html">
+                  <svg class="i"><use href="icons.svg#i-writing"/></svg>
+                  <span class="t">第 10 章补 42 字到区间内
+                    <span class="why">当前 2,158 字，区间 2000–2400 已满足；A·1 的失败是报告没重算</span>
+                  </span>
+                  <span class="go">去写 ›</span>
+                </a>
+                <a href="derivation.html">
+                  <svg class="i"><use href="icons.svg#i-derivation"/></svg>
+                  <span class="t">回写 3 条世界变动
+                    <span class="why">沈砚改投黑帆、水门半封、怀表在丑时 — 摘要有、图里没有</span>
+                  </span>
+                  <span class="go">去推导 ›</span>
+                </a>
+                <a href="annotations.html">
+                  <svg class="i"><use href="icons.svg#i-annotation"/></svg>
+                  <span class="t">关闭 2 条批注
+                    <span class="why">「煤油味」的伏笔指向不明；「红点」需要和第六章对上</span>
+                  </span>
+                  <span class="go">去看 ›</span>
+                </a>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>伏笔到期</h2>
+              <span class="spacer"></span>
+              <a href="world.html">世界图 ›</a>
+            </div>
+            <div class="card-body">
+              <div class="row-line">
+                <i class="dot bad"></i><span class="nm">怀表停在丑时</span>
+                <span class="ch">埋于 003</span><span class="due" style="color:var(--bad)">已超窗 2 章</span>
+                <span class="chip bad">超窗</span>
+              </div>
+              <div class="row-line">
+                <i class="dot warn"></i><span class="nm">闸墩上的红点</span>
+                <span class="ch">埋于 010</span><span class="due" style="color:var(--warn)">012 前兑现</span>
+                <span class="chip warn">将到期</span>
+              </div>
+              <div class="row-line">
+                <i class="dot warn"></i><span class="nm">三箱货的第几箱</span>
+                <span class="ch">埋于 005</span><span class="due" style="color:var(--warn)">013 前兑现</span>
+                <span class="chip warn">将到期</span>
+              </div>
+              <div class="row-line">
+                <i class="dot ok"></i><span class="nm">沈砚袖口的盐</span>
+                <span class="ch">埋于 002</span><span class="due" style="color:var(--muted-2)">008 已兑现</span>
+                <span class="chip ok">已兑现</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>操作记录</h2>
+              <span class="spacer"></span>
+              <a href="audit.html">全部 ›</a>
+            </div>
+            <div class="acts">
+              <div class="act"><span class="t">23:12</span><span class="m">保存第 010 章 <code>2158 字</code></span><span class="s">ok</span></div>
+              <div class="act"><span class="t">22:58</span><span class="m">novel_gate_report · A/B/C/D <code>5/12</code></span><span class="s">fail 1</span></div>
+              <div class="act"><span class="t">22:41</span><span class="m">novel_world_query · 内河 · 水门</span><span class="s">ok</span></div>
+              <div class="act"><span class="t">21:30</span><span class="m">brief · 第 010 章 <code>11 块 6.2k</code></span><span class="s">ok</span></div>
+              <div class="act"><span class="t">20:05</span><span class="m">annotation_add · 红点指向 <code>ann-010-007</code></span><span class="s">ok</span></div>
+            </div>
+          </section>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <footer class="statusbar">
+    <span class="sb-item">书 <b>潮汐纪年</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">内核 <b>connected</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot ok"></i>已同步</span>
+    <span class="spacer"></span>
+    <span class="sb-item">v0.4.2 · 三预设：作家</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* 近七日：字段照 workbench_status 的 progress.daily ——
+     words = 当天净增（删字为负），null = 当天没有提交记录（不是 0 字）。
+     接后端时把这份数组换成接口返回，其余不用动。 */
+  var DAILY = [
+    { date: '10-31', words: 1180, chapters: [7] },
+    { date: '11-01', words: 2040, chapters: [8] },
+    { date: '11-02', words: null, chapters: [] },
+    { date: '11-03', words: 620, chapters: [9] },
+    { date: '11-04', words: 2390, chapters: [9] },
+    { date: '11-05', words: 954, chapters: [10] },
+    { date: '今天', words: 2158, chapters: [10] }
+  ];
+
+  function fmt(n) {
+    return (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('zh-CN');
+  }
+  function short(n) {
+    var a = Math.abs(n);
+    return (n < 0 ? '−' : '') + (a >= 1000 ? (a / 1000).toFixed(1) + 'k' : String(a));
+  }
+
+  var withData = DAILY.filter(function (d) { return d.words !== null; });
+  var max = Math.max.apply(null, withData.map(function (d) { return Math.abs(d.words); }).concat([1]));
+  var total = withData.reduce(function (s, d) { return s + d.words; }, 0);
+  var avg = withData.length ? Math.round(total / withData.length) : 0;
+
+  /* 柱图 */
+  var chart = document.getElementById('chart');
+  if (chart) {
+    chart.innerHTML = DAILY.map(function (d, i) {
+      var cls = ['col'];
+      if (d.words === null) cls.push('empty');
+      else {
+        if (d.words < 0) cls.push('neg');
+        if (d.words === max) cls.push('peak');
+        if (i === DAILY.length - 1) cls.push('today');
+      }
+      var h = d.words === null ? '' : ' style="height:' + Math.max(3, Math.round(Math.abs(d.words) / max * 100)) + '%"';
+      var n = d.words === null ? '—' : short(d.words);
+      return '<div class="' + cls.join(' ') + '">' +
+        '<span class="n">' + n + '</span>' +
+        '<span class="b"' + h + '></span>' +
+        '<span class="lab">' + d.date + '</span>' +
+        '</div>';
+    }).join('');
+  }
+
+  /* 汇总：无记录的天不计入日均（那是「没数据」，不是「写了 0 字」） */
+  var sumBox = document.getElementById('chart-total');
+  var subBox = document.getElementById('chart-sub');
+  if (sumBox) sumBox.textContent = fmt(total);
+  if (subBox) {
+    subBox.textContent = '字 · ' + withData.length + ' 天有记录 · 日均 ' +
+      avg.toLocaleString('zh-CN') + (withData.length < DAILY.length ? ' · 灰色虚线柱是没有提交记录' : '');
+  }
+
+  /* 今日字数 KPI：和昨天的净增比 */
+  var today = DAILY[DAILY.length - 1];
+  var prev = DAILY[DAILY.length - 2];
+  var vBox = document.getElementById('kpi-today');
+  var dBox = document.getElementById('kpi-today-d');
+  var sBox = document.getElementById('side-today');
+  if (vBox) vBox.textContent = today.words === null ? '—' : fmt(today.words);
+  // 左栏的「今日 · 字数」和 KPI 是同一个数，不许两处各写各的
+  if (sBox) sBox.textContent = today.words === null ? '—' : fmt(today.words);
+  if (dBox) {
+    if (today.words === null) {
+      dBox.innerHTML = '<i class="dot pending"></i>今天还没有提交记录';
+    } else if (prev && prev.words !== null) {
+      var diff = today.words - prev.words;
+      dBox.innerHTML = '<i class="dot ' + (diff >= 0 ? 'ok' : 'warn') + '"></i>比昨日' +
+        (diff >= 0 ? '多 ' : '少 ') + Math.abs(diff).toLocaleString('zh-CN');
+    } else {
+      dBox.innerHTML = '<i class="dot ok"></i>昨日无记录，无法比较';
+    }
+  }
+})();
+</script>
+</body>
+</html>

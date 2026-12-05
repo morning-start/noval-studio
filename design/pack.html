@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-state="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="default:导出, import:导入, empty:空壳拒收, interrupted:导入中断">
+<title>书包 · 潮汐纪年 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 本屏独有：导出清单 / 导入校验 / 空壳拒绝。
+   导出是复制，导入是搬运；两种动作的后果都写在动作下面。 */
+
+.pk { padding: var(--s4) var(--s5) var(--s12); display: flex; flex-direction: column; gap: var(--s4); }
+
+.pk-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 92px 52px;
+  align-items: baseline;
+  gap: 2px var(--s3);
+  padding: 9px 0;
+  border-top: 1px dashed var(--line);
+}
+.pk-row:first-child { border-top: 0; }
+.pk-row .nm { font-size: var(--fs-12); color: var(--text-3); }
+.pk-row .d { font-size: var(--fs-11); line-height: 1.6; color: var(--muted-2); }
+.pk-row .v { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); text-align: right; }
+.pk-row .chip { justify-self: end; }
+
+.pk-line { display: flex; align-items: baseline; gap: var(--s3); padding: 7px 0; border-top: 1px dashed var(--line); font-size: var(--fs-12); }
+.pk-line:first-child { border-top: 0; }
+.pk-line b { flex: none; width: 132px; color: var(--text-3); font-weight: 500; }
+.pk-line span { color: var(--muted-2); }
+
+.pk-note { margin: 0; max-width: 62ch; font-size: var(--fs-11); line-height: 1.7; color: var(--muted-2); }
+
+/* 导入：投递区是虚线框，不是拖拽提示浮层 */
+.pk-drop {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s5);
+  border: 1px dashed var(--line-3);
+  border-radius: var(--r-md);
+  background: var(--bg);
+}
+.pk-drop .ico {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  color: var(--muted-2);
+}
+.pk-drop .ico .i { width: 18px; height: 18px; }
+.pk-drop .t { font-size: var(--fs-13); color: var(--text-2); }
+.pk-drop .d { margin-top: 3px; font-size: var(--fs-11); color: var(--muted-2); }
+.pk-drop .spacer { flex: 1; }
+
+.pk-pack {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.pk-pack .i { width: 20px; height: 20px; color: var(--accent); }
+.pk-pack .nm { font-family: var(--font-mono); font-size: var(--fs-12); color: var(--text); }
+.pk-pack .sub { margin-top: 2px; font-size: var(--fs-11); color: var(--muted-2); }
+
+.pk-checks { display: flex; flex-direction: column; }
+.pk-check { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: var(--s2); align-items: baseline; padding: 7px 0; border-top: 1px dashed var(--line); font-size: var(--fs-12); color: var(--text-3); }
+.pk-check:first-child { border-top: 0; }
+.pk-check .n { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+.pk-check .why { grid-column: 2 / -1; font-family: var(--font-mono); font-size: var(--fs-11); line-height: 1.6; color: var(--muted-2); overflow-wrap: anywhere; }
+.pk-check.bad .why { color: var(--bad-soft); }
+
+/* 空壳：一条后果 + 两条出口 */
+.pk-err {
+  display: none;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--bad-line);
+  border-left: 2px solid var(--bad);
+  border-radius: var(--r-md);
+  background: var(--bad-dim);
+}
+[data-state="empty"] .pk-err { display: flex; }
+.pk-err .i { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--bad); }
+.pk-err b { font-size: var(--fs-12); color: var(--text); }
+.pk-err b .code { font-family: var(--font-mono); font-weight: 400; color: var(--bad); }
+.pk-err p { margin: 3px 0 0; font-size: var(--fs-11); line-height: 1.65; color: var(--muted); }
+.pk-err .spacer { flex: 1; }
+[data-state="empty"] .pk-valid { display: none; }
+[data-for="empty"] { display: none; }
+[data-state="empty"] [data-for="empty"] { display: block; }
+
+/* 导入中断：解到一半失败，书架不变；和空壳分开说 */
+.pk-interrupt {
+  display: none;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--warn-line);
+  border-left: 2px solid var(--warn);
+  border-radius: var(--r-md);
+  background: var(--warn-dim);
+}
+[data-state="interrupted"] .pk-interrupt { display: flex; }
+[data-state="interrupted"] .pk-valid { display: block; }
+[data-state="interrupted"] .pk-valid .pk-checks { display: none; }
+.pk-interrupt .i { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--warn); }
+.pk-interrupt b { font-size: var(--fs-12); color: var(--text); }
+.pk-interrupt p { margin: 3px 0 0; font-size: var(--fs-11); line-height: 1.65; color: var(--muted); }
+.pk-interrupt .spacer { flex: 1; }
+
+/* 导出结果：动作下面一条，不弹 toast */
+.pk-done { display: none; align-items: center; gap: var(--s2); margin-top: var(--s2); font-size: var(--fs-11); color: var(--muted-2); }
+.pk-done.is-on { display: flex; }
+.pk-done .i { width: 13px; height: 13px; color: var(--ok); }
+.pk-done b { font-family: var(--font-mono); font-weight: 500; color: var(--text-3); }
+</style>
+</head>
+<body data-ai="closed">
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>书包</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架"><svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span></a>
+    <a class="rail-item" href="overview.html" aria-label="概览"><svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span></a>
+    <a class="rail-item" href="flow.html" aria-label="流程"><svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span></a>
+    <a class="rail-item" href="writing.html" aria-label="写作"><svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span></a>
+    <a class="rail-item" href="chapter.html" aria-label="单章"><svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span></a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲"><svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span></a>
+    <a class="rail-item" href="world.html" aria-label="世界图"><svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span></a>
+    <a class="rail-item" href="ledger.html" aria-label="账本"><svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁"><svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span></a>
+    <a class="rail-item" href="annotations.html" aria-label="批注"><svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书"><svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span></a>
+    <a class="rail-item" href="derivation.html" aria-label="推导"><svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span></a>
+    <a class="rail-item" href="review.html" aria-label="审读"><svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span></a>
+    <a class="rail-item" href="audit.html" aria-label="审计"><svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span></a>
+    <a class="rail-item" href="health.html" aria-label="体检"><svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span></a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span></a>
+  </nav>
+
+  <main class="main">
+
+    <div class="head">
+      <div class="head-top">
+        <h1>书包</h1>
+        <span class="sub">潮汐纪年 · v18 · 28 章</span>
+        <span class="spacer"></span>
+        <div class="seg" role="group" aria-label="导出或导入">
+          <button type="button" data-tab="export" aria-pressed="true">导出</button>
+          <button type="button" data-tab="import" aria-pressed="false">导入</button>
+        </div>
+        <button class="btn primary" type="button" data-main>
+          <svg class="i"><use href="icons.svg#i-file"/></svg>
+          <span data-main-t>导出 .noval.zip</span>
+        </button>
+      </div>
+      <div class="head-bar">
+        <span class="mini"><i class="dot ok"></i>导出是复制</span>
+        <span class="mini"><i class="dot pending"></i>导入先校验后解压</span>
+        <span class="spacer"></span>
+        <span class="mono">上次导出 10-28 · v16</span>
+      </div>
+    </div>
+
+    <div class="content" data-pane="export">
+
+      <div class="pk">
+
+        <section class="card">
+          <div class="card-h">
+            <h2>包内会有什么</h2>
+            <span class="spacer"></span>
+            <span class="hint">预计 4.2 MB</span>
+          </div>
+          <div class="card-b">
+            <div class="pk-row"><span class="nm">清单</span><span class="d">noval-book.json · v2 · 28 章 · 60,000 字目标</span><span class="v">1 个</span><span class="chip ok">必带</span></div>
+            <div class="pk-row"><span class="nm">章节正文</span><span class="d">28 篇 · 当前 R2 版本</span><span class="v">21,540 字</span><span class="chip ok">必带</span></div>
+            <div class="pk-row"><span class="nm">设定与大纲</span><span class="d">世界图 1 份 · 卷纲 2 份 · 事件链 2 份</span><span class="v">5 个文件</span><span class="chip ok">必带</span></div>
+            <div class="pk-row"><span class="nm">账本与摘要</span><span class="d">142 条事实 · 10 份章节摘要</span><span class="v">152 个</span><span class="chip mute">随书</span></div>
+            <div class="pk-row"><span class="nm">门禁与审读</span><span class="d">门禁快照 10 份 · 审读报告 1 份 · 批注 6 条</span><span class="v">17 个</span><span class="chip mute">随书</span></div>
+            <div class="pk-row"><span class="nm">版本与审计</span><span class="d">versions 18 版 · 审计流 1,284 条</span><span class="v">18 个</span><span class="chip mute">随书</span></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h"><h2>不会带走</h2><span class="spacer"></span><span class="hint">换台机器要重新配</span></div>
+          <div class="card-b">
+            <div class="pk-line"><b>模型配置与密钥</b><span>在用户目录，不属于任何一本书</span></div>
+            <div class="pk-line"><b>书架索引</b><span>可重建的缓存，不随书走</span></div>
+            <div class="pk-line"><b>临时文件</b><span>.import-tmp 与导出中间文件</span></div>
+          </div>
+        </section>
+
+        <p class="pk-note">导出是复制，不是移动：书架里那本不动，导完还能接着写。包本身先写临时文件再改名，中途失败不会留下半个 zip。</p>
+
+        <p class="pk-done" data-done>
+          <svg class="i"><use href="icons.svg#i-check"/></svg>
+          <span>已导出 <b>潮汐纪年.noval.zip</b> · 4.2 MB · 12:58 · revision 与书架一致</span>
+        </p>
+
+      </div>
+    </div>
+
+    <div class="content" data-pane="import" hidden>
+
+      <div class="pk">
+
+        <div class="pk-drop">
+          <span class="ico"><svg class="i"><use href="icons.svg#i-file"/></svg></span>
+          <div>
+            <div class="t">把 .noval.zip 拖进来</div>
+            <div class="d">只收书包；散装目录不从这里进。大小上限 512 MB。</div>
+          </div>
+          <span class="spacer"></span>
+          <button class="btn" type="button">选择文件…</button>
+        </div>
+
+        <section class="card pk-valid">
+          <div class="card-h">
+            <h2>这个包有什么</h2>
+            <span class="spacer"></span>
+            <span class="hint">已选 1 个</span>
+          </div>
+          <div class="card-b">
+            <div class="pk-pack">
+              <svg class="i"><use href="icons.svg#i-folder"/></svg>
+              <div>
+                <div class="nm">潮汐纪年-备份.noval.zip</div>
+                <div class="sub">4.2 MB · 清单 v2 · 28 章 · 10 项设定 · 审读报告 1 份</div>
+              </div>
+              <span class="chip ok">校验通过</span>
+            </div>
+            <div class="pk-checks" style="margin-top: var(--s3)">
+              <div class="pk-check"><span class="n">01</span><span>清单存在且 schema 通过</span><span class="chip ok">通过</span><span class="why">noval-book.json · v2 · 28 章 · 60,000 字目标</span></div>
+              <div class="pk-check"><span class="n">02</span><span>路径不越过书根</span><span class="chip ok">通过</span><span class="why">0 个 ../ · 入口只认清单里的相对路径</span></div>
+              <div class="pk-check"><span class="n">03</span><span>至少一份正文或设定</span><span class="chip ok">通过</span><span class="why">正文 28 篇 · 设定 10 项</span></div>
+              <div class="pk-check"><span class="n">04</span><span>书架里没有同名书</span><span class="chip ok">通过</span><span class="why">导入后会叫「潮汐纪年(1)」，不覆盖现有这本</span></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="pk-err">
+          <svg class="i"><use href="icons.svg#i-x"/></svg>
+          <div>
+            <b>这个包不收 · <span class="code">E_ARCHIVE_NO_VALUE</span></b>
+            <p>包内只有清单和空目录：0 篇正文，0 项设定。它没有可写的价值，整包拒收。书架仍是 3 本，什么都没变。</p>
+          </div>
+          <span class="spacer"></span>
+          <a class="btn sm" href="shelf.html">回到书架</a>
+        </div>
+
+        <div class="pk-interrupt">
+          <svg class="i"><use href="icons.svg#i-x"/></svg>
+          <div>
+            <b>导入中断 · 已清理 .import-tmp</b>
+            <p>解到一半进程被杀；书架仍是 3 本，没有留半本。重试会从头再校验一遍，不会接着写。</p>
+          </div>
+          <span class="spacer"></span>
+          <button class="btn sm" type="button" data-retry>重试</button>
+        </div>
+
+        <section class="card" data-for="empty">
+          <div class="card-h"><h2>空壳的判定</h2><span class="spacer"></span><span class="hint">两项都不满足</span></div>
+          <div class="card-b">
+            <div class="pk-checks">
+              <div class="pk-check"><span class="n">01</span><span>清单</span><span class="chip ok">通过</span><span class="why">清单在，但只有它一个文件</span></div>
+              <div class="pk-check bad"><span class="n">02</span><span>正文</span><span class="chip bad">0 篇</span><span class="why">章节/ 是空目录</span></div>
+              <div class="pk-check bad"><span class="n">03</span><span>设定</span><span class="chip bad">0 项</span><span class="why">设定/ 是空目录</span></div>
+            </div>
+          </div>
+        </section>
+
+        <p class="pk-note">先校验后解压：解到 `.import-tmp` 再原子改名；中途失败书架不变，也不留半本。只有设定或只有正文都能进，两样都没有才算空壳。</p>
+
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="书包规则">
+    <div class="tabs">
+      <span class="tab is-on">书包</span>
+      <a class="tab" href="shelf.html">书架</a>
+    </div>
+
+    <div class="inspect-body">
+
+      <section class="sect">
+        <div class="sect-head"><h3>当前书</h3><span class="hint">活动书</span></div>
+        <dl class="prop">
+          <dt>书名</dt>
+          <dd><b>潮汐纪年</b> · 悬疑 · 年代</dd>
+        </dl>
+        <dl class="prop">
+          <dt>版本</dt>
+          <dd><b>v18</b> · 28 章 · 21,540 字</dd>
+        </dl>
+        <dl class="prop">
+          <dt>路径</dt>
+          <dd>E:\Workplace\Novels\潮汐纪年</dd>
+        </dl>
+        <dl class="prop">
+          <dt>上次导出</dt>
+          <dd>10-28 · v16 · 落后当前 2 版</dd>
+        </dl>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>导出的三条</h3></div>
+        <div class="items">
+          <div class="item"><span class="label">复制，不移动</span><span class="chip ok">保证</span><span class="evidence">导完书架那本还在；导出不锁书</span></div>
+          <div class="item"><span class="label">先临时文件再改名</span><span class="chip ok">保证</span><span class="evidence">中途失败不留半个 zip</span></div>
+          <div class="item"><span class="label">密钥不进包</span><span class="chip mute">用户目录</span><span class="evidence">模型配置按账户走，不随书</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>导入判定</h3><span class="hint">先校验后解压</span></div>
+        <div class="items">
+          <div class="item"><span class="label">清单</span><span class="chip ok">必需</span></div>
+          <div class="item"><span class="label">至少一份正文或设定</span><span class="chip ok">必需</span></div>
+          <div class="item"><span class="label">同名不覆盖</span><span class="chip ok">改名</span><span class="evidence">已有同名书时导入为「潮汐纪年(1)」</span></div>
+          <div class="item"><span class="label">失败书架不变</span><span class="chip ok">保证</span><span class="evidence">解到 .import-tmp 再原子改名</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>最近</h3></div>
+        <div class="items">
+          <div class="item"><span class="label mono">10-28 导出</span><span class="chip mute">v16</span></div>
+          <div class="item"><span class="label mono">09-18 导入</span><span class="chip mute">雾港</span></div>
+          <div class="item"><span class="label mono">08-02 导入失败</span><span class="chip bad">空壳</span></div>
+        </div>
+      </section>
+
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">书 <b>潮汐纪年</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">版本 <b>v18</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item" data-sb-state><i class="dot warn"></i>未导出</span>
+    <span class="spacer"></span>
+    <span class="sb-item">上次导出 <b>10-28</b></span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+<script>
+/* 导出 / 导入是一个动作的两个方向：页签换，头部的主按钮跟着换；
+   空壳态只多一条后果 + 两条出口，不另做一屏。 */
+(function () {
+  'use strict';
+
+  var paneExport = document.querySelector('[data-pane="export"]');
+  var paneImport = document.querySelector('[data-pane="import"]');
+  var tabs = [].slice.call(document.querySelectorAll('.seg button[data-tab]'));
+  var main = document.querySelector('[data-main]');
+  var mainT = document.querySelector('[data-main-t]');
+  var sbState = document.querySelector('[data-sb-state]');
+  var done = document.querySelector('[data-done]');
+  var state = 'default';
+  var tab = 'export';
+
+  function paint() {
+    tabs.forEach(function (t) {
+      t.setAttribute('aria-pressed', String(t.getAttribute('data-tab') === tab));
+    });
+    paneExport.hidden = tab !== 'export';
+    paneImport.hidden = tab !== 'import';
+    mainT.textContent = tab === 'export' ? '导出 .noval.zip' : (state === 'empty' ? '这个包不能导入' : state === 'interrupted' ? '重新导入' : '导入到书架');
+    main.disabled = tab === 'import' && state === 'empty';
+    main.title = main.disabled ? '这个包没有正文也没有设定，导入按钮不可用' : '';
+    if (sbState) {
+      sbState.innerHTML = tab === 'export'
+        ? (done.classList.contains('is-on') ? '<i class="dot ok"></i>已导出 · v18' : '<i class="dot warn"></i>未导出')
+        : state === 'empty'
+          ? '<i class="dot bad"></i>空壳 · 拒收'
+          : state === 'interrupted'
+            ? '<i class="dot warn"></i>导入中断 · 书架 3 本'
+            : '<i class="dot ok"></i>校验通过 · 可导入';
+    }
+  }
+
+  function show(next, fromUrl) {
+    tab = next;
+    if (!fromUrl) {
+      state = tab === 'import' ? 'import' : 'default';
+      document.documentElement.setAttribute('data-state', state);
+    }
+    paint();
+  }
+
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      show(t.getAttribute('data-tab'));
+    });
+  });
+
+  main.addEventListener('click', function () {
+    if (main.disabled) return;
+    if (tab === 'export') {
+      main.disabled = true;
+      mainT.textContent = '导出中…';
+      setTimeout(function () {
+        main.disabled = false;
+        mainT.textContent = '再导一次';
+        done.classList.add('is-on');
+        paint();
+      }, 1200);
+      paint();
+    } else {
+      main.disabled = true;
+      mainT.textContent = '导入中…';
+      setTimeout(function () {
+        main.disabled = false;
+        mainT.textContent = '导入完成';
+        if (sbState) sbState.innerHTML = '<i class="dot ok"></i>已导入 · 书架 4 本';
+      }, 1200);
+    }
+  });
+
+  var qs = new URLSearchParams(location.search);
+  var want = qs.get('state') || document.documentElement.getAttribute('data-state') || 'default';
+  state = want;
+  if (want === 'import' || want === 'empty' || want === 'interrupted') {
+    show('import', true);
+  } else {
+    show('export', true);
+  }
+  paint();
+
+  var retry = document.querySelector('[data-retry]');
+  if (retry) {
+    retry.addEventListener('click', function () {
+      state = 'import';
+      document.documentElement.setAttribute('data-state', 'import');
+      show('import', true);
+      paint();
+    });
+  }
+})();
+</script>
+</body>
+</html>

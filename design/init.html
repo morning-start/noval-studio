@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>开书 · 新工作区 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>/* 开书向导：步骤条 + 三张卡 + 底部操作行 */ .wizard{
+    max-width: 920px;
+    margin: 0 auto;
+    padding: var(--s5) var(--s8) var(--s12);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s4);
+  }.wizard .stepper{ flex-wrap: wrap; row-gap: var(--s2); }/* 字段行：左边名字，右边控件，说明贴在控件下面 */ .form-row{
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: var(--s2) var(--s3);
+    align-items: start;
+    padding: var(--s3) 0;
+    border-top: 1px dashed var(--line);
+  }.form-row:first-child{ border-top: 0; padding-top: 0; }.form-row:last-child{ padding-bottom: 0; }.form-row .lab{ padding-top: 7px; font-size: var(--fs-12); color: var(--text-3); }.form-row .input, .form-row .field{ grid-column: 2; width: 100%; }.form-row .field{ margin-top: 0; }.form-row .help{ grid-column: 2; font-size: var(--fs-11); line-height: 1.65; color: var(--muted-2); }/* 模板：三张可点的卡，互斥 */ .tpls{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }.tpl{
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 64px;
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 120ms, border-color 120ms;
+  }.tpl:hover{ background: var(--surface-3); border-color: var(--line-3); }.tpl[aria-pressed="true"]{ background: var(--accent-dim); border-color: var(--accent-line); }.tpl .t{ font-size: var(--fs-12); font-weight: 600; color: var(--text-2); }.tpl[aria-pressed="true"] .t{ color: var(--accent); }.tpl .d{ font-size: var(--fs-11); line-height: 1.6; color: var(--muted); }.tpl[aria-pressed="true"] .d{ color: var(--text-3); }/* 将落地：等宽的目录树 */ .tree{
+    margin: 0;
+    padding: var(--s3);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    background: var(--bg);
+    font-family: var(--font-mono);
+    font-size: var(--fs-11);
+    line-height: 1.8;
+    color: var(--muted);
+    white-space: pre;
+    overflow-x: auto;
+  }/* 底部操作行 */ .wz-act{ display: flex; align-items: center; gap: var(--s2); }.wz-act .spacer{ flex: 1; }/* 落地成功后的那一行 */ .landed{
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin-top: var(--s3);
+    font-size: var(--fs-12);
+    color: var(--text-3);
+  }.landed[hidden]{ display: none; }.landed .chip .i{ width: 11px; height: 11px; }/* 右栏判定卡 */ .jcard{
+    padding: var(--s3);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+  }.jcard .k{
+    font-size: var(--fs-11);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted-2);
+  }.jcard .v{ margin-top: 2px; font-family: var(--font-mono); font-size: var(--fs-12); color: var(--text-2); }.jcard p{ margin: var(--s2) 0 0; font-size: var(--fs-12); line-height: 1.7; color: var(--muted); }/* 侧栏当前工作区路径：太长就换行，不截断尾巴 */ .side-foot .row.path b{ overflow-wrap: anywhere; text-align: right; }/* 这一屏的小标题里是文件名与代码（立意.md / mode: "tool"）， 不能跟着 .sect-head 的大写走，否则扩展名和字段名会被改写 */ .inspect-body .sect-head h3{ text-transform: none; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <span>工作区</span>
+      <span class="sep">›</span>
+      <b id="crumb-book">潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>开书</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索工作区"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <button class="icon-btn" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></button>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览"><svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span></a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作"><svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span></a>
+    <a class="rail-item" href="chapter.html" aria-label="单章"><svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span></a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲"><svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span></a>
+    <a class="rail-item" href="world.html" aria-label="世界图"><svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span></a>
+    <a class="rail-item" href="ledger.html" aria-label="账本"><svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁"><svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span></a>
+    <a class="rail-item" href="annotations.html" aria-label="批注"><svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书"><svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span></a>
+    <a class="rail-item" href="derivation.html" aria-label="推导"><svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span></a>
+    <a class="rail-item" href="review.html" aria-label="审读"><svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span></a>
+    <a class="rail-item" href="audit.html" aria-label="审计"><svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span></a>
+    <a class="rail-item" href="health.html" aria-label="体检"><svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span></a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span></a>
+  </nav>
+
+  <aside class="side" aria-label="工作区">
+    <div class="side-head">
+      <span class="side-title">工作区</span>
+      <button class="icon-btn" title="新建工作区"><svg class="i"><use href="icons.svg#i-plus"/></svg></button>
+    </div>
+
+    <div class="side-body">
+      <div class="booklist">
+        <a class="book" href="init.html" aria-current="true">
+          <span class="bk-cover"><svg><use href="icons.svg#i-folder"/></svg></span>
+          <span class="bk-meta">
+            <span class="bk-name">潮汐纪年</span>
+            <span class="bk-sub">未开书 · 空目录</span>
+          </span>
+          <span class="bk-dot"></span>
+        </a>
+        <a class="book" href="debook.html">
+          <span class="bk-cover"><svg><use href="icons.svg#i-debook"/></svg></span>
+          <span class="bk-meta">
+            <span class="bk-name">拆书库</span>
+            <span class="bk-sub">工具工作区 · 24 篇</span>
+          </span>
+        </a>
+        <a class="book" href="writing.html">
+          <span class="bk-cover"><svg><use href="icons.svg#i-writing"/></svg></span>
+          <span class="bk-meta">
+            <span class="bk-name">短篇练习</span>
+            <span class="bk-sub">1,204 字</span>
+          </span>
+        </a>
+      </div>
+    </div>
+
+    <div class="side-foot">
+      <div class="row"><span>本机</span><b>3 个工作区</b></div>
+      <div class="row path"><span>当前</span><b>E:\Workplace\Novels\潮汐纪年</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="main-scroll">
+
+      <header class="doc-head">
+        <div class="eyebrow"><span>工作区 · 未开书</span></div>
+        <h1 class="doc-title">这个工作区还没开书</h1>
+        <div class="landed" id="landed" role="status" hidden>
+          <span class="chip ok"><svg class="i"><use href="icons.svg#i-check"/></svg>已落地</span>
+          <span>已在 E:\Workplace\Novels\潮汐纪年 落地 10 个文件、15 个目录</span>
+        </div>
+        <div class="doc-sub">
+          <span class="kv"><svg class="i"><use href="icons.svg#i-folder"/></svg><b>E:\Workplace\Novels\潮汐纪年</b></span>
+          <span class="kv"><svg class="i"><use href="icons.svg#i-file"/></svg>空目录</span>
+          <span class="kv"><svg class="i"><use href="icons.svg#i-spark"/></svg>novel_book_init 会落地 10 个文件</span>
+        </div>
+      </header>
+
+      <div class="wizard">
+
+        <div class="stepper">
+          <div class="step done" id="step-1"><span class="no">1</span><span class="nm">定书目</span></div>
+          <span class="step-sep"></span>
+          <div class="step now" id="step-2"><span class="no">2</span><span class="nm">选模板</span></div>
+          <span class="step-sep"></span>
+          <div class="step" id="step-3"><span class="no">3</span><span class="nm">落地</span></div>
+        </div>
+
+        <section class="card">
+          <div class="card-h">
+            <h2>书目信息</h2>
+            <span class="spacer"></span>
+            <span class="hint">必填 3 项</span>
+          </div>
+          <div class="card-b">
+
+            <div class="form-row">
+              <label class="lab" for="f-title">书名</label>
+              <input class="input" id="f-title" value="潮汐纪年" aria-describedby="h-title">
+              <div class="help" id="h-title">工作区名就是书名，切书 = 切工作区</div>
+            </div>
+
+            <div class="form-row">
+              <label class="lab" for="f-author">作者</label>
+              <input class="input" id="f-author" value="林昭">
+            </div>
+
+            <div class="form-row">
+              <label class="lab" for="f-genre">题材</label>
+              <input class="input" id="f-genre" value="东方奇幻 · 水乡悬疑">
+            </div>
+
+            <div class="form-row">
+              <label class="lab" for="f-premise">一句话立意</label>
+              <textarea class="field" id="f-premise" rows="2" aria-describedby="h-premise">知情即失去留在岸上的资格。</textarea>
+              <div class="help" id="h-premise">这一句是 L0，所有下层推导都从它出发；以后改它要重跑全链</div>
+            </div>
+
+            <div class="form-row">
+              <label class="lab" for="f-words">目标字数</label>
+              <input class="input" id="f-words" value="600000" inputmode="numeric" aria-describedby="h-words">
+              <div class="help" id="h-words">按卷拆，卷一 6 万</div>
+            </div>
+
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h">
+            <h2>模板</h2>
+            <span class="spacer"></span>
+            <span class="hint">写进 大纲/卷纲.md</span>
+          </div>
+          <div class="card-b">
+            <div class="tpls" role="group" aria-label="模板">
+              <button class="tpl" type="button" aria-pressed="true" data-name="默认三幕">
+                <span class="t">默认三幕</span>
+                <span class="d">起承转合，6 卷</span>
+              </button>
+              <button class="tpl" type="button" aria-pressed="false" data-name="双线">
+                <span class="t">双线</span>
+                <span class="d">明暗两条主线交替</span>
+              </button>
+              <button class="tpl" type="button" aria-pressed="false" data-name="单卷短篇">
+                <span class="t">单卷短篇</span>
+                <span class="d">不分卷，10 章内收</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h">
+            <h2>将落地</h2>
+            <span class="spacer"></span>
+            <span class="hint">novel_book_init · 10 个文件</span>
+          </div>
+          <div class="card-b">
+<pre class="tree">立意.md
+设定/
+设定/world-graph.json
+设定/cards/
+大纲/
+大纲/卷纲.md
+大纲/事件链/
+大纲/事件链/卷1.json
+章节/
+章节/章纲/
+章节/章纲/第001章.md
+章节/正文/
+账本/
+账本/lexicon.json
+账本/伏笔.json
+账本/摘要/
+账本/摘要/第001章.json
+账本/候选/
+门禁/
+审读报告/
+审读报告/批注/
+versions/
+追踪/
+追踪/audit.jsonl
+追踪/上下文.md</pre>
+          </div>
+        </section>
+
+        <div class="wz-act">
+          <button class="btn" type="button">取消</button>
+          <span class="spacer"></span>
+          <button class="btn primary" type="button" id="run">开书</button>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="将创建">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true">将创建</button>
+      <button class="tab" role="tab" aria-selected="false">判定</button>
+    </div>
+
+    <div class="inspect-body" data-pane="files">
+      <section class="sect">
+        <div class="sect-head">
+          <h3>落地文件</h3>
+          <span class="hint">10 个文件</span>
+        </div>
+        <div class="items">
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="mono">立意.md</span></span>
+            <span class="chip mute">文件</span>
+            <span class="evidence">L0 立意：一句话定调，所有下层推导都从它出发</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="mono">设定/world-graph.json</span></span>
+            <span class="chip mute">文件</span>
+            <span class="evidence">实体与关系；人物 / 地点 / 势力三类节点 + 五类边，空图起步</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="mono">大纲/卷纲.md</span></span>
+            <span class="chip mute">文件</span>
+            <span class="evidence">卷的划分与章节区间；每卷一个弧目标</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="mono">大纲/事件链/卷1.json</span></span>
+            <span class="chip mute">文件</span>
+            <span class="evidence">每卷一个文件：因为 → 所以、落章、服务主题</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="mono">章节/章纲/第001章.md</span></span>
+            <span class="chip mute">文件</span>
+            <span class="evidence">逐章章纲，带版本；审批通过才进正文</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="mono">账本/lexicon.json</span></span>
+            <span class="chip mute">文件</span>
+            <span class="evidence">专名表：人名、地名、物件的固定写法，禁泄扫描靠它</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="mono">账本/伏笔.json</span></span>
+            <span class="chip mute">文件</span>
+            <span class="evidence">伏笔四态状态机：埋设 → 回收窗 → 已回收 / 已废</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="mono">账本/摘要/第001章.json</span></span>
+            <span class="chip mute">文件</span>
+            <span class="evidence">章节摘要：账本条目 + 引证，B 组门禁的输入</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot pending"></i><span class="mono">追踪/audit.jsonl</span></span>
+            <span class="chip mute">日志</span>
+            <span class="evidence">append-only 事件流，只追加不改写</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot pending"></i><span class="mono">追踪/上下文.md</span></span>
+            <span class="chip mute">文件</span>
+            <span class="evidence">执行上下文：当前任务 / 阶段 / 硬约束 / 已读 / 下一步</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="note-line">
+        <svg class="i"><use href="icons.svg#i-lock"/></svg>
+        <span>已存在的文件不会被覆盖；目标里已经有一个书目产物时，novel_book_init 会拒绝并列出冲突。</span>
+      </div>
+    </div>
+
+    <div class="inspect-body" data-pane="judge" hidden>
+      <section class="sect">
+        <div class="sect-head">
+          <h3>缺 立意.md</h3>
+          <span class="chip ok">可开书</span>
+        </div>
+        <div class="jcard">
+          <div class="k">判定</div>
+          <div class="v">canInit: true</div>
+          <p>工作区已经在，只缺 L0 产物。这是正常运行路径：就地开书，不新建目录。</p>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head">
+          <h3>目录有别的文件 · 没有 立意.md</h3>
+          <span class="chip ok">可开书</span>
+        </div>
+        <div class="jcard">
+          <div class="k">判定</div>
+          <div class="v">canInit: true</div>
+          <p>也可以开书：只补上缺的那几条路径，目录里已有的文件原样不动。</p>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head">
+          <h3>mode: "tool"</h3>
+          <span class="chip mute">不提供</span>
+        </div>
+        <div class="jcard">
+          <div class="k">判定</div>
+          <div class="v">mode: "tool"</div>
+          <p>工具工作区放拆书素材，不挂书目视图，这里没有开书入口。</p>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">工作区 <b id="sb-book">潮汐纪年</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">状态 <b id="sb-state">未开书</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">模板 <b id="sb-tpl">默认三幕</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item">阶段 <b>L0 立意</b></span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var title = document.getElementById('f-title');
+  var crumbBook = document.getElementById('crumb-book');
+  var sbBook = document.getElementById('sb-book');
+  var sbState = document.getElementById('sb-state');
+  var sbTpl = document.getElementById('sb-tpl');
+  var landed = document.getElementById('landed');
+  var run = document.getElementById('run');
+  var step2 = document.getElementById('step-2');
+  var step3 = document.getElementById('step-3');
+
+  /* 书名改了，标题栏与状态栏一起跟着改 */
+  function syncTitle() {
+    var name = (title.value || '').trim() || '未命名工作区';
+    crumbBook.textContent = name;
+    sbBook.textContent = name;
+  }
+  title.addEventListener('input', syncTitle);
+
+  /* 模板卡互斥 */
+  var tpls = Array.prototype.slice.call(document.querySelectorAll('.tpl'));
+  tpls.forEach(function (card) {
+    card.addEventListener('click', function () {
+      tpls.forEach(function (other) {
+        other.setAttribute('aria-pressed', String(other === card));
+      });
+      sbTpl.textContent = card.getAttribute('data-name');
+    });
+  });
+
+  /* 开书：第 2 步转 done，第 3 步转 now；落地完成后再给一行结果 */
+  var done = false;
+  run.addEventListener('click', function () {
+    if (done) return;
+    run.disabled = true;
+    run.textContent = '正在落地…';
+    step2.className = 'step done';
+    step3.className = 'step now';
+    setTimeout(function () {
+      done = true;
+      run.disabled = false;
+      run.textContent = '已开书 · 去概览';
+      landed.hidden = false;
+      sbState.textContent = '已开书';
+    }, 1000);
+  });
+
+  /* 右栏两个 tab */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.inspector .tab'));
+  var panes = Array.prototype.slice.call(document.querySelectorAll('.inspect-body[data-pane]'));
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () {
+      tabs.forEach(function (other, j) {
+        other.setAttribute('aria-selected', String(i === j));
+        panes[j].hidden = i !== j;
+      });
+    });
+  });
+})();
+</script>
+<script src="ai-dock.js" defer></script>
+</body>
+</html>

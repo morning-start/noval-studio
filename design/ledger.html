@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>账本 · Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+  .idx { display: flex; flex-direction: column; gap: 1px; padding: var(--s1) var(--s2) 0; }
+  .idx-item {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: 7px var(--s2);
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text-3);
+    font: inherit;
+    font-size: var(--fs-12);
+    text-align: left;
+    cursor: pointer;
+  }
+  .idx-item:hover { background: var(--surface-2); color: var(--text); }
+  .idx-item[aria-current="true"] { background: var(--surface-3); color: var(--text); }
+  .idx-item .sw { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+  .idx-item .n { margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+
+  .sum-card { margin: var(--s2) var(--s3) 0; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); }
+  .sum-card .h { font-size: var(--fs-11); letter-spacing: .12em; text-transform: uppercase; color: var(--muted-2); }
+  .sum-card .t { margin-top: 4px; font-family: var(--font-serif); font-size: var(--fs-13); color: var(--text-2); }
+  .sum-card .rows { margin-top: var(--s2); display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-11); color: var(--muted); }
+  .sum-card .rows div { display: flex; justify-content: space-between; }
+  .sum-card .rows b { font-family: var(--font-mono); font-weight: 500; color: var(--text-3); }
+
+  /* 主区工具条 */
+  .bar-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s4) var(--s6);
+    border-bottom: 1px solid var(--line);
+    flex: none;
+  }
+  .bar-head h1 { margin: 0; font-family: var(--font-serif); font-size: var(--fs-20); font-weight: 600; letter-spacing: .02em; }
+  .bar-head .cnt { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); padding: 1px 6px; border: 1px solid var(--line-2); border-radius: var(--r-full); }
+  .bar-head .spacer { flex: 1; }
+  .search-inline { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 var(--s2); border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--bg); color: var(--muted-2); width: 220px; }
+  .search-inline .i { width: 13px; height: 13px; }
+  .search-inline input { flex: 1; min-width: 0; min-height: 24px; padding: 4px 0; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-12); outline: none; }
+  .search-inline input::placeholder { color: var(--muted-2); }
+
+  .toolrow {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s2) var(--s6);
+    border-bottom: 1px solid var(--line);
+    flex: none;
+    font-size: var(--fs-11);
+    color: var(--muted);
+  }
+  .toolrow .spacer { flex: 1; }
+
+  .table-wrap { flex: 1; min-height: 0; overflow: auto; }
+  .table { min-width: 660px; }
+  .table td:first-child, .table th:first-child { padding-left: var(--s6); }
+  .table td:last-child, .table th:last-child { padding-right: var(--s6); }
+  .table td { line-height: 1.5; }
+  .table .txt { color: var(--text-3); max-width: 30ch; }
+  .table .mk { color: var(--muted-2); }
+  .table .kw { color: var(--text); white-space: nowrap; }
+  .table tr[aria-selected="true"] td { background: var(--surface-3); }
+  .table tr[aria-selected="true"] td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+
+  .type-tag { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: var(--fs-11); color: var(--text-3); }
+  .type-tag .sw { width: 6px; height: 6px; border-radius: 2px; }
+
+  .foot-note {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--s4);
+    padding: 6px var(--s6);
+    border-top: 1px solid var(--line);
+    font-size: var(--fs-11);
+    color: var(--muted-2);
+  }
+  .foot-note .spacer { flex: 1; }
+
+  /* 检视栏 */
+  .entry-title { font-family: var(--font-serif); font-size: var(--fs-16); line-height: 1.4; color: var(--text); }
+  .entry-id { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--accent); letter-spacing: .06em; }
+
+  .quote-box {
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    background: var(--bg);
+    padding: var(--s3);
+  }
+  .quote-box p { margin: 0; font-family: var(--font-serif); font-size: var(--fs-13); line-height: 1.85; color: var(--text-2); }
+  .quote-box mark { background: var(--accent-16); color: var(--accent-strong); box-shadow: inset 0 -1px 0 var(--accent-line); padding: 0 1px; }
+  .quote-meta { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s2); font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+  .quote-meta .spacer { flex: 1; }
+
+  .match { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: var(--s2); }
+  .match div { border: 1px solid var(--line); border-radius: var(--r-xs); padding: 5px 6px; }
+  .match .k { font-size: var(--fs-11); color: var(--muted-2); }
+  .match .v { font-family: var(--font-mono); font-size: var(--fs-11); margin-top: 1px; }
+  .match .on { border-color: var(--accent-line); background: var(--accent-dim); }
+  .match .on .v { color: var(--accent); }
+
+  .used { display: flex; flex-direction: column; }
+  .used a { display: flex; align-items: center; gap: var(--s2); padding: 7px 0; border-top: 1px dashed var(--line); font-size: var(--fs-12); color: var(--text-3); text-decoration: none; }
+  .used a:first-child { border-top: 0; }
+  .used a:hover { color: var(--text); }
+  .used .i { width: 13px; height: 13px; color: var(--muted-2); }
+  .used .r { margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+
+  .two-btn { display: flex; gap: var(--s2); }
+  .two-btn .btn { flex: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>账本</span>
+      <span class="sep">·</span>
+      <span>第 010 章摘要</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索条目"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="导出台账"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-current="page" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <div class="rail-spacer"></div>    <a class="rail-item" href="health.html" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="账本索引">
+    <div class="side-head">
+      <span class="side-title">账本</span>
+      <button class="icon-btn" title="新建条目"><svg class="i"><use href="icons.svg#i-plus"/></svg></button>
+    </div>
+    <label class="side-search">
+      <svg class="i"><use href="icons.svg#i-search"/></svg>
+      <input type="search" placeholder="条目 / 关键词 / 章号" aria-label="搜索条目">
+      <kbd>⌘L</kbd>
+    </label>
+
+    <div class="side-body">
+      <div class="idx">
+        <button class="idx-item" aria-current="true">全部条目 <span class="n">142</span></button>
+        <button class="idx-item"><span class="sw" style="background:var(--accent)"></span>人物 <span class="n">38</span></button>
+        <button class="idx-item"><span class="sw" style="background:var(--bad)"></span>物品 <span class="n">41</span></button>
+        <button class="idx-item"><span class="sw" style="background:var(--info)"></span>势力 <span class="n">33</span></button>
+        <button class="idx-item"><span class="sw" style="background:var(--ok)"></span>地点 <span class="n">18</span></button>
+        <button class="idx-item"><span class="sw" style="background:var(--muted)"></span>认知 <span class="n">12</span></button>
+      </div>
+
+      <div class="sum-card">
+        <div class="h">第 010 章摘要</div>
+        <div class="t">半封的水门</div>
+        <div class="rows">
+          <div><span>新增条目</span><b>2</b></div>
+          <div><span>状态变更</span><b>3</b></div>
+          <div><span>引证可定位</span><b>5 / 5</b></div>
+          <div><span>已入账</span><b style="color:var(--warn)">2 / 5</b></div>
+        </div>
+      </div>
+
+      <div class="side-sep"></div>
+
+      <div class="side-note">
+        <div class="side-note-h">最近入账</div>
+        <div class="side-note-row"><span>怀表停在丑时</span><b>010</b></div>
+        <div class="side-note-row"><span>水门半封</span><b>010</b></div>
+        <div class="side-note-row"><span>三箱货·第二箱</span><b>009</b></div>
+      </div>
+    </div>
+
+    <div class="side-foot">
+      <div class="row"><span>引证覆盖</span><b>96%</b></div>
+      <div class="bar"><i style="width:96%"></i></div>
+      <div class="row"><span>未定位</span><b style="color:var(--warn)">5 条</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="bar-head">
+      <h1>账本条目</h1>
+      <span class="cnt">142</span>
+      <span class="spacer"></span>
+      <label class="search-inline">
+        <svg class="i"><use href="icons.svg#i-search"/></svg>
+        <input type="search" placeholder="在条目里找" aria-label="在条目里找">
+      </label>
+      <a class="btn" href="derivation.html">
+        <svg class="i"><use href="icons.svg#i-derivation"/></svg>
+        导入摘要
+      </a>
+    </div>
+
+    <div class="toolrow">
+      <div class="seg" role="group" aria-label="范围">
+        <button aria-pressed="true">全部</button>
+        <button aria-pressed="false">第 010 章</button>
+        <button aria-pressed="false">未定位</button>
+        <button aria-pressed="false">待确认</button>
+      </div>
+      <span>按 <b class="mono" style="color:var(--text-3);font-weight:400">最近更新</b> 排序</span>
+      <span class="spacer"></span>
+      <span class="mono">显示 5 条 / 共 142</span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table ledger-table">
+        <thead>
+          <tr>
+            <th style="width:76px">ID</th>
+            <th style="width:88px">类型</th>
+            <th>条目</th>
+            <th style="width:74px">首现</th>
+            <th style="width:74px">最近引证</th>
+            <th style="width:92px">匹配</th>
+            <th style="width:78px">状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr aria-selected="true">
+            <td class="mono">L-0142</td>
+            <td><span class="type-tag"><span class="sw" style="background:var(--info)"></span>势力</span></td>
+            <td class="txt"><span class="kw">沈砚</span> 由潮会改投<span class="kw">黑帆</span>，林昭不知</td>
+            <td class="num">009</td>
+            <td class="num">010</td>
+            <td><span class="chip ok">exact</span></td>
+            <td><span class="chip warn">待确认</span></td>
+          </tr>
+          <tr>
+            <td class="mono">L-0141</td>
+            <td><span class="type-tag"><span class="sw" style="background:var(--bad)"></span>物品</span></td>
+            <td class="txt">黄铜怀表：停在丑时，表盖内侧刻「潮」字</td>
+            <td class="num">003</td>
+            <td class="num">010</td>
+            <td><span class="chip ok">exact</span></td>
+            <td><span class="chip ok">已入账</span></td>
+          </tr>
+          <tr>
+            <td class="mono">L-0140</td>
+            <td><span class="type-tag"><span class="sw" style="background:var(--ok)"></span>地点</span></td>
+            <td class="txt">水门：闸板半落，只放小舟，夜里有官差守另半条</td>
+            <td class="num">007</td>
+            <td class="num">010</td>
+            <td><span class="chip ok">exact</span></td>
+            <td><span class="chip ok">已入账</span></td>
+          </tr>
+          <tr>
+            <td class="mono">L-0139</td>
+            <td><span class="type-tag"><span class="sw" style="background:var(--muted)"></span>认知</span></td>
+            <td class="txt">林父死于丑时；当夜怀表停摆 — 两件事同一刻</td>
+            <td class="num">003</td>
+            <td class="num">009</td>
+            <td><span class="chip warn">normalized</span></td>
+            <td><span class="chip ok">已入账</span></td>
+          </tr>
+          <tr>
+            <td class="mono">L-0138</td>
+            <td><span class="type-tag"><span class="sw" style="background:var(--accent)"></span>人物</span></td>
+            <td class="txt">闸墩上有人点烟：红点在夜里</td>
+            <td class="num">010</td>
+            <td class="num">010</td>
+            <td><span class="chip bad">fragmented</span></td>
+            <td><span class="chip mute">未定位</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="foot-note">
+      <span>引证三档：exact 逐字 · normalized 归一 · fragmented 碎片</span>
+      <span class="spacer"></span>
+      <span class="mono">最近一次入账 22:41</span>
+      <a href="audit.html" style="color:var(--accent);text-decoration:none">审计 ›</a>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="条目详情">
+    <div class="tabs"><span class="tab is-on">条目详情 · 引证 · 使用方</span></div>
+
+    <div class="inspect-body">
+      <section class="sect">
+        <div class="entry-id">L-0142 · 势力 · 首次 第 009 章</div>
+        <div class="entry-title" style="margin-top:6px">沈砚 由潮会改投 黑帆</div>
+        <div style="display:flex;gap:6px;margin-top:var(--s3);flex-wrap:wrap">
+          <span class="chip warn">待确认</span>
+          <span class="chip mute">影响 2 个实体</span>
+          <span class="chip mute">开写包 block08</span>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>原文引证</h3><span class="hint">第 010 章 · L31</span></div>
+        <div class="quote-box">
+          <p>“剩下那半条，官府的人夜里守着。昨夜有人从那儿过去了，<mark>你猜是谁家的人</mark>？”</p>
+          <div class="quote-meta">
+            <span>ch010.txt</span>
+            <span>·</span>
+            <span>第 31 行</span>
+            <span class="spacer"></span>
+            <span style="color:var(--ok)">exact 0.98</span>
+          </div>
+        </div>
+        <div class="match">
+          <div class="on"><div class="k">逐字 exact</div><div class="v">0.98 ✓</div></div>
+          <div><div class="k">归一 norm</div><div class="v">0.91</div></div>
+          <div><div class="k">碎片 frag</div><div class="v">0.34</div></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>入账范围</h3><span class="hint">写进哪张表</span></div>
+        <dl style="margin:0">
+          <div class="prop"><dt>账本类型</dt><dd><b>faction</b> · 势力</dd></div>
+          <div class="prop"><dt>实体 A</dt><dd>沈砚 · <b>ch-shen-yan</b></dd></div>
+          <div class="prop"><dt>实体 B</dt><dd>黑帆 · <b>fa-black-sail</b></dd></div>
+          <div class="prop"><dt>边类型</dt><dd><b>affiliation</b>（原：潮会 fa-tide-guild）</dd></div>
+          <div class="prop"><dt>可见性</dt><dd>全知；林昭<b>不可见</b></dd></div>
+        </dl>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>被谁用过</h3><a href="writing.html">开写包 ›</a></div>
+        <div class="used">
+          <a href="writing.html"><svg class="i"><use href="icons.svg#i-writing"/></svg>第 010 章开写包<span class="r">block08</span></a>
+          <a href="gates.html"><svg class="i"><use href="icons.svg#i-gates"/></svg>B·3 引证入账<span class="r">引用 3 次</span></a>
+          <a href="review.html"><svg class="i"><use href="icons.svg#i-review"/></svg>审读报告<span class="r">一致性抽检</span></a>
+        </div>
+      </section>
+
+      <section class="sect">
+        <a class="btn block" href="derivation.html">
+          <svg class="i"><use href="icons.svg#i-derivation"/></svg>
+          去推导页入账
+        </a>
+        <div class="sect-head" style="margin:var(--s3) 0 0">
+          <span class="hint">账本只读。入账在推导页做，改完记一条 audit。</span>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">条目 <b>142</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">待确认 <b>3</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">未定位 <b>5</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item">源 <b>账本/摘要/第010章.json</b></span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+</body>
+</html>

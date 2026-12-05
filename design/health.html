@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>体检 · 潮汐纪年 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 本屏局部：十项指标格 + 风格基线雷达 + 详情 */
+.hl-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: var(--s5) var(--s8) var(--s12);
+}
+
+/* ── 指标格 ──────────────────────────────────────────────── */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--s3);
+}
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms, background 120ms;
+}
+.metric:hover { border-color: var(--line-2); background: var(--surface-2); }
+.metric[aria-pressed="true"] { border-color: var(--accent-line); background: var(--accent-dim); }
+.metric:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+.metric .m-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.metric .m-top .i { width: 13px; height: 13px; flex: none; color: var(--muted-2); }
+.metric[aria-pressed="true"] .m-top .i { color: var(--accent); }
+.metric .m-name {
+  font-size: var(--fs-11);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.metric .m-val {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-20);
+  line-height: 1.15;
+  color: var(--text);
+}
+.metric .m-val small { font-family: var(--font-ui); font-size: var(--fs-11); color: var(--muted-2); }
+.metric .m-bar { height: 2px; border-radius: 1px; background: var(--surface-4); overflow: hidden; }
+.metric .m-bar > i { display: block; height: 100%; border-radius: 1px; background: var(--accent); }
+.metric[data-tone="bad"] .m-bar > i { background: var(--bad); }
+.metric[data-tone="warn"] .m-bar > i { background: var(--warn); }
+.metric[data-tone="ok"] .m-bar > i { background: var(--ok); }
+.metric .m-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--fs-11);
+  color: var(--muted-2);
+}
+
+.trend { display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-mono); }
+.trend .i { width: 11px; height: 11px; }
+.trend.up { color: var(--bad); }
+.trend.down { color: var(--ok); }
+.trend.flat { color: var(--muted-2); }
+
+/* ── 风格基线：六维雷达 ──────────────────────────────────── */
+.radar {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: var(--s6);
+  align-items: start;
+}
+.radar svg { display: block; width: 100%; height: auto; }
+.rd-grid { fill: none; stroke: var(--line-2); stroke-width: 1; }
+.rd-axis { stroke: var(--line); stroke-width: 1; }
+.rd-base { fill: var(--line-4); stroke: var(--line-3); stroke-width: 1; }
+.rd-now { fill: var(--accent-dim); stroke: var(--accent); stroke-width: 1.4; }
+.rd-dot { fill: var(--accent); }
+.radar text { font-size: var(--fs-11); fill: var(--muted-2); font-family: var(--font-ui); }
+
+.rd-legend { display: flex; flex-direction: column; gap: 8px; padding-top: var(--s2); }
+.rd-legend .lg { display: flex; align-items: center; gap: 7px; font-size: var(--fs-12); color: var(--text-3); }
+.rd-legend .sw { width: 14px; height: 2px; border-radius: 1px; flex: none; }
+.rd-legend .sw.now { background: var(--accent); }
+.rd-legend .sw.base { background: var(--line-3); }
+.rd-legend .lg b { margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-11); font-weight: 500; color: var(--muted); }
+.rd-legend .lg b.bad { color: var(--bad); }
+.rd-legend .lg b.warn { color: var(--warn); }
+
+/* ── 右栏：指标详情 ─────────────────────────────────────── */
+.dl { display: grid; grid-template-columns: 52px 1fr; gap: 3px var(--s2); font-size: var(--fs-12); margin: 0; }
+.dl dt { color: var(--muted-2); }
+.dl dd { margin: 0; color: var(--text-3); }
+.dl dd b { color: var(--text); font-weight: 500; }
+.dl dd code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  color: var(--accent);
+  word-break: break-all;
+}
+
+/* 指标列不折行：最长项名 7 个字，116px 列宽下会断成两行 */
+.hl-body .table td.strong { white-space: nowrap; }
+
+/* 明细行：伏笔 / 偏离源。两行 —— 上行 ID + 超窗，下行整条描述，
+   右栏只有 344px，挤成一行描述会断在词组中间。 */
+.rows { display: flex; flex-direction: column; }
+.row-i {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px var(--s2);
+  padding: 7px 0;
+  border-top: 1px dashed var(--line);
+  font-size: var(--fs-12);
+}
+.row-i:first-child { border-top: 0; }
+.row-i .id { grid-area: 1 / 1; font-family: var(--font-mono); font-size: var(--fs-11); color: var(--accent); }
+.row-i .rt { grid-area: 1 / 2; font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); white-space: nowrap; }
+.row-i .tx { grid-area: 2 / 1 / 3 / -1; color: var(--text-3); line-height: 1.6; }
+.row-i .tx em { font-style: normal; color: var(--muted-2); }
+
+@media (max-width: 1320px) {
+  .radar { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>体检</span>
+      <span class="sep">›</span>
+      <span class="num">001–010</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <button class="icon-btn" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></button>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <a class="rail-item" href="health.html" aria-current="page" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="检查范围">
+    <div class="side-head">
+      <span class="side-title">检查范围</span>
+      <button class="icon-btn" title="跑一遍体检"><svg class="i"><use href="icons.svg#i-health"/></svg></button>
+    </div>
+
+    <div class="side-body">
+      <div class="chapter-list">
+        <button class="chapter" aria-current="true">
+          <span class="no">全书</span><span class="name">潮汐纪年</span><span class="wc">10 章</span>
+        </button>
+        <button class="chapter">
+          <span class="no">卷一</span><span class="name">退潮</span><span class="wc">1–10</span>
+        </button>
+      </div>
+
+      <button class="volume" aria-expanded="true">
+        <svg class="i"><use href="icons.svg#i-chevron-down"/></svg>
+        单项体检
+        <span class="count">10</span>
+      </button>
+      <div class="chapter-list">
+        <button class="chapter" aria-current="false"><span class="no">01</span><span class="name">伏笔滞留</span><span class="wc">3</span></button>
+        <button class="chapter"><span class="no">02</span><span class="name">计划遵循</span><span class="wc">0.82</span></button>
+        <button class="chapter"><span class="no">03</span><span class="name">AI 腔密度</span><span class="wc">3.1</span></button>
+        <button class="chapter"><span class="no">04</span><span class="name">章长达成率</span><span class="wc">0.70</span></button>
+        <button class="chapter"><span class="no">05</span><span class="name">认知违例</span><span class="wc">71</span></button>
+        <button class="chapter"><span class="no">06</span><span class="name">离屏陈旧角色</span><span class="wc">34%</span></button>
+        <button class="chapter"><span class="no">07</span><span class="name">钩子回填率</span><span class="wc">4.2</span></button>
+        <button class="chapter"><span class="no">08</span><span class="name">引证降档率</span><span class="wc">0.61</span></button>
+        <button class="chapter"><span class="no">09</span><span class="name">卷内事件完成率</span><span class="wc">12.4%</span></button>
+        <button class="chapter"><span class="no">10</span><span class="name">禁泄命中</span><span class="wc">2.8</span></button>
+      </div>
+    </div>
+
+    <div class="side-foot">
+      <div class="row"><span>超基线</span><b>2 / 10</b></div>
+      <div class="bar"><i style="width:20%"></i></div>
+      <div class="row"><span>跑于</span><b>10-31 09:12</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <div class="doc-bar">
+      <div class="doc-bar-t"><span class="num">001–010</span>体检报告</div>
+      <div class="doc-bar-meta" data-view-meta>10 项指标 · 2 项超基线</div>
+      <div class="spacer"></div>
+      <div class="seg" role="group" aria-label="视图">
+        <button type="button" aria-pressed="true" data-view-btn="metric">指标</button>
+        <button type="button" aria-pressed="false" data-view-btn="style">风格基线</button>
+      </div>
+    </div>
+
+    <!-- ══ 指标 ══ -->
+    <div class="doc-pane" data-pane="metric">
+      <div class="doc-scroll">
+
+        <header class="doc-head">
+          <div class="eyebrow"><span>体检 · 全书</span><span>第 001–010 章</span></div>
+          <h1 class="doc-title">十项指标，两项在飘</h1>
+          <div class="doc-sub">
+            <span class="kv"><svg class="i"><use href="icons.svg#i-health"/></svg>跑于 <b>10-31 09:12</b></span>
+            <span class="kv"><svg class="i"><use href="icons.svg#i-file"/></svg><b>21,540</b> 字</span>
+            <span class="kv"><svg class="i"><use href="icons.svg#i-history"/></svg>同侪基线 <b>v3</b></span>
+            <span class="kv"><svg class="i"><use href="icons.svg#i-gates"/></svg>门禁 <b>5 / 12</b></span>
+          </div>
+        </header>
+
+        <div class="hl-body">
+
+          <div class="metrics">
+
+            <button class="metric" type="button" data-tone="bad" aria-pressed="true" data-k="foreshadowStale">
+              <span class="m-top"><svg class="i"><use href="icons.svg#i-history"/></svg><span class="m-name">伏笔滞留</span></span>
+              <span class="m-val">3<small>条</small></span>
+              <span class="m-bar"><i style="width:88%"></i></span>
+              <span class="m-foot"><span class="trend up"><svg class="i"><use href="icons.svg#i-arrow-up"/></svg>+1.8</span><span>基线 1.2</span></span>
+            </button>
+
+            <button class="metric" type="button" data-tone="warn" aria-pressed="false" data-k="planFollow">
+              <span class="m-top"><svg class="i"><use href="icons.svg#i-target"/></svg><span class="m-name">计划遵循</span></span>
+              <span class="m-val">0.82</span>
+              <span class="m-bar"><i style="width:82%"></i></span>
+              <span class="m-foot"><span class="trend down"><svg class="i"><use href="icons.svg#i-arrow-down"/></svg>−0.03</span><span>基线 0.85</span></span>
+            </button>
+
+            <button class="metric" type="button" data-tone="bad" aria-pressed="false" data-k="aiTone">
+              <span class="m-top"><svg class="i"><use href="icons.svg#i-spark"/></svg><span class="m-name">AI 腔密度</span></span>
+              <span class="m-val">3.1<small>‰</small></span>
+              <span class="m-bar"><i style="width:78%"></i></span>
+              <span class="m-foot"><span class="trend up"><svg class="i"><use href="icons.svg#i-arrow-up"/></svg>+0.7</span><span>基线 2.4</span></span>
+            </button>
+
+            <button class="metric" type="button" data-tone="warn" aria-pressed="false" data-k="wordTarget">
+              <span class="m-top"><svg class="i"><use href="icons.svg#i-quote"/></svg><span class="m-name">章长达成率</span></span>
+              <span class="m-val">0.70</span>
+              <span class="m-bar"><i style="width:70%"></i></span>
+              <span class="m-foot"><span class="trend down"><svg class="i"><use href="icons.svg#i-arrow-down"/></svg>−0.20</span><span>基线 0.90</span></span>
+            </button>
+
+            <button class="metric" type="button" data-tone="ok" aria-pressed="false" data-k="cognition">
+              <span class="m-top"><svg class="i"><use href="icons.svg#i-file"/></svg><span class="m-name">认知违例</span></span>
+              <span class="m-val">71</span>
+              <span class="m-bar"><i style="width:71%"></i></span>
+              <span class="m-foot"><span class="trend up"><svg class="i"><use href="icons.svg#i-arrow-up"/></svg>+3</span><span>基线 68</span></span>
+            </button>
+
+            <button class="metric" type="button" data-tone="warn" aria-pressed="false" data-k="staleCast">
+              <span class="m-top"><svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="m-name">离屏陈旧角色</span></span>
+              <span class="m-val">34<small>%</small></span>
+              <span class="m-bar"><i style="width:34%"></i></span>
+              <span class="m-foot"><span class="trend down"><svg class="i"><use href="icons.svg#i-arrow-down"/></svg>−7</span><span>基线 41%</span></span>
+            </button>
+
+            <button class="metric" type="button" data-tone="ok" aria-pressed="false" data-k="hookBackfill">
+              <span class="m-top"><svg class="i"><use href="icons.svg#i-outline"/></svg><span class="m-name">钩子回填率</span></span>
+              <span class="m-val">4.2<small>/章</small></span>
+              <span class="m-bar"><i style="width:52%"></i></span>
+              <span class="m-foot"><span class="trend flat">±0</span><span>基线 4.0</span></span>
+            </button>
+
+            <button class="metric" type="button" data-tone="ok" aria-pressed="false" data-k="citationDowngrade">
+              <span class="m-top"><svg class="i"><use href="icons.svg#i-health"/></svg><span class="m-name">引证降档率</span></span>
+              <span class="m-val">0.61</span>
+              <span class="m-bar"><i style="width:61%"></i></span>
+              <span class="m-foot"><span class="trend up"><svg class="i"><use href="icons.svg#i-arrow-up"/></svg>+0.06</span><span>基线 0.55</span></span>
+            </button>
+
+            <button class="metric" type="button" data-tone="bad" aria-pressed="false" data-k="eventCompletion">
+              <span class="m-top"><svg class="i"><use href="icons.svg#i-copy"/></svg><span class="m-name">卷内事件完成率</span></span>
+              <span class="m-val">12.4<small>%</small></span>
+              <span class="m-bar"><i style="width:79%"></i></span>
+              <span class="m-foot"><span class="trend up"><svg class="i"><use href="icons.svg#i-arrow-up"/></svg>+4.4</span><span>基线 8.0%</span></span>
+            </button>
+
+            <button class="metric" type="button" data-tone="ok" aria-pressed="false" data-k="bannedHit">
+              <span class="m-top"><svg class="i"><use href="icons.svg#i-user"/></svg><span class="m-name">禁泄命中</span></span>
+              <span class="m-val">2.8<small>/场</small></span>
+              <span class="m-bar"><i style="width:56%"></i></span>
+              <span class="m-foot"><span class="trend flat">+0.3</span><span>基线 2.5</span></span>
+            </button>
+
+          </div>
+
+          <section class="card">
+            <div class="card-h">
+              <h2>逐项对照</h2>
+              <span class="spacer"></span>
+              <span class="hint">追踪/体检.json</span>
+              <a href="ledger.html">去账本看原始事实 ›</a>
+            </div>
+            <div class="card-b" style="padding-top: 0">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 116px">指标</th>
+                    <th style="width: 88px">实测</th>
+                    <th style="width: 88px">基线</th>
+                    <th style="width: 76px">偏离</th>
+                    <th style="width: 84px">趋势</th>
+                    <th>结论</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr aria-selected="true">
+                    <td class="strong">伏笔滞留</td>
+                    <td class="num">3 条</td>
+                    <td class="num">1.2</td>
+                    <td class="num">+1.8</td>
+                    <td><span class="chip bad">超窗</span></td>
+                    <td>三条伏笔已过回收窗，先评估回收再开新章</td>
+                  </tr>
+                  <tr>
+                    <td class="strong">AI 腔密度</td>
+                    <td class="num">3.1‰</td>
+                    <td class="num">2.4</td>
+                    <td class="num">+0.7</td>
+                    <td><span class="chip bad">上漂</span></td>
+                    <td>第 009、010 章各有 2 处「不是……而是……」句式</td>
+                  </tr>
+                  <tr>
+                    <td class="strong">卷内事件完成率</td>
+                    <td class="num">12.4%</td>
+                    <td class="num">8.0%</td>
+                    <td class="num">+4.4</td>
+                    <td><span class="chip bad">上漂</span></td>
+                    <td>「她把……压了压」在第 007–010 章出现 5 次</td>
+                  </tr>
+                  <tr>
+                    <td class="strong">章长达成率</td>
+                    <td class="num">0.70</td>
+                    <td class="num">0.90</td>
+                    <td class="num">−0.20</td>
+                    <td><span class="chip warn">偏低</span></td>
+                    <td>10 章里 3 章收在场景描写上，钩子被下章开头用掉</td>
+                  </tr>
+                  <tr>
+                    <td class="strong">离屏陈旧角色</td>
+                    <td class="num">34%</td>
+                    <td class="num">41%</td>
+                    <td class="num">−7</td>
+                    <td><span class="chip warn">偏低</span></td>
+                    <td>卷一连续四章无对话，靠内心独白推进</td>
+                  </tr>
+                  <tr>
+                    <td class="strong">计划遵循</td>
+                    <td class="num">0.82</td>
+                    <td class="num">0.85</td>
+                    <td class="num">−0.03</td>
+                    <td><span class="chip warn">临界</span></td>
+                    <td>ev-v1-11 未排章，属正常留白，不到 0.6 不拦</td>
+                  </tr>
+                  <tr>
+                    <td class="strong">认知违例</td>
+                    <td class="num">71</td>
+                    <td class="num">68</td>
+                    <td class="num">+3</td>
+                    <td><span class="chip ok">正常</span></td>
+                    <td>—</td>
+                  </tr>
+                  <tr>
+                    <td class="strong">引证降档率</td>
+                    <td class="num">0.61</td>
+                    <td class="num">0.55</td>
+                    <td class="num">+0.06</td>
+                    <td><span class="chip ok">正常</span></td>
+                    <td>—</td>
+                  </tr>
+                  <tr>
+                    <td class="strong">钩子回填率</td>
+                    <td class="num">4.2</td>
+                    <td class="num">4.0</td>
+                    <td class="num">±0</td>
+                    <td><span class="chip ok">正常</span></td>
+                    <td>—</td>
+                  </tr>
+                  <tr>
+                    <td class="strong">禁泄命中</td>
+                    <td class="num">2.8</td>
+                    <td class="num">2.5</td>
+                    <td class="num">+0.3</td>
+                    <td><span class="chip ok">正常</span></td>
+                    <td>—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="note-line">
+            <svg class="i"><use href="icons.svg#i-lock"/></svg>
+            <span>体检只算不改：它读账本、世界图、章纲的落盘产物，写一份报告到 <code class="mono">追踪/体检.json</code>，不碰正文。数字对不上时，先看上游是不是有未回写的变更。</span>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ 风格基线 ══ -->
+    <div class="doc-pane" data-pane="style" hidden>
+      <div class="doc-scroll">
+
+        <header class="doc-head">
+          <div class="eyebrow"><span>风格基线</span><span>第 001–010 章 · μ / σ</span></div>
+          <h1 class="doc-title">你的句子在变短，不确定性在变多</h1>
+          <div class="doc-sub">
+            <span class="kv"><svg class="i"><use href="icons.svg#i-file"/></svg>样本 <b>10</b> 章 · <b>21,540</b> 字</span>
+            <span class="kv"><svg class="i"><use href="icons.svg#i-history"/></svg>建基线 <b>10-20</b></span>
+            <span class="kv"><svg class="i"><use href="icons.svg#i-spark"/></svg>六维 · 每维 μ ± σ</span>
+          </div>
+        </header>
+
+        <div class="hl-body">
+
+          <section class="card">
+            <div class="card-h">
+              <h2>六维形状</h2>
+              <span class="spacer"></span>
+              <span class="hint">账本/风格基线.json</span>
+            </div>
+            <div class="card-b">
+              <div class="radar">
+                <svg id="rd-svg" viewBox="-36 -14 352 308" role="img"
+                       aria-label="六维风格基线：当前形状与基线形状的对照"></svg>
+
+                <div class="rd-legend">
+                  <div class="lg"><span class="sw now"></span>当前 <b>第 001–010 章</b></div>
+                  <div class="lg"><span class="sw base"></span>基线 <b>建基线时</b></div>
+                  <div id="rd-legend-rows"></div>
+                  <div class="note-line" style="margin: var(--s3) 0 0">
+                    <svg class="i"><use href="icons.svg#i-lock"/></svg>
+                    <span>偏离超过 2σ 才提示。现在没有一维过 2σ，但「抽象度」和「不确定性」同向掉，读起来会像另一个人写的。</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-h">
+              <h2>近三章漂移</h2>
+              <span class="spacer"></span>
+              <span class="hint">vs 基线 · 单位：σ</span>
+              <a href="writing.html">去写作页 ›</a>
+            </div>
+            <div class="card-b" style="padding-top: 0">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th style="width: 96px">维度</th>
+                    <th style="width: 76px">基线 μ</th>
+                    <th style="width: 76px">σ</th>
+                    <th style="width: 80px">第 008 章</th>
+                    <th style="width: 80px">第 009 章</th>
+                    <th style="width: 80px">第 010 章</th>
+                    <th>判读</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="strong">句法复杂度</td>
+                    <td class="num">18.4</td>
+                    <td class="num">4.1</td>
+                    <td class="num">−0.3</td>
+                    <td class="num">−0.8</td>
+                    <td class="num">−1.1</td>
+                    <td>连续三章变短，节奏在加快，属于有意为之</td>
+                  </tr>
+                  <tr>
+                    <td class="strong">修饰密度</td>
+                    <td class="num">96</td>
+                    <td class="num">22</td>
+                    <td class="num">−0.1</td>
+                    <td class="num">−0.4</td>
+                    <td class="num">−0.6</td>
+                    <td>—</td>
+                  </tr>
+                  <tr aria-selected="true">
+                    <td class="strong">抽象度</td>
+                    <td class="num">41%</td>
+                    <td class="num">7.2</td>
+                    <td class="num">−1.4</td>
+                    <td class="num">−1.9</td>
+                    <td class="num">−2.2</td>
+                    <td>已过 2σ，第 010 章全篇只有一句对白</td>
+                  </tr>
+                  <tr>
+                    <td class="strong">动作密度</td>
+                    <td class="num">6.1%</td>
+                    <td class="num">1.8</td>
+                    <td class="num">+0.4</td>
+                    <td class="num">+0.9</td>
+                    <td class="num">+1.3</td>
+                    <td>「天色将亮未亮」这类叠在同一章出现 4 次</td>
+                  </tr>
+                  <tr aria-selected="true">
+                    <td class="strong">不确定性</td>
+                    <td class="num">1.2%</td>
+                    <td class="num">0.4</td>
+                    <td class="num">−1.0</td>
+                    <td class="num">−1.8</td>
+                    <td class="num">−2.4</td>
+                    <td>过 2σ。人物说话的口气在往书面语靠</td>
+                  </tr>
+                  <tr>
+                    <td class="strong">留白指数</td>
+                    <td class="num">14.6</td>
+                    <td class="num">2.1</td>
+                    <td class="num">−0.2</td>
+                    <td class="num">−0.5</td>
+                    <td class="num">−0.7</td>
+                    <td>—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="note-line">
+            <svg class="i"><use href="icons.svg#i-lock"/></svg>
+            <span>基线是「写到一半时你的样子」，不是「你应该的样子」。过 2σ 只说明这一段不像你自己，可能是有意的变奏，也可能是代笔留下的痕迹 —— 判断权在你。</span>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <aside class="inspector" aria-label="指标详情">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-tab="detail">指标</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="advice">建议 <span class="n">3</span></button>
+    </div>
+
+    <div class="inspect-body">
+
+      <!-- 指标详情 -->
+      <div data-tab-panel="detail">
+        <section class="sect">
+          <div class="sect-head">
+            <h3 data-d-name>伏笔滞留</h3>
+            <span class="chip bad" data-d-chip>超窗</span>
+          </div>
+          <dl class="dl">
+            <dt>实测</dt><dd><b data-d-val>3 条</b></dd>
+            <dt>基线</dt><dd data-d-base>1.2 条</dd>
+            <dt>偏离</dt><dd data-d-dev>+1.8σ</dd>
+            <dt>定义</dt><dd data-d-def>已排期、但过了回收窗口还没回收的伏笔条数。窗口由 <code>账本/伏笔.json</code> 的 due 章号决定。</dd>
+          </dl>
+        </section>
+
+        <section class="sect">
+          <div class="sect-head">
+            <h3>明细</h3>
+            <span class="hint" data-d-count>3 条</span>
+          </div>
+          <div class="rows" data-d-rows>
+            <div class="row-i">
+              <span class="id">fs-014</span>
+              <span class="tx">潮汐碑文上的第三个名字 <em>· 排第 008 章回收</em></span>
+              <span class="rt">超 2 章</span>
+            </div>
+            <div class="row-i">
+              <span class="id">fs-021</span>
+              <span class="tx">半张海图缺的那一角 <em>· 排第 009 章回收</em></span>
+              <span class="rt">超 1 章</span>
+            </div>
+            <div class="row-i">
+              <span class="id">fs-027</span>
+              <span class="tx">沈砚的怀表停在丑时 <em>· 排第 010 章回收</em></span>
+              <span class="rt">超 0 章</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="sect">
+          <div class="sect-head">
+            <h3>怎么修</h3>
+          </div>
+          <p class="muted" style="margin: 0 0 var(--s2); font-size: var(--fs-12); line-height: 1.7" data-d-fix>
+            三条都压在同一卷里。要么在第 011 章补一个回收场景，要么把 due 往后挪 —— 挪要写理由，会进审计流。
+          </p>
+          <code class="mono" style="display: block; font-size: var(--fs-11); color: var(--accent); word-break: break-all" data-d-cmd>node scripts/foreshadow-check.mjs --book . --chapter 10</code>
+        </section>
+
+        <section class="sect">
+          <div class="sect-head">
+            <h3>最近三次</h3>
+            <span class="hint">10-31 / 10-24 / 10-17</span>
+          </div>
+          <div class="side-note-row"><span>10-31</span><b>3 条</b></div>
+          <div class="side-note-row"><span>10-24</span><b>2 条</b></div>
+          <div class="side-note-row"><span>10-17</span><b>2 条</b></div>
+        </section>
+      </div>
+
+      <!-- 建议 -->
+      <div data-tab-panel="advice" hidden>
+        <section class="sect">
+          <div class="sect-head">
+            <h3>按影响排序</h3>
+            <span class="hint">3 条</span>
+          </div>
+          <div class="items">
+            <div class="item fail">
+              <span class="label"><i class="dot bad"></i>先收伏笔</span>
+              <span class="chip bad">2 章内</span>
+              <span class="evidence">fs-014 排第 008 章回收，已经过两章。再拖读者会忘。</span>
+            </div>
+            <div class="item">
+              <span class="label"><i class="dot bad"></i>查一句式</span>
+              <span class="chip bad">3 处</span>
+              <span class="evidence">「不是……而是……」在第 009、010 章出现 5 次，其中 3 次可以拆。</span>
+            </div>
+            <div class="item">
+              <span class="label"><i class="dot warn"></i>补一场对话</span>
+              <span class="chip warn">第 011 章</span>
+              <span class="evidence">卷一连续四章无对白。第 011 章有个现成的对手戏（沈砚清账），别再写成独白。</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="sect">
+          <div class="sect-head">
+            <h3>不做的</h3>
+          </div>
+          <p class="muted" style="margin: 0; font-size: var(--fs-12); line-height: 1.7">
+            句法复杂度和修饰密度在变低，是节奏在推，不用往回拉。体检只报形状，不替你定风格。
+          </p>
+        </section>
+      </div>
+
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">书 <b>潮汐纪年</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">体检 <b>10 项 · 2 项超基线</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot warn"></i>抽象度过 2σ</span>
+    <span class="spacer"></span>
+    <span class="sb-item">基线 <b>v3</b></span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+
+<script>
+  /* ── 六维风格基线雷达：形状与百分比从同一组数算出来 ─────────────────
+     维度键名照 kernel/src/style-baseline.js 的 DIM_KEYS（syntax / modifiers /
+     abstraction / action / uncertainty / ellipsis），值域 0–100。
+     之前形状和百分比是分别写死的，「句法复杂度」画出来 +6%、图例写 −11%，对不上；
+     现在只有一处数。 */
+  var RD_CX = 140, RD_CY = 140, RD_R = 110;
+  var RD_DIMS = [
+    { key: 'syntax',      name: '句法复杂度', now: 72, base: 81 },
+    { key: 'modifiers',   name: '修饰密度',   now: 66, base: 70 },
+    { key: 'abstraction', name: '抽象度',     now: 58, base: 74 },
+    { key: 'action',      name: '动作密度',   now: 81, base: 72 },
+    { key: 'uncertainty', name: '不确定性',   now: 44, base: 66 },
+    { key: 'ellipsis',    name: '留白指数',   now: 63, base: 68 }
+  ];
+  var RD_ANGLES = [-90, -30, 30, 90, 150, 210];   // 正上、右上、右下、正下、左下、左上
+
+  function rdPoint(v, deg) {
+    var r = RD_R * Math.max(0, Math.min(100, v)) / 100;
+    var a = deg * Math.PI / 180;
+    return [RD_CX + r * Math.cos(a), RD_CY + r * Math.sin(a)];
+  }
+  function rdPoly(vals) {
+    return vals.map(function (v, i) {
+      var pt = rdPoint(v, RD_ANGLES[i]);
+      return pt[0].toFixed(1) + ',' + pt[1].toFixed(1);
+    }).join(' ');
+  }
+  function rdRender() {
+    var svg = document.getElementById('rd-svg');
+    if (!svg) return;
+    var now = RD_DIMS.map(function (d) { return d.now; });
+    var base = RD_DIMS.map(function (d) { return d.base; });
+    var out = '';
+
+    [1 / 3, 2 / 3, 1].forEach(function (f) {
+      out += '<polygon class="rd-grid" points="' + rdPoly(RD_ANGLES.map(function () { return f * 100; })) + '"/>';
+    });
+    RD_ANGLES.forEach(function (deg) {
+      var q = rdPoint(100, deg);
+      out += '<line class="rd-axis" x1="' + RD_CX + '" y1="' + RD_CY +
+             '" x2="' + q[0].toFixed(1) + '" y2="' + q[1].toFixed(1) + '"/>';
+    });
+
+    out += '<polygon class="rd-base" points="' + rdPoly(base) + '"/>';
+    out += '<polygon class="rd-now" points="' + rdPoly(now) + '"/>';
+    now.forEach(function (v, i) {
+      var pt = rdPoint(v, RD_ANGLES[i]);
+      out += '<circle class="rd-dot" cx="' + pt[0].toFixed(1) + '" cy="' + pt[1].toFixed(1) + '" r="2.4"/>';
+    });
+
+    var LABEL = [
+      { x: RD_CX, y: 18, anchor: 'middle' },
+      { x: 248, y: 78, anchor: 'start' },
+      { x: 248, y: 202, anchor: 'start' },
+      { x: RD_CX, y: 268, anchor: 'middle' },
+      { x: 30, y: 202, anchor: 'end' },
+      { x: 30, y: 78, anchor: 'end' }
+    ];
+    RD_DIMS.forEach(function (d, i) {
+      out += '<text x="' + LABEL[i].x + '" y="' + LABEL[i].y +
+             '" text-anchor="' + LABEL[i].anchor + '">' + d.name + '</text>';
+    });
+    svg.innerHTML = out;
+
+    var box = document.getElementById('rd-legend-rows');
+    if (!box) return;
+    box.innerHTML = RD_DIMS.map(function (d) {
+      var dl = d.base ? Math.round((d.now - d.base) / d.base * 100) : 0;
+      var cls = dl <= -20 ? ' class="bad"' : '';
+      var sign = dl > 0 ? '+' : (dl < 0 ? '\u2212' : '');
+      return '<div class="lg">' + d.name + ' <b' + cls + '>' + sign + Math.abs(dl) + '%</b></div>';
+    }).join('');
+  }
+  document.addEventListener('DOMContentLoaded', rdRender);
+
+(function () {
+  'use strict';
+
+  /* 指标数据：点指标格，右栏换详情 */
+  var DATA = {
+    foreshadowStale: {
+      name: '伏笔滞留', chip: 'bad', chipText: '超窗', val: '3 条', base: '1.2 条', dev: '+1.8σ',
+      def: '已排期、但过了回收窗口还没回收的伏笔条数。窗口由 账本/伏笔.json 的 due 章号决定。',
+      count: '3 条',
+      rows: [
+        ['fs-014', '潮汐碑文上的第三个名字 · 排第 008 章回收', '超 2 章'],
+        ['fs-021', '半张海图缺的那一角 · 排第 009 章回收', '超 1 章'],
+        ['fs-027', '沈砚的怀表停在丑时 · 排第 010 章回收', '超 0 章']
+      ],
+      fix: '三条都压在同一卷里。要么在第 011 章补一个回收场景，要么把 due 往后挪 —— 挪要写理由，会进审计流。',
+      cmd: 'node scripts/foreshadow-check.mjs --book . --chapter 10'
+    },
+    planFollow: {
+      name: '计划遵循', chip: 'warn', chipText: '临界', val: '0.82', base: '0.85', dev: '−0.03σ',
+      def: '章纲里排的事件，有多少在正文里真的落了。低于 0.6 由调用方判 BLOCKING，这一项不拦。',
+      count: '1 条未落',
+      rows: [['ev-v1-11', '未命名 · 卷末收束事件还没排章', '—']],
+      fix: 'ev-v1-11 是卷末的收束，本来就该在第 011 章落。现在不用动。',
+      cmd: 'node scripts/plan-coverage.mjs --book . --outline 章节/章纲/第010章.md --chapter 10'
+    },
+    aiTone: {
+      name: 'AI 腔密度', chip: 'bad', chipText: '上漂', val: '3.1‰', base: '2.4‰', dev: '+0.7σ',
+      def: '每千字里「不是……而是……」「与其说……不如说……」这类对举句式的出现次数。它是最典型的模型腔。',
+      count: '6 处',
+      rows: [
+        ['009-03', '不是风，是水门那头有人在换气', '可留'],
+        ['009-11', '不是怕，是知道怕也没用', '可拆'],
+        ['010-02', '不是声音，是声音之后的静', '可拆'],
+        ['010-07', '与其说她在等，不如说她在数', '可拆'],
+        ['010-13', '不是他先动的手', '可留'],
+        ['010-19', '不是不肯，是不能', '可留']
+      ],
+      fix: '六处里四处能拆。留两处当节奏点就够了 —— 每章一次，读者不会注意；每章三次，就是腔。',
+      cmd: 'node scripts/scan-banned.mjs --book . --chapter 10'
+    },
+    wordTarget: {
+      name: '章长达成率', chip: 'warn', chipText: '偏低', val: '0.70', base: '0.90', dev: '−0.20',
+      def: '章末最后一段是否留下一个未解的张力（疑问、决定、危险、信息差）。0.9 表示十章里九章有。',
+      count: '3 章没有',
+      rows: [
+        ['第 003 章', '收在场景描写上，钩子被第 004 章开头用掉', '—'],
+        ['第 006 章', '收在总结句上', '—'],
+        ['第 008 章', '收在人物睡去', '—']
+      ],
+      fix: '这三章都是过渡章，硬加钩子会假。真正的修法是把第 004 章开头的钩子挪回第 003 章末尾。',
+      cmd: 'editor_report --book . --scope from=1,to=10 --conclusion revise --dimensions \'[{"id":"consistency","name":"一致性抽检","score":72,"verdict":"warn"}]\''
+    },
+    cognition: {
+      name: '认知违例', chip: 'ok', chipText: '正常', val: '71', base: '68', dev: '+3',
+      def: '每百字里推进剧情或人物关系的句子占比。太低是水，太高是赶。',
+      count: '—',
+      rows: [],
+      fix: '在舒服区间里。第 007 章略高（79），但那是水门封堵的现场，赶一点是对的。',
+      cmd: 'novel_health_report --book . --characters 林昭,沈砚'
+    },
+    staleCast: {
+      name: '离屏陈旧角色', chip: 'warn', chipText: '偏低', val: '34%', base: '41%', dev: '−7',
+      def: '引号内字数占全章的比例。它不是越高越好，但连续低于 30% 会显得闷。',
+      count: '1 章为 0',
+      rows: [['第 010 章', '全篇只有一句对白（「谁？」）', '过 2σ']],
+      fix: '第 011 章沈砚清账是一场现成的对手戏。别再写成林昭一个人的独白。',
+      cmd: 'novel_health_report --book .'
+    },
+    hookBackfill: {
+      name: '钩子回填率', chip: 'ok', chipText: '正常', val: '4.2/章', base: '4.0/章', dev: '±0',
+      def: '每章的场景卡数量。低于 3 容易拖，高于 6 容易碎。',
+      count: '—',
+      rows: [],
+      fix: '第 010 章 5 场，第 009 章 4 场，都在区间里。',
+      cmd: 'novel_health_report --book .'
+    },
+    citationDowngrade: {
+      name: '引证降档率', chip: 'ok', chipText: '正常', val: '0.61', base: '0.55', dev: '+0.06',
+      def: '章内情绪最高点与最低点的差，归一到 0–1。低于 0.3 读起来平。',
+      count: '—',
+      rows: [],
+      fix: '第 010 章从「以为安全」到「有人比她先到」，振幅 0.71，是全卷最高。',
+      cmd: 'novel_health_report --book .'
+    },
+    eventCompletion: {
+      name: '卷内事件完成率', chip: 'bad', chipText: '上漂', val: '12.4%', base: '8.0%', dev: '+4.4',
+      def: '同一句式骨架（主谓宾结构 + 相同动词）在同卷内重复出现的比例。',
+      count: '5 次',
+      rows: [
+        ['007-04', '她把斗笠往下压了压', '—'],
+        ['008-12', '她把斗篷往上提了提', '—'],
+        ['009-06', '她把袖口往里收了收', '—'],
+        ['010-03', '她把斗笠往下压了压', '—'],
+        ['010-17', '她把刀子往里推了推', '—']
+      ],
+      fix: '「把 X 往 Y 压/提/收/推 了 推」这个骨架五章用了五次。留两次，剩下三次换动作。',
+      cmd: 'novel_health_report --book .'
+    },
+    bannedHit: {
+      name: '禁泄命中', chip: 'ok', chipText: '正常', val: '2.8/场', base: '2.5/场', dev: '+0.3',
+      def: '每个场景里实际有动作或对白的人物数。单人场景连续超过三场会闷。',
+      count: '—',
+      rows: [],
+      fix: '第 010 章第 3 场是单人，但前后都有对手戏，不用动。',
+      cmd: 'novel_health_report --book .'
+    }
+  };
+
+  var metrics = [].slice.call(document.querySelectorAll('.metric'));
+  var dName = document.querySelector('[data-d-name]');
+  var dChip = document.querySelector('[data-d-chip]');
+  var dVal = document.querySelector('[data-d-val]');
+  var dBase = document.querySelector('[data-d-base]');
+  var dDev = document.querySelector('[data-d-dev]');
+  var dDef = document.querySelector('[data-d-def]');
+  var dCount = document.querySelector('[data-d-count]');
+  var dRows = document.querySelector('[data-d-rows]');
+  var dFix = document.querySelector('[data-d-fix]');
+  var dCmd = document.querySelector('[data-d-cmd]');
+
+  function pick(key) {
+    var d = DATA[key];
+    if (!d) return;
+    metrics.forEach(function (m) {
+      m.setAttribute('aria-pressed', m.dataset.k === key ? 'true' : 'false');
+    });
+    dName.textContent = d.name;
+    dChip.className = 'chip ' + d.chip;
+    dChip.textContent = d.chipText;
+    dVal.textContent = d.val;
+    dBase.textContent = d.base;
+    dDev.textContent = d.dev;
+    dDef.textContent = d.def;
+    dCount.textContent = d.count;
+    dFix.textContent = d.fix;
+    dCmd.textContent = d.cmd;
+    dRows.innerHTML = d.rows.map(function (r) {
+      return '<div class="row-i"><span class="id">' + r[0] + '</span><span class="tx">' + r[1] + '</span><span class="rt">' + r[2] + '</span></div>';
+    }).join('');
+    document.querySelectorAll('.table tbody tr').forEach(function (tr) {
+      tr.setAttribute('aria-selected', tr.cells[0] && tr.cells[0].textContent.trim() === d.name ? 'true' : 'false');
+    });
+  }
+
+  metrics.forEach(function (m) {
+    m.addEventListener('click', function () { pick(m.dataset.k); });
+  });
+
+  /* 十项指标是网格：↑↓ 逐项走查、Home / End 跳首尾，右栏跟着换。
+     指标是只读判定 —— 选中只换详情，不改任何值。 */
+  function metricIdx() {
+    for (var i = 0; i < metrics.length; i++) {
+      if (metrics[i].getAttribute('aria-pressed') === 'true') return i;
+    }
+    return 0;
+  }
+  function metricSelect(i) {
+    if (!metrics.length) return;
+    var n = Math.max(0, Math.min(metrics.length - 1, i));
+    pick(metrics[n].dataset.k);
+    metrics[n].scrollIntoView({ block: 'nearest' });
+  }
+
+  /* 两个 tag：指标 / 风格基线 */
+  var btns = [].slice.call(document.querySelectorAll('[data-view-btn]'));
+  var panes = [].slice.call(document.querySelectorAll('.doc-pane'));
+  var meta = document.querySelector('[data-view-meta]');
+  var META = { metric: '10 项指标 · 2 项超基线', style: '六维 μ / σ · 10 章样本' };
+
+  function setView(name) {
+    btns.forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.viewBtn === name ? 'true' : 'false');
+    });
+    panes.forEach(function (p) {
+      p.hidden = p.dataset.pane !== name;
+    });
+    meta.textContent = META[name] || '';
+    try { localStorage.setItem('noval:health-view', name); } catch (err) {}
+  }
+
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () { setView(b.dataset.viewBtn); });
+  });
+
+  var saved = '';
+  try { saved = localStorage.getItem('noval:health-view') || ''; } catch (err) {}
+  if (saved === 'style') setView('style');
+
+  /* 右栏两个 tab */
+  var tabs = [].slice.call(document.querySelectorAll('.tab'));
+  var panels = [].slice.call(document.querySelectorAll('[data-tab-panel]'));
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      tabs.forEach(function (x) {
+        x.setAttribute('aria-selected', x === t ? 'true' : 'false');
+      });
+      panels.forEach(function (p) {
+        p.hidden = p.dataset.tabPanel !== t.dataset.tab;
+      });
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === '1') { e.preventDefault(); setView('metric'); }
+    if ((e.metaKey || e.ctrlKey) && e.key === '2') { e.preventDefault(); setView('style'); }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    /* 网格是 auto-fill，列数按实际排版算：同一行 = 同一个 offsetTop */
+    var cols = 1;
+    for (var i = 1; i < metrics.length; i++) {
+      if (metrics[i].offsetTop !== metrics[0].offsetTop) break;
+      cols++;
+    }
+    if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); metricSelect(metricIdx() + cols); }
+    else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); metricSelect(metricIdx() - cols); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); metricSelect(metricIdx() + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); metricSelect(metricIdx() - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); metricSelect(0); }
+    else if (e.key === 'End') { e.preventDefault(); metricSelect(metrics.length - 1); }
+  });
+})();
+</script>
+<script src="ai-dock.js" defer></script>
+</body>
+</html>

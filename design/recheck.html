@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>复审 · 第 010 章 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 本屏独有：复审队列。
+   左边是「已修待确认」的批注，右边原句 / 现句对照 + 闭合或退回。 */
+
+.rk-cols {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--s4);
+  padding: var(--s4) var(--s5) var(--s12);
+  align-items: start;
+}
+.rk-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--surface); }
+.rk-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  gap: 2px var(--s2);
+  padding: 10px var(--s3);
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms;
+}
+.rk-row:first-child { border-top: 0; }
+.rk-row:hover { background: var(--surface-2); }
+.rk-row[aria-current="true"] { background: var(--surface-3); }
+.rk-row .k { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); padding-top: 1px; }
+.rk-row b { display: block; font-size: var(--fs-12); font-weight: 600; color: var(--text-2); }
+.rk-row span.sub { display: block; margin-top: 2px; font-size: var(--fs-11); color: var(--muted-2); }
+.rk-row .chip { grid-column: 3; grid-row: 1 / 3; align-self: center; }
+
+.rk-detail { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+.rk-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.rk-head h2 { margin: 0; font-family: var(--font-serif); font-size: var(--fs-16); font-weight: 600; color: var(--text); }
+.rk-head .src { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+.rk-head .spacer { flex: 1; }
+
+.rk-quotes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); padding: var(--s4); }
+.rk-q { padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); }
+.rk-q.is-new { border-color: var(--ok-line); background: var(--ok-dim); }
+.rk-q .k { font-family: var(--font-mono); font-size: var(--fs-11); letter-spacing: .08em; color: var(--muted-2); }
+.rk-q.is-new .k { color: var(--ok); }
+.rk-q blockquote { margin: var(--s2) 0 0; font-family: var(--font-serif); font-size: var(--fs-12); line-height: 1.8; color: var(--text-3); }
+.rk-q.is-new blockquote { color: var(--text-2); }
+.rk-q del { color: var(--bad); background: var(--bad-dim); border-radius: 2px; padding: 0 1px; }
+.rk-q ins { color: var(--ok); background: var(--ok-dim); border-radius: 2px; padding: 0 1px; text-decoration: none; }
+.rk-why { margin: 0; padding: 0 var(--s4) var(--s4); font-size: var(--fs-11); line-height: 1.75; color: var(--muted-2); }
+.rk-why b { color: var(--text-3); font-weight: 500; }
+
+.rk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-top: 1px solid var(--line); background: var(--bg-window); }
+.rk-actions .hint { margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+
+.rk-reason { display: none; padding: var(--s3) var(--s4); border-top: 1px dashed var(--warn-line); background: var(--warn-dim); }
+.rk-reason.is-on { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-12); color: var(--text-2); }
+.rk-reason .input { flex: 1; min-width: 220px; }
+
+.rk-done { display: none; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4); border-top: 1px solid var(--ok-line); background: var(--ok-dim); font-size: var(--fs-11); color: var(--text-3); }
+.rk-done.is-on { display: flex; }
+.rk-done .i { width: 13px; height: 13px; color: var(--ok); }
+.rk-done a { color: var(--accent); text-decoration: none; }
+.rk-bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span class="num">010</span>
+      <span>复审</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架"><svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span></a>
+    <a class="rail-item" href="overview.html" aria-label="概览"><svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span></a>
+    <a class="rail-item" href="flow.html" aria-label="流程"><svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span></a>
+    <a class="rail-item" href="writing.html" aria-label="写作"><svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span></a>
+    <a class="rail-item" href="chapter.html" aria-label="单章"><svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span></a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲"><svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span></a>
+    <a class="rail-item" href="world.html" aria-label="世界图"><svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span></a>
+    <a class="rail-item" href="ledger.html" aria-label="账本"><svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁"><svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span></a>
+    <a class="rail-item" href="annotations.html" aria-label="批注"><svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书"><svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span></a>
+    <a class="rail-item" href="derivation.html" aria-label="推导"><svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span></a>
+    <a class="rail-item" href="review.html" aria-label="审读"><svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span></a>
+    <a class="rail-item" href="audit.html" aria-label="审计"><svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span></a>
+    <a class="rail-item" href="health.html" aria-label="体检"><svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span></a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span></a>
+  </nav>
+
+  <main class="main">
+
+    <div class="head">
+      <div class="head-top">
+        <h1>复审 · 第 010 章</h1>
+        <span class="sub">2 条已修待确认 · 报告绑 R1 · 正文 R2</span>
+        <span class="spacer"></span>
+        <a class="btn" href="annotations.html">
+          <svg class="i"><use href="icons.svg#i-annotation"/></svg>
+          全部批注
+        </a>
+        <a class="btn" href="review.html">
+          <svg class="i"><use href="icons.svg#i-review"/></svg>
+          审读报告
+        </a>
+      </div>
+      <div class="head-bar">
+        <span class="mini"><i class="dot ok"></i>改过的逐条确认</span>
+        <span class="mini"><i class="dot warn"></i>闭合后仍要重审</span>
+        <span class="spacer"></span>
+        <span class="mono">报告 R1 ≠ 正文 R2 · 旧结论不作数</span>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="rk-cols">
+
+        <div class="rk-list" role="list" aria-label="待复审批注">
+          <button class="rk-row" type="button" data-id="hook" aria-current="true">
+            <span class="k">blocking</span>
+            <span><b>「半条」两处歧义</b><span class="sub">anchorText「半条」 · 1/2</span></span>
+            <span class="chip ok">已修</span>
+          </button>
+          <button class="rk-row" type="button" data-id="pace">
+            <span class="k">major</span>
+            <span><b>第 6–7 段节奏塌</b><span class="sub">第 6 段 · 连续两句说明</span></span>
+            <span class="chip ok">已修</span>
+          </button>
+        </div>
+
+        <div class="rk-detail">
+          <div class="rk-head">
+            <span class="chip bad" data-d-sev>blocking</span>
+            <h2 data-d-title>「半条」两处歧义</h2>
+            <span class="spacer"></span>
+            <span class="src" data-d-anchor>anchorText「半条」 · 出现 2 次</span>
+          </div>
+
+          <div class="rk-quotes">
+            <div class="rk-q">
+              <div class="k">原句 · R1</div>
+              <blockquote data-d-before>“水门封了<del>半条</del>，剩下的半条门由谁守着？”她低声念了一句。</blockquote>
+            </div>
+            <div class="rk-q is-new">
+              <div class="k">现句 · R2</div>
+              <blockquote data-d-after>“水门封了半条，剩下的<ins>另一条</ins>门由谁守着？”她低声念了一句。</blockquote>
+            </div>
+          </div>
+
+          <p class="rk-why"><b>为什么这样改：</b><span data-d-why>船工说的是门板的一半，章末问句说的是两条水道。把第二处改成「另一条」，歧义留在第一处，读者第一遍就不会混。</span></p>
+
+          <div class="rk-actions">
+            <button class="btn primary" type="button" data-ok>确认闭合</button>
+            <button class="btn" type="button" data-reject>退回重改</button>
+            <span class="hint">闭合写 annotation_fix · 不改报告</span>
+          </div>
+
+          <div class="rk-reason" data-reason>
+            <label for="rk-why">退回理由</label>
+            <input class="input" id="rk-why" data-why placeholder="例如：只改了一处，第二处还是「半条」">
+            <button class="btn sm" type="button" data-cancel>取消</button>
+            <button class="btn sm danger" type="button" data-confirm disabled>确认退回</button>
+          </div>
+
+          <div class="rk-done" data-done>
+            <svg class="i"><use href="icons.svg#i-check"/></svg>
+            <span data-done-t>已闭合：审计多一条 annotation_fix。报告仍绑 R1，接下来要重审。</span>
+            <a href="review.html">去重审 ›</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="复审规则">
+    <div class="tabs">
+      <span class="tab is-on">复审</span>
+      <a class="tab" href="review.html">报告</a>
+    </div>
+
+    <div class="inspect-body">
+
+      <section class="sect">
+        <div class="sect-head"><h3>复审三条</h3><span class="hint">不改报告</span></div>
+        <div class="items">
+          <div class="item"><span class="label">逐条确认</span><span class="chip ok">已修</span><span class="evidence">每条都要看原句与现句，不批量「全部通过」</span></div>
+          <div class="item"><span class="label">闭合写审计</span><span class="chip mute">annotation_fix</span><span class="evidence">闭合时间、谁确认、绑哪个 revision</span></div>
+          <div class="item"><span class="label">退回要理由</span><span class="chip warn">reopen</span><span class="evidence">退回的批注重新变 open，留在同一章</span></div>
+          <div class="item"><span class="label">不改报告</span><span class="chip mute">只读</span><span class="evidence">报告由审读重写；复审不替它下结论</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>绑在哪一版</h3></div>
+        <dl class="prop">
+          <dt>报告</dt>
+          <dd><b>R1</b> · 68 分 · reject</dd>
+        </dl>
+        <dl class="prop">
+          <dt>正文</dt>
+          <dd><b>R2</b> · 改过 3 处</dd>
+        </dl>
+        <dl class="prop">
+          <dt>结论</dt>
+          <dd><b class="rk-bad">报告失效</b> · 要重审</dd>
+        </dl>
+        <p class="evidence" style="margin: var(--s2) 0 0; font-size: var(--fs-11); line-height: 1.65; color: var(--muted-2)">报告里的 revisions 不含 R2，所以哪怕 68 分是 pass 也不能用来定稿。</p>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>闭合之后</h3></div>
+        <div class="items">
+          <div class="item"><span class="label">重审</span><span class="chip mute">下一步</span><span class="evidence">重审绑 R2，pass 才能进定稿</span></div>
+          <div class="item"><span class="label">定稿</span><span class="chip mute">之后</span><span class="evidence">五项全过才写 approve</span></div>
+        </div>
+      </section>
+
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">待复审 <b data-sb-left>2</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">报告 <b>R1 · reject</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">正文 <b>R2</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item" data-sb-hint>选中「半条」</span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+<script>
+/* 复审：先对照原句 / 现句，再闭合或退回。
+   闭合只写 annotation_fix；报告仍要重审。 */
+(function () {
+  'use strict';
+
+  var DATA = {
+    hook: {
+      sev: 'blocking',
+      title: '「半条」两处歧义',
+      anchor: 'anchorText「半条」 · 出现 2 次',
+      before: '“水门封了<del>半条</del>，剩下的半条门由谁守着？”她低声念了一句。',
+      after: '“水门封了半条，剩下的<ins>另一条</ins>门由谁守着？”她低声念了一句。',
+      why: '船工说的是门板的一半，章末问句说的是两条水道。把第二处改成「另一条」，歧义留在第一处，读者第一遍就不会混。'
+    },
+    pace: {
+      sev: 'major',
+      title: '第 6–7 段节奏塌',
+      anchor: '第 6 段 · 连续两句说明 · anchorText「水比港里清」',
+      before: '<span>内河的水比港里清，能看见水底的缆绳一段段浮着青苔。两岸的吊脚楼还亮着几盏灯，灯下有人在淘米，米汤倒进河里。</span>',
+      after: '<ins>船从那儿过去，那圈白就碎了。</ins><span> 她把手伸进水里，指头碰到一段缆绳，凉的。</span>',
+      why: '原来两句都在说明环境，人物没有动作。加一个「她伸手」的动作打断说明，让读者跟着她过这一段。'
+    }
+  };
+
+  var rows = [].slice.call(document.querySelectorAll('.rk-row'));
+  var sev = document.querySelector('[data-d-sev]');
+  var title = document.querySelector('[data-d-title]');
+  var anchor = document.querySelector('[data-d-anchor]');
+  var before = document.querySelector('[data-d-before]');
+  var after = document.querySelector('[data-d-after]');
+  var whyText = document.querySelector('[data-d-why]');
+  var reason = document.querySelector('[data-reason]');
+  var why = document.querySelector('[data-why]');
+  var confirm = document.querySelector('[data-confirm]');
+  var ok = document.querySelector('[data-ok]');
+  var reject = document.querySelector('[data-reject]');
+  var done = document.querySelector('[data-done]');
+  var doneT = document.querySelector('[data-done-t]');
+  var sbHint = document.querySelector('[data-sb-hint]');
+  var sbLeft = document.querySelector('[data-sb-left]');
+  var cur = 'hook';
+  var closed = { hook: false, pace: false };
+
+  function render(id) {
+    var d = DATA[id];
+    if (!d) return;
+    cur = id;
+    sev.textContent = d.sev;
+    sev.className = 'chip ' + (d.sev === 'blocking' ? 'bad' : 'warn');
+    title.textContent = d.title;
+    anchor.textContent = d.anchor;
+    before.innerHTML = d.before;
+    after.innerHTML = d.after;
+    whyText.textContent = d.why;
+    rows.forEach(function (r) {
+      if (r.getAttribute('data-id') === id) r.setAttribute('aria-current', 'true');
+      else r.removeAttribute('aria-current');
+    });
+    reason.classList.remove('is-on');
+    done.classList.remove('is-on');
+    ok.disabled = !!closed[id];
+    reject.disabled = !!closed[id];
+    ok.textContent = closed[id] ? '已闭合' : '确认闭合';
+    if (sbHint) sbHint.textContent = '选中「' + d.title + '」';
+  }
+
+  rows.forEach(function (r) {
+    r.addEventListener('click', function () { render(r.getAttribute('data-id')); });
+  });
+
+  reject.addEventListener('click', function () {
+    reason.classList.add('is-on');
+    why.focus();
+  });
+
+  why.addEventListener('input', function () {
+    confirm.disabled = !why.value.trim();
+  });
+
+  document.querySelector('[data-cancel]').addEventListener('click', function () {
+    reason.classList.remove('is-on');
+    why.value = '';
+    confirm.disabled = true;
+    reject.focus();
+  });
+
+  confirm.addEventListener('click', function () {
+    if (confirm.disabled) return;
+    reason.classList.remove('is-on');
+    doneT.textContent = '已退回：批注重新变 open，理由进审计。改完再回来。';
+    done.classList.add('is-on');
+    ok.disabled = true;
+    reject.disabled = true;
+    if (sbHint) sbHint.textContent = '已退回 · 批注重新 open';
+  });
+
+  ok.addEventListener('click', function () {
+    if (ok.disabled) return;
+    closed[cur] = true;
+    ok.disabled = true;
+    reject.disabled = true;
+    ok.textContent = '已闭合';
+    doneT.textContent = '已闭合：审计多一条 annotation_fix。报告仍绑 R1，接下来要重审。';
+    done.classList.add('is-on');
+    var n = Object.keys(closed).filter(function (k) { return !closed[k]; }).length;
+    if (sbLeft) sbLeft.textContent = String(n);
+    if (sbHint) sbHint.textContent = '已闭合 · 还剩 ' + n + ' 条待复审';
+  });
+
+  render(cur);
+})();
+</script>
+</body>
+</html>

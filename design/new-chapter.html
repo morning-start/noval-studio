@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>新建章节 · 潮汐纪年 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 本屏独有：新建章节的表单。
+   只问写第一章真正要定的五件事；其余（文件、章号、清单）由系统定，写在右栏。 */
+
+.nc-wrap { display: flex; justify-content: center; padding: var(--s4) var(--s5) var(--s12); }
+.nc-card {
+  width: 100%;
+  max-width: 680px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+.nc-body { padding: var(--s4) var(--s5) var(--s5); display: flex; flex-direction: column; gap: var(--s4); }
+
+.nc-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: var(--s2) var(--s3); align-items: start; }
+.nc-row .lab { padding-top: 7px; font-size: var(--fs-12); color: var(--text-3); }
+.nc-row .seg { justify-self: start; }
+.nc-row .nc-fixed { justify-self: start; }
+.nc-row .help { grid-column: 2; font-size: var(--fs-11); line-height: 1.6; color: var(--muted-2); }
+.nc-fixed {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-13);
+  color: var(--accent);
+}
+.nc-fixed small { margin-left: 8px; font-family: var(--font-ui); font-size: var(--fs-11); color: var(--muted-2); }
+.nc-inherit { padding-top: 7px; font-size: var(--fs-12); line-height: 1.6; color: var(--text-3); }
+.nc-quote {
+  margin: 0;
+  padding-left: var(--s3);
+  border-left: 2px solid var(--line-2);
+  font-family: var(--font-serif);
+  font-size: var(--fs-12);
+  line-height: 1.8;
+  color: var(--text-2);
+}
+
+.nc-tpls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.nc-tpl {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 62px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms;
+}
+.nc-tpl:hover { background: var(--surface-3); border-color: var(--line-3); }
+.nc-tpl[aria-pressed="true"] { background: var(--accent-dim); border-color: var(--accent-line); }
+.nc-tpl .t { font-size: var(--fs-12); font-weight: 600; color: var(--text-2); }
+.nc-tpl[aria-pressed="true"] .t { color: var(--accent); }
+.nc-tpl .d { font-size: var(--fs-11); line-height: 1.55; color: var(--muted); }
+.nc-tpl[aria-pressed="true"] .d { color: var(--text-3); }
+
+.nc-preview {
+  margin-top: var(--s1);
+  border-top: 1px dashed var(--line);
+}
+.nc-scene {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: var(--s2);
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.nc-scene:last-child { border-bottom: 0; }
+.nc-scene .k { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); padding-top: 1px; }
+.nc-scene b { color: var(--text-2); font-weight: 500; }
+.nc-scene span { color: var(--muted-2); }
+
+.nc-note {
+  margin: 0;
+  padding: var(--s3) var(--s5);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  font-size: var(--fs-11);
+  line-height: 1.7;
+  color: var(--muted-2);
+}
+.nc-note b { color: var(--text-3); font-weight: 500; }
+
+.nc-done { display: none; align-items: center; gap: var(--s2); padding: var(--s2) var(--s5); background: var(--ok-dim); border-top: 1px solid var(--ok-line); font-size: var(--fs-11); color: var(--text-3); }
+.nc-done.is-on { display: flex; }
+.nc-done .i { width: 13px; height: 13px; color: var(--ok); }
+.nc-done a { color: var(--accent); text-decoration: none; }
+.nc-done a:hover { text-decoration: underline; }
+</style>
+</head>
+<body data-ai="closed">
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>卷一 · 退潮</span>
+      <span class="sep">›</span>
+      <span>新建章节</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架"><svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span></a>
+    <a class="rail-item" href="overview.html" aria-label="概览"><svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span></a>
+    <a class="rail-item" href="flow.html" aria-label="流程"><svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span></a>
+    <a class="rail-item" href="writing.html" aria-label="写作"><svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span></a>
+    <a class="rail-item" href="chapter.html" aria-label="单章"><svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span></a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲"><svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span></a>
+    <a class="rail-item" href="world.html" aria-label="世界图"><svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span></a>
+    <a class="rail-item" href="ledger.html" aria-label="账本"><svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁"><svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span></a>
+    <a class="rail-item" href="annotations.html" aria-label="批注"><svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书"><svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span></a>
+    <a class="rail-item" href="derivation.html" aria-label="推导"><svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span></a>
+    <a class="rail-item" href="review.html" aria-label="审读"><svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span></a>
+    <a class="rail-item" href="audit.html" aria-label="审计"><svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span></a>
+    <a class="rail-item" href="health.html" aria-label="体检"><svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span></a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span></a>
+  </nav>
+
+  <main class="main">
+
+    <div class="head">
+      <div class="head-top">
+        <h1>新建章节</h1>
+        <span class="sub">卷一 · 退潮 · 第 011 章</span>
+        <span class="spacer"></span>
+        <a class="btn" href="outline.html">取消</a>
+        <button class="btn primary" type="button" data-create>
+          <svg class="i"><use href="icons.svg#i-plus"/></svg>
+          <span data-create-t>创建并写</span>
+        </button>
+      </div>
+      <div class="head-bar">
+        <span class="mini"><i class="dot pending"></i>章号由清单分配 · 不复用</span>
+        <span class="mini"><i class="dot ok"></i>上一章 010 已保存</span>
+        <span class="spacer"></span>
+        <span class="mono">卷一 退潮 · 10 章 · 21,540 字</span>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="nc-wrap">
+        <div class="nc-card">
+
+          <div class="nc-body">
+
+            <div class="nc-row">
+              <span class="lab">章号</span>
+              <div class="nc-fixed">011 <small>清单里最大章号 +1</small></div>
+              <div class="help">章号写进清单与文件名；删章之后也不复用，避免旧审计对不上。</div>
+            </div>
+
+            <div class="nc-row">
+              <label class="lab" for="nc-title">标题</label>
+              <input class="input" id="nc-title" value="潮水退去之后" style="width:100%">
+              <div class="help">可以之后改；章号定了就不变。</div>
+            </div>
+
+            <div class="nc-row">
+              <span class="lab">POV</span>
+              <div class="seg" role="group" aria-label="本章 POV">
+                <button type="button" aria-pressed="true">林昭</button>
+                <button type="button" aria-pressed="false">沈砚</button>
+                <button type="button" aria-pressed="false">船工</button>
+              </div>
+              <div class="help">单一视角；换 POV 要在章纲里写明，门禁会查上帝视角。</div>
+            </div>
+
+            <div class="nc-row">
+              <label class="lab" for="nc-wc">目标字数</label>
+              <input class="input" id="nc-wc" value="2,200" inputmode="numeric" style="width:120px">
+              <div class="help">门禁 A·1 的区间是目标 ±10%（1,980–2,420）。</div>
+            </div>
+
+            <div class="nc-row">
+              <span class="lab">承接</span>
+              <div class="nc-inherit">第 010 章 · 她在水门下听见煤油味，没看见人</div>
+              <div class="help">承接句从上一章末尾带过来，写进章纲的「承接口」。</div>
+            </div>
+
+            <div class="nc-row">
+              <span class="lab">章纲模板</span>
+              <div class="nc-tpls">
+                <button class="nc-tpl" type="button" aria-pressed="true">
+                  <span class="t">五场</span>
+                  <span class="d">默认。冷开场 → 信息 → 缓冲 → 追问 → 章末钩子</span>
+                </button>
+                <button class="nc-tpl" type="button" aria-pressed="false">
+                  <span class="t">三幕</span>
+                  <span class="d">短章：起、转、钩子</span>
+                </button>
+                <button class="nc-tpl" type="button" aria-pressed="false">
+                  <span class="t">空白</span>
+                  <span class="d">只建空章纲，场次自己写</span>
+                </button>
+              </div>
+              <div class="help">模板只生成场次骨架；改章纲会让 A/C 组门禁失效，要重跑。</div>
+            </div>
+
+            <div class="nc-preview" data-preview>
+              <div class="nc-scene"><span class="k">S1</span><span><b>潮水退去 · 河滩</b> · <span>冷开场，只写环境与她的动作</span></span></div>
+              <div class="nc-scene"><span class="k">S2</span><span><b>半条门 · 闸墩</b> · <span>信息先于动机到读者手里</span></span></div>
+              <div class="nc-scene"><span class="k">S3</span><span><b>回程 · 吊脚楼</b> · <span>节奏缓冲，把河写成处境</span></span></div>
+              <div class="nc-scene"><span class="k">S4</span><span><b>追问 · 近水门</b> · <span>第 010 章的煤油味第一次落到对话</span></span></div>
+              <div class="nc-scene"><span class="k">S5</span><span><b>章末 · 半张海图</b> · <span>钩子：她认出了海图上的水道</span></span></div>
+            </div>
+
+            <div class="nc-row">
+              <label class="lab" for="nc-first">第一段</label>
+              <textarea class="field" id="nc-first" rows="3" placeholder="可以先空着。写的时候这段会作为正文的第一段，之后整章都基于它继续。"></textarea>
+              <div class="help">可选。留空就打开写作页从空白开始。</div>
+            </div>
+
+          </div>
+
+          <p class="nc-note">创建只写三样东西：清单里的章号与标题、<b>章节/章纲/第011章.md</b>、<b>章节/正文/第011章.md</b>。不跑门禁、不动上一章、不写审计里的 approve。</p>
+
+          <div class="nc-done" data-done>
+            <svg class="i"><use href="icons.svg#i-check"/></svg>
+            <span>已创建 <b>第 011 章 · 潮水退去之后</b>（章纲五场）。<a href="writing.html">去写第一段</a> · <a href="outline.html">回卷纲</a></span>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="会落什么">
+    <div class="tabs">
+      <span class="tab is-on">落点</span>
+      <a class="tab" href="outline.html">卷纲</a>
+    </div>
+
+    <div class="inspect-body">
+
+      <section class="sect">
+        <div class="sect-head"><h3>会落什么</h3><span class="hint">3 处</span></div>
+        <div class="items">
+          <div class="item"><span class="label">清单</span><span class="chip mute">更新</span><span class="evidence">noval-book.json · 追加第 011 章 · 卷 1</span></div>
+          <div class="item"><span class="label">章纲</span><span class="chip warn">新建</span><span class="evidence">章节/章纲/第011章.md · 五场骨架 · 待批</span></div>
+          <div class="item"><span class="label">正文</span><span class="chip mute">新建</span><span class="evidence">章节/正文/第011章.md · 空文件 + 第一段（可选）</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>编号规则</h3></div>
+        <div class="items">
+          <div class="item"><span class="label">由清单分配</span><span class="chip ok">唯一</span><span class="evidence">界面不提供手填章号，避免两章撞号</span></div>
+          <div class="item"><span class="label">删章不复用</span><span class="chip mute">审计</span><span class="evidence">旧审计里的 011 仍然指原来那一章</span></div>
+          <div class="item"><span class="label">卷归属</span><span class="chip mute">卷一</span><span class="evidence">当前卷一 1–10；011 自动落在下一卷或当前卷，由卷纲决定</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>上一章的钩子</h3></div>
+        <blockquote class="nc-quote">“水门封了半条，剩下的半条门由谁守着？”</blockquote>
+        <p class="help" style="margin: var(--s2) 0 0; font-size: var(--fs-11); line-height: 1.7; color: var(--muted-2)">它已经写进第 011 章的「承接口」；本章第一场要接上，不能另起一件事。</p>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>建完接着做什么</h3></div>
+        <div class="items">
+          <div class="item"><span class="label">先批章纲</span><span class="chip mute">下一步</span><span class="evidence">五场骨架要作者过一遍；批了 L5 才可写</span></div>
+          <div class="item"><span class="label">再写正文</span><span class="chip mute">之后</span><span class="evidence">写完跑 A 组：字数、禁词、钩子</span></div>
+        </div>
+      </section>
+
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">卷 <b>卷一 · 退潮</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">章 <b>011</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">模板 <b data-sb-tpl>五场</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item" data-sb-state><i class="dot pending"></i>未创建</span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+<script>
+/* 模板只换预览与状态栏；创建是「写三样东西」，不跑门禁、不动上一章。 */
+(function () {
+  'use strict';
+
+  var tpls = [].slice.call(document.querySelectorAll('.nc-tpl'));
+  var povs = [].slice.call(document.querySelectorAll('.nc-row .seg button'));
+  var sbTpl = document.querySelector('[data-sb-tpl]');
+  var sbState = document.querySelector('[data-sb-state]');
+  var title = document.getElementById('nc-title');
+  var create = document.querySelector('[data-create]');
+  var createT = document.querySelector('[data-create-t]');
+  var done = document.querySelector('[data-done]');
+
+  tpls.forEach(function (t) {
+    t.addEventListener('click', function () {
+      tpls.forEach(function (x) { x.setAttribute('aria-pressed', String(x === t)); });
+      if (sbTpl) sbTpl.textContent = t.querySelector('.t').textContent;
+    });
+  });
+
+  povs.forEach(function (b) {
+    b.addEventListener('click', function () {
+      povs.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    });
+  });
+
+  function sync() {
+    create.disabled = !title.value.trim();
+    create.title = create.disabled ? '标题不能为空' : '';
+  }
+  title.addEventListener('input', sync);
+
+  create.addEventListener('click', function () {
+    if (create.disabled) return;
+    create.disabled = true;
+    createT.textContent = '创建中…';
+    setTimeout(function () {
+      createT.textContent = '已创建';
+      done.classList.add('is-on');
+      if (sbState) sbState.innerHTML = '<i class="dot ok"></i>已创建 · 待批章纲';
+    }, 900);
+  });
+
+  sync();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-state="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="default:有结果, empty:没有结果">
+<title>搜索 · 潮汐纪年 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 本屏独有：搜索框 / 结果行 / 空结果。
+   结果行是「按类型分组的一条条命中」，不是表格：摘录要能读。 */
+
+.sr-field {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  padding: 0 var(--s3);
+  height: 40px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  background: var(--bg);
+}
+.sr-field:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-dim); }
+.sr-field .i { width: 18px; height: 18px; flex: none; color: var(--muted-2); }
+.sr-field input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: var(--fs-14) / 1.4 var(--font-ui);
+  outline: none;
+}
+.sr-field input::placeholder { color: var(--muted-2); }
+.sr-field kbd {
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  color: var(--muted-2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-xs);
+  padding: 0 5px;
+  line-height: 17px;
+}
+
+.sr-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--s3); }
+.sr-filters .spacer { flex: 1; }
+.sr-scope { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); white-space: nowrap; }
+.sr-chip {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-11);
+  cursor: pointer;
+  transition: color 120ms, border-color 120ms, background 120ms;
+}
+.sr-chip:hover { color: var(--text-2); border-color: var(--line-2); }
+.sr-chip[aria-pressed="true"] { color: var(--accent); border-color: var(--accent-line); background: var(--accent-dim); }
+.sr-chip .n { margin-left: 4px; font-family: var(--font-mono); color: var(--muted-2); }
+.sr-chip[aria-pressed="true"] .n { color: var(--accent); }
+
+.sr-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+
+.sr-list { display: flex; flex-direction: column; padding: var(--s1) var(--s4) var(--s12); }
+.sr-hit {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 2px var(--s3);
+  padding: 11px var(--s2);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms;
+}
+.sr-hit:first-child { border-top: 0; }
+.sr-hit:hover { background: var(--surface-2); }
+.sr-hit[aria-current="true"] { background: var(--surface-3); }
+.sr-hit .kind { grid-row: 1; font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); padding-top: 2px; }
+.sr-hit .t { grid-row: 1; grid-column: 2; font-size: var(--fs-13); font-weight: 600; color: var(--text-2); }
+.sr-hit .go { grid-row: 1; grid-column: 3; justify-self: end; font-size: var(--fs-11); color: var(--muted-2); white-space: nowrap; }
+.sr-hit[aria-current="true"] .go { color: var(--accent); }
+.sr-hit .m { grid-column: 2 / -1; font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+.sr-hit .ex { grid-column: 2 / -1; margin-top: 2px; font-size: var(--fs-12); line-height: 1.7; color: var(--text-3); }
+.sr-hit .ex mark { padding: 0 1px; border-radius: 2px; background: var(--accent-dim); color: var(--accent); }
+
+/* 空结果：不是一张哭脸，是三条「为什么没有」 */
+.sr-empty {
+  display: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  max-width: 520px;
+  margin: 0 auto;
+  padding: var(--s10) var(--s5) var(--s12);
+}
+.sr-empty h2 { margin: 0; font-family: var(--font-serif); font-size: var(--fs-20); font-weight: 600; color: var(--text); }
+.sr-empty p { margin: 0; font-size: var(--fs-13); line-height: 1.75; color: var(--muted); }
+.sr-empty ul { margin: var(--s2) 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; }
+.sr-empty li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--s2); font-size: var(--fs-12); line-height: 1.65; color: var(--text-3); }
+.sr-empty li .n { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); padding-top: 1px; }
+.sr-empty .sr-act { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s4); }
+[data-state="empty"] .sr-list { display: none; }
+[data-state="empty"] .sr-empty { display: flex; }
+
+/* 右栏：选中的结果 */
+.sr-k { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--accent); letter-spacing: .06em; }
+.sr-title { margin: 4px 0 0; font-family: var(--font-serif); font-size: var(--fs-16); font-weight: 600; line-height: 1.4; color: var(--text); }
+.sr-quote {
+  margin: var(--s3) 0 0;
+  padding-left: var(--s3);
+  border-left: 2px solid var(--line-2);
+  font-family: var(--font-serif);
+  font-size: var(--fs-13);
+  line-height: 1.8;
+  color: var(--text-2);
+}
+.sr-acts { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
+.sr-index { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-12); color: var(--text-3); }
+.sr-index .line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); padding: 5px 0; border-top: 1px dashed var(--line); }
+.sr-index .line:first-child { border-top: 0; }
+.sr-index b { font-family: var(--font-mono); font-weight: 500; color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>搜索</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架"><svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span></a>
+    <a class="rail-item" href="overview.html" aria-label="概览"><svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span></a>
+    <a class="rail-item" href="flow.html" aria-label="流程"><svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span></a>
+    <a class="rail-item" href="writing.html" aria-label="写作"><svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span></a>
+    <a class="rail-item" href="chapter.html" aria-label="单章"><svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span></a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲"><svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span></a>
+    <a class="rail-item" href="world.html" aria-label="世界图"><svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span></a>
+    <a class="rail-item" href="ledger.html" aria-label="账本"><svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁"><svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span></a>
+    <a class="rail-item" href="annotations.html" aria-label="批注"><svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书"><svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span></a>
+    <a class="rail-item" href="derivation.html" aria-label="推导"><svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span></a>
+    <a class="rail-item" href="review.html" aria-label="审读"><svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span></a>
+    <a class="rail-item" href="audit.html" aria-label="审计"><svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span></a>
+    <a class="rail-item" href="health.html" aria-label="体检"><svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span></a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span></a>
+  </nav>
+
+  <main class="main">
+
+    <div class="head">
+      <div class="head-top">
+        <h1>搜索</h1>
+        <span class="sub">全书 · 潮汐纪年 · 28 章</span>
+        <span class="spacer"></span>
+        <span class="mono">索引 12:40 · 只读</span>
+      </div>
+      <label class="sr-field">
+        <svg class="i"><use href="icons.svg#i-search"/></svg>
+        <input id="q" type="search" value="水门" placeholder="搜正文、章纲、设定、账本" aria-label="搜索全书" autocomplete="off">
+        <kbd>⌘K</kbd>
+      </label>
+      <div class="sr-filters">
+        <button class="sr-chip" type="button" aria-pressed="true" data-kind="all">全部 <span class="n" data-count="all">6</span></button>
+        <button class="sr-chip" type="button" aria-pressed="false" data-kind="prose">正文 <span class="n">3</span></button>
+        <button class="sr-chip" type="button" aria-pressed="false" data-kind="outline">章纲 <span class="n">1</span></button>
+        <button class="sr-chip" type="button" aria-pressed="false" data-kind="world">设定 <span class="n">1</span></button>
+        <button class="sr-chip" type="button" aria-pressed="false" data-kind="ledger">账本 <span class="n">1</span></button>
+        <span class="spacer"></span>
+        <span class="sr-scope">范围：活动书 · 不跨书</span>
+      </div>
+    </div>
+
+    <div class="sr-scroll">
+      <div class="sr-list" data-list>
+
+        <button class="sr-hit" type="button" aria-current="true" data-kind="prose" data-href="chapter.html"
+          data-k="正文" data-t="第 010 章 · 半封的水门" data-m="章节/正文/第010章.md · 第 4 段"
+          data-ex="「水门封了半条，剩下的半条门由谁守着？」她低声念了一句，像是在问水，也像是在问自己。">
+          <span class="kind">正文</span>
+          <span class="t">第 010 章 · 半封的水门</span>
+          <span class="go">打开 ›</span>
+          <span class="m">章节/正文/第010章.md · 第 4 段</span>
+          <span class="ex">「<mark>水门</mark>封了半条，剩下的半条门由谁守着？」她低声念了一句，像是在问水，也像是在问自己。</span>
+        </button>
+
+        <button class="sr-hit" type="button" data-kind="prose" data-href="chapter.html"
+          data-k="正文" data-t="第 007 章 · 水门半封" data-m="章节/正文/第007章.md · 第 6 段"
+          data-ex="闸板落下一半，青石上全是水。守门的人说，今夜只开半条，另一条留给官府自己的船。">
+          <span class="kind">正文</span>
+          <span class="t">第 007 章 · 水门半封</span>
+          <span class="go">打开 ›</span>
+          <span class="m">章节/正文/第007章.md · 第 6 段</span>
+          <span class="ex">闸板落下一半，青石上全是水。守门的人说，今夜只开半条，另一条留给官府自己的船。</span>
+        </button>
+
+        <button class="sr-hit" type="button" data-kind="prose" data-href="writing.html"
+          data-k="正文" data-t="第 010 章 · 半封的水门" data-m="章节/正文/第010章.md · 第 9 段"
+          data-ex="船从水门下过的时候，她闻到了一股煤油味。闸墩上有人往下看，看不清脸，只能看见一点红。">
+          <span class="kind">正文</span>
+          <span class="t">第 010 章 · 半封的水门</span>
+          <span class="go">打开 ›</span>
+          <span class="m">章节/正文/第010章.md · 第 9 段</span>
+          <span class="ex">船从<mark>水门</mark>下过的时候，她闻到了一股煤油味。闸墩上有人往下看，看不清脸，只能看见一点红。</span>
+        </button>
+
+        <button class="sr-hit" type="button" data-kind="outline" data-href="outline.html"
+          data-k="章纲" data-t="第 010 章 · S5 水门下 · 章末" data-m="章节/章纲/第010章.md · 第 5 场"
+          data-ex="煤油味与闸墩上的红点。不写她猜到了什么，只写她把这句问出来了。">
+          <span class="kind">章纲</span>
+          <span class="t">第 010 章 · S5 <mark>水门</mark>下 · 章末</span>
+          <span class="go">打开 ›</span>
+          <span class="m">章节/章纲/第010章.md · 第 5 场</span>
+          <span class="ex">煤油味与闸墩上的红点。不写她猜到了什么，只写她把这句问出来了。</span>
+        </button>
+
+        <button class="sr-hit" type="button" data-kind="world" data-href="world.html"
+          data-k="设定" data-t="水门（地点）" data-m="设定/world-graph.json · 内河闸口"
+          data-ex="内河与港渠之间的闸口，夜间只开半条；守门人归潮会管，官府的人偶尔来查。">
+          <span class="kind">设定</span>
+          <span class="t"><mark>水门</mark>（地点）</span>
+          <span class="go">打开 ›</span>
+          <span class="m">设定/world-graph.json · 内河闸口</span>
+          <span class="ex">内河与港渠之间的闸口，夜间只开半条；守门人归潮会管，官府的人偶尔来查。</span>
+        </button>
+
+        <button class="sr-hit" type="button" data-kind="ledger" data-href="ledger.html"
+          data-k="账本" data-t="L-0098 · 水门封半条" data-m="账本/摘要/第010章.json · 引证 1 处"
+          data-ex="「水门封了半条」—— 第 010 章入账，来源 010-3，状态 exact。">
+          <span class="kind">账本</span>
+          <span class="t">L-0098 · <mark>水门</mark>封半条</span>
+          <span class="go">打开 ›</span>
+          <span class="m">账本/摘要/第010章.json · 引证 1 处</span>
+          <span class="ex">「<mark>水门</mark>封了半条」—— 第 010 章入账，来源 010-3，状态 exact。</span>
+        </button>
+
+      </div>
+
+      <div class="sr-empty">
+        <h2>没有找到「<span data-empty-q>蒸汽机</span>」</h2>
+        <p>搜索没有结果时，先把范围说清楚，再给出口 —— 空结果不是错误。</p>
+        <ul>
+          <li><span class="n">1</span><span>只搜<b>活动书</b>：别书不在索引里，切书后再搜。</span></li>
+          <li><span class="n">2</span><span>正文按段落匹配，不搜单字；试试更长的词组。</span></li>
+          <li><span class="n">3</span><span>账本只搜条目与引证，不搜解释文字。</span></li>
+        </ul>
+        <div class="sr-act">
+          <button class="btn sm" type="button" data-clear>清空搜索</button>
+          <a class="btn sm" href="audit.html">去审计流看最近写入</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="选中结果">
+    <div class="tabs">
+      <span class="tab is-on">选中</span>
+      <a class="tab" href="search.html">索引</a>
+    </div>
+
+    <div class="inspect-body">
+
+      <section class="sect">
+        <div class="sect-head">
+          <h3>命中的这一条</h3>
+          <span class="hint" data-sb-kind>正文</span>
+        </div>
+        <p class="sr-k" data-r-k>正文 · 第 010 章</p>
+        <p class="sr-title" data-r-t>半封的水门</p>
+        <p class="sr-quote" data-r-ex>「水门封了半条，剩下的半条门由谁守着？」</p>
+        <div class="sr-acts">
+          <a class="btn sm" data-r-open href="chapter.html">
+            <svg class="i"><use href="icons.svg#i-arrow-up"/></svg>
+            在原文打开
+          </a>
+          <a class="btn sm" href="writing.html">写作页</a>
+        </div>
+      </section>
+
+      <section class="sect" data-hit-info>
+        <div class="sect-head"><h3>这一条在哪</h3></div>
+        <div class="sr-index">
+          <div class="line"><span>文件</span><b data-r-path>章节/正文/第010章.md</b></div>
+          <div class="line"><span>位置</span><b data-r-pos>第 4 段</b></div>
+          <div class="line"><span>命中方式</span><b>词组 · 1 处</b></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>索引</h3><span class="hint">12:40 重建</span></div>
+        <div class="sr-index">
+          <div class="line"><span>正文</span><b>28 篇 · 21,540 字</b></div>
+          <div class="line"><span>章纲 / 卷纲</span><b>10 / 2 份</b></div>
+          <div class="line"><span>账本</span><b>142 条</b></div>
+          <div class="line"><span>p95</span><b>18ms</b></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>搜索的规矩</h3></div>
+        <div class="items">
+          <div class="item"><span class="label">搜索不写书</span><span class="chip ok">只读</span></div>
+          <div class="item"><span class="label">只搜活动书</span><span class="chip mute">不跨书</span></div>
+          <div class="item"><span class="label">空结果说原因</span><span class="chip ok">三条</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>最近搜过</h3></div>
+        <div class="items">
+          <div class="item"><span class="label mono">水门</span><span class="chip mute">12</span></div>
+          <div class="item"><span class="label mono">黑帆</span><span class="chip mute">4</span></div>
+          <div class="item"><span class="label mono">怀表 丑时</span><span class="chip mute">2</span></div>
+        </div>
+      </section>
+
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">书 <b>潮汐纪年</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">结果 <b data-sb-count>6</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">用时 <b data-sb-ms>18ms</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item" data-sb-hint>只搜活动书 · 搜索不写书</span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+<script>
+/* 搜索：结果行选中 → 右栏；筛选按类型；输入就地过滤。
+   空结果只换一块说明，不跳页。 */
+(function () {
+  'use strict';
+
+  var input = document.getElementById('q');
+  var list = document.querySelector('[data-list]');
+  var hits = [].slice.call(document.querySelectorAll('.sr-hit'));
+  var chips = [].slice.call(document.querySelectorAll('.sr-chip[data-kind]'));
+  var empty = document.querySelector('.sr-empty');
+  var sbCount = document.querySelector('[data-sb-count]');
+  var sbMs = document.querySelector('[data-sb-ms]');
+  var sbHint = document.querySelector('[data-sb-hint]');
+  var kind = 'all';
+  var cur = 0;
+
+  var F = {
+    '正文': ['章节/正文/第010章.md', '第 4 段'],
+    '章纲': ['章节/章纲/第010章.md', '第 5 场'],
+    '设定': ['设定/world-graph.json', '内河闸口'],
+    '账本': ['账本/摘要/第010章.json', '引证 1 处']
+  };
+
+  function fill(el) {
+    var k = el.getAttribute('data-k');
+    var t = el.getAttribute('data-t');
+    var ch = (t.match(/第\s*\d+\s*章/) || [t])[0];
+    var path = el.getAttribute('data-m').split(' · ')[0];
+    document.querySelector('[data-r-k]').textContent = k + ' · ' + ch;
+    document.querySelector('[data-r-t]').textContent = t;
+    document.querySelector('[data-r-ex]').textContent = el.getAttribute('data-ex');
+    document.querySelector('[data-r-path]').textContent = path;
+    document.querySelector('[data-r-pos]').textContent = el.getAttribute('data-m').split(' · ').slice(1).join(' · ');
+    document.querySelector('[data-r-open]').setAttribute('href', el.getAttribute('data-href'));
+    document.querySelector('[data-sb-kind]').textContent = k;
+    var acts = document.querySelector('.sr-acts');
+    if (acts) acts.hidden = false;
+    var info = document.querySelector('[data-hit-info]');
+    if (info) info.hidden = false;
+  }
+
+  function select(i, focus) {
+    if (i < 0 || i >= hits.length) return;
+    cur = i;
+    hits.forEach(function (h, k) {
+      if (k === i) h.setAttribute('aria-current', 'true');
+      else h.removeAttribute('aria-current');
+      h.tabIndex = k === i ? 0 : -1;
+    });
+    fill(hits[i]);
+    if (focus) hits[i].focus();
+  }
+
+  function visible() {
+    return hits.filter(function (h) { return !h.hidden; });
+  }
+
+  function clearInspector() {
+    document.querySelector('[data-r-k]').textContent = '没有命中';
+    document.querySelector('[data-r-t]').textContent = '0 条结果';
+    document.querySelector('[data-r-ex]').textContent = '换一个词，或把搜索范围讲清楚。';
+    document.querySelector('[data-r-path]').textContent = '—';
+    document.querySelector('[data-r-pos]').textContent = '—';
+    var acts = document.querySelector('.sr-acts');
+    if (acts) acts.hidden = true;
+    var info = document.querySelector('[data-hit-info]');
+    if (info) info.hidden = true;
+  }
+
+  function setCounts(map) {
+    document.querySelector('[data-count="all"]').textContent = String(map.all);
+    chips.forEach(function (c) {
+      var k = c.getAttribute('data-kind');
+      if (k === 'all') return;
+      var n = c.querySelector('.n');
+      if (n) n.textContent = String(map[k] || 0);
+    });
+  }
+
+  function filter() {
+    var q = input.value.trim().toLowerCase();
+    var n = 0;
+    var map = { all: 0, prose: 0, outline: 0, world: 0, ledger: 0 };
+    hits.forEach(function (h) {
+      var text = h.textContent.toLowerCase();
+      var kindOk = kind === 'all' || h.getAttribute('data-kind') === kind;
+      var textOk = !q || text.indexOf(q) !== -1;
+      var show = kindOk && textOk;
+      h.hidden = !show;
+      if (show) {
+        n++;
+        map[h.getAttribute('data-kind')]++;
+      }
+    });
+    map.all = n;
+    setCounts(map);
+    var el = document.documentElement;
+    if (n === 0) {
+      el.setAttribute('data-state', 'empty');
+      document.querySelector('[data-empty-q]').textContent = input.value.trim() || '空';
+      clearInspector();
+    } else {
+      el.setAttribute('data-state', 'default');
+    }
+    sbCount.textContent = String(n);
+    sbMs.textContent = String(8 + n * 2) + 'ms';
+    var v = visible();
+    if (v.length) select(hits.indexOf(v[0]));
+  }
+
+  chips.forEach(function (c) {
+    c.addEventListener('click', function () {
+      kind = c.getAttribute('data-kind');
+      chips.forEach(function (x) { x.setAttribute('aria-pressed', String(x === c)); });
+      filter();
+    });
+  });
+
+  input.addEventListener('input', filter);
+
+  hits.forEach(function (h, i) {
+    h.tabIndex = i === 0 ? 0 : -1;
+    h.addEventListener('click', function () { select(i); });
+    h.addEventListener('keydown', function (e) {
+      var v = visible();
+      var at = v.indexOf(h);
+      var next = null;
+      if (e.key === 'ArrowDown') next = v[Math.min(v.length - 1, at + 1)];
+      else if (e.key === 'ArrowUp') next = v[Math.max(0, at - 1)];
+      else if (e.key === 'Home') next = v[0];
+      else if (e.key === 'End') next = v[v.length - 1];
+      else if (e.key === 'Enter') {
+        e.preventDefault();
+        location.href = h.getAttribute('data-href');
+        return;
+      }
+      if (!next) return;
+      e.preventDefault();
+      select(hits.indexOf(next), true);
+    });
+  });
+
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown') {
+      var v = visible();
+      if (v.length) { e.preventDefault(); select(hits.indexOf(v[0]), true); }
+    }
+    if (e.key === 'Escape') {
+      input.value = '';
+      filter();
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+
+  var clear = document.querySelector('[data-clear]');
+  if (clear) {
+    clear.addEventListener('click', function () {
+      input.value = '';
+      kind = 'all';
+      chips.forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-kind') === 'all')); });
+      filter();
+      input.focus();
+    });
+  }
+
+  var qs = new URLSearchParams(location.search);
+  if (qs.get('state') === 'empty' || document.documentElement.getAttribute('data-state') === 'empty') {
+    input.value = '蒸汽机';
+    document.querySelector('[data-empty-q]').textContent = '蒸汽机';
+    document.documentElement.setAttribute('data-state', 'empty');
+    sbCount.textContent = '0';
+    sbMs.textContent = '12ms';
+    setCounts({ all: 0, prose: 0, outline: 0, world: 0, ledger: 0 });
+    clearInspector();
+    hits.forEach(function (h) { h.hidden = true; });
+  } else {
+    filter();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>审读 · Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>/* 审读 */ .reports{ display: flex; flex-direction: column; gap: 1px; padding: var(--s1) var(--s2) var(--s3); }.rep{
+    display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: var(--s2);
+    padding: 8px var(--s2); border: 0; border-radius: var(--r-sm);
+    background: transparent; color: var(--text-3); font: inherit; text-align: left; cursor: pointer;
+  }.rep:hover{ background: var(--surface-2); color: var(--text); }.rep[aria-current="true"]{ background: var(--surface-3); color: var(--text); }.rep .no{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.rep .nm{ font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.rep .sc{ font-family: var(--font-mono); font-size: var(--fs-12); }.rep .sc.pass{ color: var(--ok); }.rep .sc.revise{ color: var(--bad); }.rep .sc.wait{ color: var(--muted-2); }.body{ flex: 1; min-height: 0; overflow-y: auto; padding: var(--s4) var(--s6) var(--s8); }.verdict-card{
+    display: grid; grid-template-columns: 1fr auto; gap: var(--s4); align-items: center;
+    padding: var(--s4) var(--s5); border: 1px solid var(--bad-dim); border-radius: var(--r-md);
+    background: linear-gradient(90deg, var(--bad-dim), transparent 72%);
+    margin-bottom: var(--s4);
+  }.verdict-card h2{ margin: 0; font-family: var(--font-serif); font-size: var(--fs-16); font-weight: 600; color: var(--bad); }.verdict-card p{ margin: 6px 0 0; font-size: var(--fs-12); line-height: 1.7; color: var(--text-3); max-width: 68ch; }.big-score{ text-align: right; }.big-score b{ display: block; font-family: var(--font-mono); font-size: var(--fs-34); line-height: 1; color: var(--bad); }.big-score span{ display: block; margin-top: 4px; font-size: var(--fs-12); color: var(--muted-2); }.dims{ display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin-bottom: var(--s3); }.dim{ padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }.dim .top{ display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }.dim .nm{ font-size: var(--fs-12); color: var(--text-3); }.dim .v{ font-family: var(--font-mono); font-size: var(--fs-13); color: var(--text-2); }.dim .v.low{ color: var(--bad); }.dim .v.mid{ color: var(--warn); }.dim .bar{ height: 3px; margin-top: var(--s2); background: var(--surface-4); border-radius: 2px; overflow: hidden; }.dim .bar > i{ display: block; height: 100%; border-radius: 2px; background: var(--ok); }.dim .bar > i.mid{ background: var(--warn); }.dim .bar > i.low{ background: var(--bad); }.dim .why{ margin-top: 6px; font-size: var(--fs-12); color: var(--muted-2); line-height: 1.6; }.card{ background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); margin-bottom: var(--s3); }.issue{ display: grid; grid-template-columns: 14px 1fr auto; gap: var(--s3); padding: var(--s3) var(--s4); border-top: 1px solid var(--line); }.issue:first-of-type{ border-top: 0; }.issue .i{ width: 13px; height: 13px; margin-top: 4px; color: var(--bad); }.issue .i.warn{ color: var(--warn); }.issue .i.info{ color: var(--info); }.issue .t{ font-size: var(--fs-13); color: var(--text-2); }.issue .d{ margin-top: 4px; max-width: 62ch; font-size: var(--fs-12); line-height: 1.7; color: var(--text-3); }.issue .cite{ margin-top: 6px; padding-left: var(--s3); border-left: 2px solid var(--line-2); font-family: var(--font-serif); font-size: var(--fs-12); color: var(--muted); }.issue .right{ display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }/* 检查器 */ .gk{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--accent); letter-spacing: .06em; }.rubric{ display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-12); }.rubric .r{ display: flex; align-items: center; justify-content: space-between; gap: var(--s2); color: var(--text-3); }.rubric .r .i{ width: 13px; height: 13px; color: var(--ok); }.rubric .r .i.no{ color: var(--bad); }.rv-mark{ display: inline-flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>审读</span>
+      <span class="sep">·</span>
+      <span class="num">第 010 章</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <button class="icon-btn" title="生成审读报告"><svg class="i"><use href="icons.svg#i-spark"/></svg></button>
+      <button class="icon-btn" title="导出报告"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-current="page" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <div class="rail-spacer"></div>    <a class="rail-item" href="health.html" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="审读报告">
+    <div class="side-head">
+      <span class="side-title">审读报告</span>
+      <span class="hint" style="font-family:var(--font-mono);font-size:var(--fs-12);color:var(--muted-2)">10 章</span>
+    </div>
+    <div class="side-body">
+      <div class="reports">
+        <button class="rep"><span class="no">012</span><span class="nm">第三道渠口</span><span class="sc wait">待生成</span></button>
+        <button class="rep"><span class="no">011</span><span class="nm">渡口的雾</span><span class="sc pass">pass</span></button>
+        <button class="rep" aria-current="true"><span class="no">010</span><span class="nm">半封的水门</span><span class="sc revise">revise</span></button>
+        <button class="rep"><span class="no">009</span><span class="nm">灯芯与潮位</span><span class="sc pass">pass</span></button>
+        <button class="rep"><span class="no">008</span><span class="nm">值夜的人</span><span class="sc pass">pass</span></button>
+        <button class="rep"><span class="no">007</span><span class="nm">旧账</span><span class="sc pass">pass</span></button>
+      </div>
+
+      <div class="side-sep"></div>
+
+      <div class="side-note">
+        <div class="side-note-h">近五章</div>
+        <div class="side-note-row"><span>通过</span><b style="color:var(--ok)">4</b></div>
+        <div class="side-note-row"><span>未过</span><b style="color:var(--bad)">1</b></div>
+        <div class="side-note-row"><span>平均分</span><b>78.4</b></div>
+      </div>
+
+      <div class="side-sep"></div>
+
+      <div class="side-note">
+        <div class="side-note-h">平台</div>
+        <div class="side-note-row"><span>标尺</span><b>起点</b></div>
+        <div class="side-note-row"><span>阈值</span><b>72 / 100</b></div>
+      </div>
+    </div>
+    <div class="side-foot">
+      <div class="row"><span>本章结论</span><b style="color:var(--bad)">reject</b></div>
+      <div class="row"><span>生成于</span><b>23:06</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="head">
+      <div class="head-top">
+        <h1>第 010 章 · 审读报告</h1>
+        <span class="sub">review-report · 平台责编预设</span>
+        <span class="spacer"></span>
+        <div class="seg">
+          <button aria-pressed="true">分维度</button>
+          <button aria-pressed="false">问题清单</button>
+        </div>
+        <a class="btn" href="recheck.html">
+          <svg class="i"><use href="icons.svg#i-annotation"/></svg>
+          复审 2 条
+        </a>
+        <button class="btn">
+          <svg class="i"><use href="icons.svg#i-spark"/></svg>
+          重新生成
+        </button>
+      </div>
+      <div class="head-bar">
+        <span class="mini"><i class="dot bad"></i>blocking 2</span>
+        <span class="mini"><i class="dot warn"></i>major 3</span>
+        <span class="mini"><i class="dot info"></i>minor 1</span>
+        <span class="spacer"></span>
+        <span class="mono">reject 必须给 issues · 只判定不动笔</span>
+      </div>
+    </div>
+
+    <div class="body">
+
+      <div class="verdict-card">
+        <div>
+          <h2>reject · 需要一轮修改</h2>
+          <p>三处硬伤：POV 越界、字数偏差、章末钩子与前面的收法不一致。前两处是机械可判的，第三处是这一章唯一需要你做决定的地方——钩子已经写好，但结尾停在问句、没有落地。</p>
+        </div>
+        <div class="big-score">
+          <b>68</b>
+          <span>阈值 72</span>
+        </div>
+      </div>
+
+      <div class="dims">
+        <div class="dim">
+          <div class="top"><span class="nm">平台规范</span><span class="v low">58</span></div>
+          <div class="bar"><i class="low" style="width:58%"></i></div>
+          <div class="why">POV 单一未过：第 34 行出现上帝视角；字数 2,158 两套区间不一致待统一。</div>
+        </div>
+        <div class="dim">
+          <div class="top"><span class="nm">黄金三章</span><span class="v mid">71</span></div>
+          <div class="bar"><i class="mid" style="width:71%"></i></div>
+          <div class="why">前三章开篇钩子都在，但冲突进场偏晚，第一章末才立起来。</div>
+        </div>
+        <div class="dim">
+          <div class="top"><span class="nm">商业性</span><span class="v">83</span></div>
+          <div class="bar"><i style="width:83%"></i></div>
+          <div class="why">爽点与钩子密度都在阈值内，主角存在感一般。</div>
+        </div>
+        <div class="dim">
+          <div class="top"><span class="nm">内容合规</span><span class="v">76</span></div>
+          <div class="bar"><i class="mid" style="width:76%"></i></div>
+          <div class="why">禁泄词零命中；红线清单 1 处待确认，未升级为 blocking。</div>
+        </div>
+        <div class="dim">
+          <div class="top"><span class="nm">一致性抽检</span><span class="v low">62</span></div>
+          <div class="bar"><i class="low" style="width:62%"></i></div>
+          <div class="why">林昭夜的手指动作与第 007 章相反；另有 1 处认知越界待复核。</div>
+        </div>
+        <div class="dim">
+          <div class="top"><span class="nm">可读性</span><span class="v">88</span></div>
+          <div class="bar"><i style="width:88%"></i></div>
+          <div class="why">无疲劳词命中，句长分布正常。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>问题清单</h2><span class="spacer"></span><span class="hint">6 条 · 已生成批注 4 条</span></div>
+
+        <div class="issue">
+          <svg class="i"><use href="icons.svg#i-x"/></svg>
+          <div>
+            <div class="t">POV 越界：第 34 行写「他并不知道」</div>
+            <div class="d">本章通篇林昭夜视角，这一句是叙述者插话。删掉后半句即可，前文已经交代过「城西渡口」。</div>
+            <div class="cite">「他并不知道，此刻林昭夜已经在城西的渡口等着了。」</div>
+          </div>
+          <div class="right">
+            <span class="chip bad">blocking</span>
+            <a class="btn sm" href="annotations.html">去批注</a>
+          </div>
+        </div>
+
+        <div class="issue">
+          <svg class="i"><use href="icons.svg#i-x"/></svg>
+          <div>
+            <div class="t">字数 2,158 —— 平台标尺的单章区间是 2,000–3,000</div>
+            <div class="d">门禁 A·1 判的区间是 2,000–2,400。两套区间不一样，按门禁走——这条建议标 wontfix。</div>
+            <div class="cite">门禁 A·1 · 区间内</div>
+          </div>
+          <div class="right">
+            <span class="chip bad">blocking</span>
+            <a class="btn sm" href="gates.html">去门禁</a>
+          </div>
+        </div>
+
+        <div class="issue">
+          <svg class="i warn"><use href="icons.svg#i-x"/></svg>
+          <div>
+            <div class="t">章末钩子停在问句、没有落地，与这一章前面的收法不一致</div>
+            <div class="d">钩子本身是好的，但它把读者的注意力从「他停下了」拉到了「谁守着」。要么把结尾的问句改成陈述，要么把最后一段改成落地的收束。</div>
+            <div class="cite">「剩下的半条门由谁守着？」</div>
+          </div>
+          <div class="right">
+            <span class="chip warn">major</span>
+            <a class="btn sm" href="writing.html">去正文</a>
+          </div>
+        </div>
+
+        <div class="issue">
+          <svg class="i warn"><use href="icons.svg#i-x"/></svg>
+          <div>
+            <div class="t">第二段到第三段之间连着三段景物描写，缺动作打断</div>
+            <div class="d">从「雾上来」到「水门在那头」一共 240 字没有人物动作。加一个蹲下的动作就能解决，不需要删字。</div>
+            <div class="cite">第 61–74 行</div>
+          </div>
+          <div class="right">
+            <span class="chip warn">major</span>
+            <a class="btn sm" href="writing.html">去正文</a>
+          </div>
+        </div>
+
+        <div class="issue">
+          <svg class="i warn"><use href="icons.svg#i-x"/></svg>
+          <div>
+            <div class="t">「夜里」被复述 4 次，其中 3 次多余</div>
+            <div class="d">第一次出现是信息，第二次是强调，第三、四次是作者不信任读者。留前两次。</div>
+            <div class="cite">第 88、96、103、118 行</div>
+          </div>
+          <div class="right">
+            <span class="chip warn">major</span>
+            <a class="btn sm" href="writing.html">去正文</a>
+          </div>
+        </div>
+
+        <div class="issue">
+          <svg class="i info"><use href="icons.svg#i-x"/></svg>
+          <div>
+            <div class="t">林昭夜的手指动作与第 007 章相反</div>
+            <div class="d">第 007 章是「拇指压住食指第二关节」，本章写成「小指扣着袖口」。可能是笔误，也可能是有意的变化——若是后者，需要补一句理由。</div>
+            <div class="cite">第 007 章 · 第 41 行</div>
+          </div>
+          <div class="right">
+            <span class="chip mute">minor</span>
+            <a class="btn sm" href="world.html">去世界图</a>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="报告详情">
+    <div class="tabs"><span class="tab is-on">结论 · 标尺 · 复检</span></div>
+
+    <div class="inspect-body">
+      <section class="sect">
+        <div class="gk">review-report · 第 010 章</div>
+        <div class="gname">reject · 68 分</div>
+        <div style="display:flex;gap:6px;margin-top:var(--s3);flex-wrap:wrap">
+          <span class="chip bad">reject</span>
+          <span class="chip mute">6 条问题</span>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>结论</h3><span class="hint">三档</span></div>
+        <dl style="margin:0">
+          <div class="prop"><dt>结论</dt><dd style="color:var(--bad)"><b>reject</b></dd></div>
+          <div class="prop"><dt>分数</dt><dd>68 / 100</dd></div>
+          <div class="prop"><dt>标尺</dt><dd>起点 · 阈值 72</dd></div>
+          <div class="prop"><dt>理由</dt><dd>2 条 blocking 未清零</dd></div>
+        </dl>
+        <p style="margin:var(--s3) 0 0;font-size:var(--fs-12);line-height:1.7;color:var(--muted-2)">reject 必须给 issues，不能只给分数。issues 里的每条都能生成一条批注。</p>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>平台标尺</h3><span class="hint">起点</span></div>
+        <div class="rubric">
+          <div class="r"><span>黄金三章规则</span><span class="rv-mark"><svg class="i"><use href="icons.svg#i-check"/></svg><span class="chip ok">通过</span></span></div>
+          <div class="r"><span>单章 2,000–3,000 字</span><span class="rv-mark"><svg class="i"><use href="icons.svg#i-check"/></svg><span class="chip ok">通过</span></span></div>
+          <div class="r"><span>章末必须留钩子</span><span class="rv-mark"><svg class="i"><use href="icons.svg#i-check"/></svg><span class="chip ok">通过</span></span></div>
+          <div class="r"><span>POV 单一</span><span class="rv-mark"><svg class="i no"><use href="icons.svg#i-x"/></svg><span class="chip bad">不通过</span></span></div>
+          <div class="r"><span>禁泄词零命中</span><span class="rv-mark"><svg class="i"><use href="icons.svg#i-check"/></svg><span class="chip ok">通过</span></span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>复检</h3><span class="hint">改完再跑</span></div>
+        <div class="cmd"><span class="c"># 生成审读报告（编辑预设）· 报告固定落 审读报告/报告.json</span>
+<span class="p">$</span> editor_report --book . --scope from=1,to=10 \
+    --conclusion reject \
+    --dimensions '[{"id":"platform","score":58,"verdict":"fail"}, …]' \
+    --issues '[{"code":"consistency","severity":"blocking","chapter":10}]'</div>
+        <button class="btn primary block" style="margin-top:var(--s3)">
+          <svg class="i"><use href="icons.svg#i-spark"/></svg>
+          重新生成报告
+        </button>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>相关</h3><span class="hint">同章</span></div>
+        <div class="items">
+          <div class="item">
+            <span class="label"><i class="dot bad"></i><span class="idx">门禁</span></span>
+            <span class="chip bad">1 未过</span>
+            <span class="evidence">A·1 字数区间 · 报告过期</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot warn"></i><span class="idx">批注</span></span>
+            <span class="chip warn">6 未闭合</span>
+            <span class="evidence">2 条 blocking 阻断提交</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">审读 <b>68 / 100</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot bad"></i>reject</span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">标尺 <b>起点</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item">阈值 <b>72 / 100</b></span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+</body>
+</html>

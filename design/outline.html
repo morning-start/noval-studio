@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-state="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="default:有章, empty:新卷空章">
+<title>卷纲 · 潮汐纪年 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 新卷空章：不显示 0 章的表格与 10 章的统计，只留卷目标与建章入口 */
+.ol-empty { display: none; flex-direction: column; align-items: flex-start; gap: var(--s2); max-width: 560px; margin: 0 auto; padding: var(--s10) var(--s6) var(--s12); }
+[data-state="empty"] .ol-empty { display: flex; }
+[data-state="empty"] .side,
+[data-state="empty"] .inspector,
+[data-state="empty"] .doc-head,
+[data-state="empty"] .doc-sub { display: none; }
+[data-state="empty"] .ol-body > *:not(.ol-empty) { display: none; }
+[data-state="empty"] .statusbar .sb-item:not(.sb-ok),
+[data-state="empty"] .statusbar .sb-sep { display: none; }
+.ol-k { margin: 0; font-family: var(--font-mono); font-size: var(--fs-11); letter-spacing: .08em; color: var(--accent); }
+.ol-empty h1 { margin: var(--s2) 0 0; font-family: var(--font-serif); font-size: var(--fs-26); font-weight: 600; color: var(--text); }
+.ol-lead { margin: var(--s2) 0 0; max-width: 44ch; font-size: var(--fs-13); line-height: 1.75; color: var(--muted); }
+.ol-steps { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s4); }
+.ol-step { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid var(--line); border-radius: var(--r-full); font-size: var(--fs-11); color: var(--muted); }
+.ol-step.is-done { color: var(--ok); border-color: var(--ok-line); }
+.ol-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s5); }
+.ol-note { margin: var(--s3) 0 0; font-size: var(--fs-11); color: var(--muted-2); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>卷纲</span>
+      <span class="sep">›</span>
+      <span class="num">卷一</span>
+      <span>退潮</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <button class="icon-btn" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></button>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-current="page" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <div class="rail-spacer"></div>    <a class="rail-item" href="health.html" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="卷列表">
+    <div class="side-head">
+      <span class="side-title">卷纲</span>
+      <button class="icon-btn" title="新建卷"><svg class="i"><use href="icons.svg#i-plus"/></svg></button>
+    </div>
+
+    <div class="side-body">
+      <div class="chapter-list">
+        <button class="chapter" aria-current="true">
+          <span class="no">卷一</span><span class="name">退潮</span><span class="wc">1–10</span>
+        </button>
+        <button class="chapter">
+          <span class="no">卷二</span><span class="name">逆潮</span><span class="wc">—</span>
+        </button>
+      </div>
+
+      <button class="volume" aria-expanded="true">
+        <svg class="i"><use href="icons.svg#i-chevron-down"/></svg>
+        卷一 · 退潮
+        <span class="count">10</span>
+      </button>
+      <div class="chapter-list">
+        <button class="chapter"><span class="no">007</span><span class="name">水门半封</span><span class="wc">已批</span></button>
+        <button class="chapter"><span class="no">008</span><span class="name">残部</span><span class="wc">已批</span></button>
+        <button class="chapter"><span class="no">009</span><span class="name">丑时以后</span><span class="wc">已批</span></button>
+        <button class="chapter" aria-current="true"><span class="no">010</span><span class="name">半封的水门</span><span class="wc">待批</span></button>
+      </div>
+    </div>
+
+    <div class="side-foot">
+      <div class="row"><span>本卷字数</span><b>21,540</b></div>
+      <div class="bar"><i style="width:36%"></i></div>
+      <div class="row"><span>章纲已批</span><b>9 / 10</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="main-scroll">
+
+      <header class="doc-head">
+        <div class="eyebrow"><span>卷壹 · 退潮</span><span>第 1–10 章</span></div>
+        <h1 class="doc-title">退潮</h1>
+        <div class="doc-sub">
+          <span class="kv"><svg class="i"><use href="icons.svg#i-target"/></svg>弧目标 <b>arc-1 找回航路</b></span>
+          <span class="kv"><svg class="i"><use href="icons.svg#i-file"/></svg><b>21,540</b> 字<i class="muted">／目标 60,000</i></span>
+          <span class="kv"><svg class="i"><use href="icons.svg#i-outline"/></svg><b>10</b> 章 · <b>6</b> 个事件</span>
+        </div>
+      </header>
+
+      <div class="ol-body">
+
+        <div class="ol-empty">
+          <p class="ol-k">卷一 · 退潮</p>
+          <h1>这一卷还没有章</h1>
+          <p class="ol-lead">卷目标与事件链可以先写；第一章的章纲要先生成五场骨架，再逐场补。空卷不会画一张 0 章的表格。</p>
+          <div class="ol-steps">
+            <span class="ol-step is-done"><i class="dot ok"></i>卷纲 · 弧目标</span>
+            <span class="ol-step"><i class="dot pending"></i>第一章 · 待建</span>
+          </div>
+          <div class="ol-acts">
+            <a class="btn primary" href="new-chapter.html">新建第一章</a>
+            <a class="btn" href="world.html">先看世界图</a>
+          </div>
+          <p class="ol-note">章号由清单分配，删章不复用；建完先批章纲，再写正文。</p>
+        </div>
+
+        <section class="card">
+          <div class="card-h">
+            <h2>卷纲</h2>
+            <span class="spacer"></span>
+            <span class="hint">大纲/卷纲.md</span>
+            <a class="btn xs" href="new-chapter.html">新建章</a>
+            <button class="btn xs" type="button">改</button>
+          </div>
+          <div class="card-b" style="padding-top: 0">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th style="width: 64px">卷</th>
+                  <th>标题</th>
+                  <th style="width: 100px">章节区间</th>
+                  <th>弧目标</th>
+                  <th style="width: 90px">状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr aria-selected="true">
+                  <td class="num">卷一</td>
+                  <td class="strong">退潮</td>
+                  <td class="num">1 – 10</td>
+                  <td>arc-1 找回航路</td>
+                  <td><span class="chip ok">进行中</span></td>
+                </tr>
+                <tr>
+                  <td class="num">卷二</td>
+                  <td class="strong">逆潮</td>
+                  <td class="num">11 – 20</td>
+                  <td>arc-2 拿到半条门的钥匙</td>
+                  <td><span class="chip mute">未开</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h">
+            <h2>事件链</h2>
+            <span class="spacer"></span>
+            <span class="hint">大纲/事件链/卷1.json · 6 条</span>
+            <button class="btn xs" type="button">改</button>
+          </div>
+          <div class="card-b">
+
+            <div class="evt">
+              <span class="id">ev-v1-01</span>
+              <div>
+                <h4>旧宅夜谈 <span class="chip ok">已写</span></h4>
+                <div class="ce"><i>因为</i> 父亲失踪三年未归 → <i>所以</i> 林昭决定重走父亲航路</div>
+                <div class="ce"><i>服务主题</i> 知情即失去留在岸上的资格 · <i>落章</i> 1–2</div>
+              </div>
+            </div>
+
+            <div class="evt">
+              <span class="id">ev-v1-03</span>
+              <div>
+                <h4>潜回码头 <span class="chip ok">已写</span></h4>
+                <div class="ce"><i>因为</i> 旧宅里的海图缺了一角 → <i>所以</i> 她摸到沈砚在南码头换货</div>
+                <div class="ce"><i>服务主题</i> 证据总在你想不到的人手里 · <i>落章</i> 3</div>
+              </div>
+            </div>
+
+            <div class="evt">
+              <span class="id">ev-v1-05</span>
+              <div>
+                <h4>三箱货 <span class="chip ok">已写</span></h4>
+                <div class="ce"><i>因为</i> 潮会要清账 → <i>所以</i> 沈砚「改投黑帆」第一次被点出</div>
+                <div class="ce"><i>服务主题</i> 背叛是一次清账，不是一次争吵 · <i>落章</i> 5–6</div>
+              </div>
+            </div>
+
+            <div class="evt">
+              <span class="id">ev-v1-07</span>
+              <div>
+                <h4>水门半封 <span class="chip ok">已写</span></h4>
+                <div class="ce"><i>因为</i> 水门被封了半条 → <i>所以</i> 她判断封门的人不是官府</div>
+                <div class="ce"><i>服务主题</i> 规则之外还有人在用规则 · <i>落章</i> 7–8</div>
+              </div>
+            </div>
+
+            <div class="evt">
+              <span class="id">ev-v1-10</span>
+              <div>
+                <h4>半封的水门 <span class="chip warn">在写</span></h4>
+                <div class="ce"><i>因为</i> 闸墩上有人点烟，红点在夜里 → <i>所以</i> 她把问句说出口，读者知道有人比她先到</div>
+                <div class="ce"><i>服务主题</i> 知情即失去留在岸上的资格 · <i>落章</i> 10</div>
+              </div>
+            </div>
+
+            <div class="evt">
+              <span class="id">ev-v1-11</span>
+              <div>
+                <h4>未命名 <span class="chip mute">未排</span></h4>
+                <div class="ce"><i>待定</i> 卷末需要一个「她拿到了什么，又失去了什么」的收束事件</div>
+                <div class="ce"><i>服务主题</i> 待定 · <i>落章</i> —</div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-h">
+            <h2>章纲清单</h2>
+            <span class="spacer"></span>
+            <span class="hint">章节/章纲/ 逐章审批</span>
+            <a href="derivation.html">去推导 ›</a>
+          </div>
+          <div class="card-b" style="padding-top: 0">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th style="width: 56px">章</th>
+                  <th>标题</th>
+                  <th style="width: 84px">章纲</th>
+                  <th style="width: 76px">审批</th>
+                  <th style="width: 76px">门禁</th>
+                  <th style="width: 76px">正文</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="num">008</td>
+                  <td class="strong">残部</td>
+                  <td class="num">v2</td>
+                  <td><span class="chip ok">已批</span></td>
+                  <td class="num">12 / 12</td>
+                  <td class="num">2.1k</td>
+                </tr>
+                <tr>
+                  <td class="num">009</td>
+                  <td class="strong">丑时以后</td>
+                  <td class="num">v3</td>
+                  <td><span class="chip ok">已批</span></td>
+                  <td class="num">11 / 12</td>
+                  <td class="num">2.3k</td>
+                </tr>
+                <tr aria-selected="true">
+                  <td class="num">010</td>
+                  <td class="strong">半封的水门</td>
+                  <td class="num">v3</td>
+                  <td><span class="chip ok">已批</span></td>
+                  <td class="num">5 / 12 · 1 阻塞</td>
+                  <td class="num">2.2k</td>
+                </tr>
+                <tr>
+                  <td class="num">011</td>
+                  <td class="muted">（待写）</td>
+                  <td class="num">—</td>
+                  <td><span class="chip mute">未建</span></td>
+                  <td class="num">—</td>
+                  <td class="num">—</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="note-line">
+          <svg class="i"><use href="icons.svg#i-lock"/></svg>
+          <span>卷纲与事件链是「推导」的上游：改了事件链，落章的章纲会被标成过期，需要重新推导再审批。正文不受影响，但门禁会重算。</span>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="本卷与待办">
+    <div class="tabs"><span class="tab is-on">本卷进度 · 待办</span></div>
+
+    <div class="inspect-body">
+      <section class="sect">
+        <div class="sect-head">
+          <h3>本卷进度</h3>
+          <span class="hint">10 章</span>
+        </div>
+        <div class="side-note-row"><span>已批章纲</span><b>9 / 10</b></div>
+        <div class="side-note-row"><span>正文过门禁</span><b>8 / 10</b></div>
+        <div class="side-note-row"><span>未闭合批注</span><b>6 条</b></div>
+        <div class="side-note-row"><span>伏笔到期</span><b>3 个</b></div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head">
+          <h3>待办</h3>
+          <span class="hint">按顺序做</span>
+        </div>
+        <div class="items">
+          <div class="item fail">
+            <span class="label"><i class="dot bad"></i>第 010 章门禁 5/12</span>
+            <span class="chip bad">阻塞 1</span>
+            <span class="evidence">先跑 validate-citation 生成摘要，B·3 才会解锁</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot warn"></i>第 010 章章纲待批</span>
+            <span class="chip warn">待审</span>
+            <span class="evidence">批过才能进 L5 正文；改过要重跑 A/C 组</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot info"></i>未闭合批注 6 条</span>
+            <span class="chip mute">open 3</span>
+            <span class="evidence">blocking 2 · major 3 · minor 1</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item sb-ok">卷 <b>卷一 退潮</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">章纲 <b>9 / 10 已批</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot warn"></i>第 010 章待批</span>
+    <span class="spacer"></span>
+    <span class="sb-item">阶段 <b>L4 章纲</b></span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+</body>
+</html>

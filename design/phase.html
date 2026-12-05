@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>层推进 · 第 010 章 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+  /* 层推进 · 审批门：六层一行一道门，过期的那层单独标出来 */
+  /* [hidden] 的兜底已提到 app.css 顶部，这里不再重复 */
+
+  .phase-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s3);
+    max-width: 920px;
+    margin: 0 auto;
+    padding: var(--s4) var(--s8) var(--s12);
+  }
+  .phase-body .note-line { margin: 0; }
+
+  /* 上行失效：一条黄铜底，说完就完，不做成横幅 */
+  .stale-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--accent-line);
+    border-radius: var(--r-sm);
+    background: var(--warn-dim);
+    font-size: var(--fs-12);
+    line-height: 1.65;
+    color: var(--text-2);
+  }
+  .stale-bar .i { width: 14px; height: 14px; flex: none; color: var(--warn); }
+  .stale-bar .txt { flex: 1; min-width: 0; }
+  .stale-bar .btn { flex: none; }
+  .stale-bar .over { display: block; margin-top: 2px; color: var(--warn); }
+
+  /* 六层：纵向列表，左边一条状态竖线 */
+  .layers {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .layer {
+    position: relative;
+    display: grid;
+    grid-template-columns: 34px 1fr auto;
+    align-items: start;
+    gap: var(--s3);
+    padding: var(--s3) var(--s4) var(--s3) var(--s5);
+    border-top: 1px solid var(--line);
+    transition: background 120ms;
+  }
+  .layer:first-child { border-top: 0; }
+  .layer:hover { background: var(--surface-2); }
+  .layer.is-sel { background: var(--surface-3); }
+  .layer.is-sel .no { color: var(--accent); }
+
+  .layer::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 9px;
+    bottom: 9px;
+    width: 2px;
+    border-radius: 0 2px 2px 0;
+    background: transparent;
+  }
+  /* 色条只跟内核的五个状态走：locked / in_progress / review / approved / skipped。
+     「判据过期」不是状态，是这一行的附加说明 —— 它挂在 data-stale 上，
+     不占状态位，免得前端多认一个枚举。 */
+  .layer[data-state="approved"]::before { background: var(--ok); }
+  .layer[data-state="review"]::before { background: var(--warn); }
+  .layer[data-state="in_progress"]::before { background: var(--accent); }
+  .layer[data-state="locked"]::before { background: var(--line-3); }
+  .layer[data-state="skipped"]::before { background: var(--muted-2); }
+
+  .layer .no {
+    padding-top: 2px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-12);
+    letter-spacing: 0.04em;
+    color: var(--muted-2);
+  }
+  .layer h4 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    font-size: var(--fs-13);
+    font-weight: 600;
+    color: var(--text-2);
+  }
+  .layer .meta {
+    margin-top: 3px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    font-family: var(--font-mono);
+    font-size: var(--fs-11);
+    color: var(--muted-2);
+  }
+  .layer .meta .f { color: var(--muted); }
+  .layer .desc {
+    margin-top: 5px;
+    font-size: var(--fs-12);
+    line-height: 1.7;
+    color: var(--text-3);
+  }
+  .layer .desc b { font-weight: 500; color: var(--warn); }
+  .layer .acts { display: flex; align-items: center; gap: 6px; }
+  /* 中间那格要能收：不然长产物路径会把 grid 撑破 */
+  .layer .lay { min-width: 0; }
+
+  /* 重开（退回重推）的行内确认：插在 L4 下面，不弹窗 */
+  .ovl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+    padding: var(--s3) var(--s4) var(--s3) var(--s5);
+    border-top: 1px dashed var(--line-2);
+    background: var(--warn-dim);
+  }
+  .ovl-hint {
+    grid-column: 1 / -1;
+    font-size: var(--fs-12);
+    line-height: 1.6;
+    color: var(--text-3);
+  }
+  .ovl .input { width: 100%; }
+  .ovl-acts { display: flex; align-items: center; gap: 6px; }
+
+  /* 提交卡：三段小字，说清为什么按钮按不下去 */
+  .commit-p {
+    margin: 0 0 6px;
+    font-size: var(--fs-12);
+    line-height: 1.7;
+    color: var(--text-3);
+  }
+  .commit-p.mute-line { color: var(--muted); }
+  .commit-acts {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin-top: var(--s3);
+  }
+  .commit-acts a.btn { text-decoration: none; }
+
+  /* 审计：时间在最左，等宽数字，一行一条 */
+  .audit-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .audit-list li {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    gap: 0 var(--s2);
+    padding: 7px 0;
+    border-top: 1px dashed var(--line);
+  }
+  .audit-list li:first-child { border-top: 0; }
+  .audit-list .t {
+    font-family: var(--font-mono);
+    font-size: var(--fs-11);
+    line-height: 1.7;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-2);
+  }
+  .audit-list .b { min-width: 0; font-size: var(--fs-12); line-height: 1.7; color: var(--text-3); }
+  .audit-list .k { font-family: var(--font-mono); font-size: var(--fs-11); letter-spacing: 0.02em; }
+  .audit-list .k.ov { color: var(--warn); }
+  .audit-list .k.ph { color: var(--accent); }
+  .audit-list .k.cm { color: var(--ok); }
+  .audit-list .k.gt { color: var(--info); }
+  .audit-list .k.an { color: var(--muted); }
+  .audit-list .a { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--text-2); }
+  .audit-list .o { color: var(--text-2); }
+  .audit-list .r { margin-top: 2px; font-size: var(--fs-12); line-height: 1.6; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>推导</span>
+      <span class="sep">›</span>
+      <span class="num">第 010 章</span>
+      <span class="sep">›</span>
+      <span>层推进</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="版本历史"><svg class="i"><use href="icons.svg#i-history"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-current="page" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <a class="rail-item" href="health.html" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="层">
+    <div class="side-head">
+      <span class="side-title">阶段</span>
+      <button class="icon-btn" title="回到当前层"><svg class="i"><use href="icons.svg#i-target"/></svg></button>
+    </div>
+
+    <div class="side-body">
+      <div class="chapter-list">
+        <button class="chapter"><span class="no">L0</span><span class="name">立意</span><span class="wc">已批准</span></button>
+        <button class="chapter"><span class="no">L1</span><span class="name">世界图</span><span class="wc">已批准</span></button>
+        <button class="chapter"><span class="no">L2</span><span class="name">卷纲</span><span class="wc">已批准</span></button>
+        <button class="chapter"><span class="no">L3</span><span class="name">事件链</span><span class="wc">已批准</span></button>
+        <button class="chapter" aria-current="true"><span class="no">L4</span><span class="name">章纲</span><span class="wc">待审</span></button>
+        <button class="chapter"><span class="no">L5</span><span class="name">正文</span><span class="wc">进行中</span></button>
+      </div>
+    </div>
+
+    <div class="side-foot">
+      <div class="row"><span>已批准</span><b>4 / 6</b></div>
+      <div class="bar"><i style="width:66%"></i></div>
+      <div class="row"><span>当前</span><b>L4 章纲</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="main-scroll">
+
+      <header class="doc-head">
+        <div class="eyebrow"><span>第 010 章</span><span>半封的水门</span></div>
+        <h1 class="doc-title">六层，一层一道门</h1>
+        <div class="doc-sub">
+          <span class="kv"><i class="dot ok"></i><b>4</b> 层已批准</span>
+          <span class="kv"><i class="dot warn"></i><b>1</b> 层待审</span>
+          <span class="kv"><i class="dot pending"></i><b>1</b> 层进行中</span>
+          <span class="kv"><i class="dot bad"></i>阻塞 <b>1</b></span>
+        </div>
+      </header>
+
+      <div class="phase-body">
+
+        <div class="stale-bar">
+          <svg class="i"><use href="icons.svg#i-history"/></svg>
+          <span class="txt">L3 事件链在 10-30 从 v4 改到 v5；L4 的 v3 是在 v4 上推的，判据已过期 —— 要重新推导再批。</span>
+          <button class="btn xs" type="button">重跑推导</button>
+        </div>
+
+        <div class="layers">
+
+          <div class="layer" data-state="approved">
+            <span class="no">L0</span>
+            <div class="lay">
+              <h4>立意 <span class="chip ok">已批准</span></h4>
+              <div class="meta"><span>v1</span><span>·</span><span>2026-10-02</span><span>·</span><span class="f">立意.md</span></div>
+              <div class="desc">知情即失去留在岸上的资格。</div>
+            </div>
+            <div class="acts">
+              <button class="btn xs" type="button" data-see>看</button>
+              <button class="btn xs" type="button">重开</button>
+            </div>
+          </div>
+
+          <div class="layer" data-state="approved">
+            <span class="no">L1</span>
+            <div class="lay">
+              <h4>世界图 <span class="chip ok">已批准</span></h4>
+              <div class="meta"><span>v4</span><span>·</span><span>2026-10-18</span><span>·</span><span class="f">设定/world-graph.json</span></div>
+              <div class="desc">10 个节点 · 9 条边 · 两处待回写</div>
+            </div>
+            <div class="acts">
+              <button class="btn xs" type="button" data-see>看</button>
+              <button class="btn xs" type="button">重开</button>
+            </div>
+          </div>
+
+          <div class="layer" data-state="approved">
+            <span class="no">L2</span>
+            <div class="lay">
+              <h4>卷纲 <span class="chip ok">已批准</span></h4>
+              <div class="meta"><span>v2</span><span>·</span><span>2026-10-21</span><span>·</span><span class="f">大纲/卷纲.md</span></div>
+              <div class="desc">卷一 退潮 · 10 章 · 弧目标 arc-1 找回航路</div>
+            </div>
+            <div class="acts">
+              <button class="btn xs" type="button" data-see>看</button>
+              <button class="btn xs" type="button">重开</button>
+            </div>
+          </div>
+
+          <div class="layer" data-state="approved">
+            <span class="no">L3</span>
+            <div class="lay">
+              <h4>事件链 <span class="chip warn">v5 · 刚改过</span></h4>
+              <div class="meta"><span>v5</span><span>·</span><span>2026-10-30</span><span>·</span><span class="f">大纲/事件链/卷1.json</span></div>
+              <div class="desc">7 条事件 · 新增 ev-v1-11「未命名」还没排章</div>
+            </div>
+            <div class="acts">
+              <button class="btn xs" type="button" data-see>看</button>
+              <button class="btn xs" type="button">重开</button>
+            </div>
+          </div>
+
+          <div class="layer" id="layer-l4" data-state="review" data-stale="true">
+            <span class="no">L4</span>
+            <div class="lay">
+              <h4>章纲 <span class="chip warn">待审</span><span class="chip mute">判据过期</span></h4>
+              <div class="meta"><span>v3</span><span>·</span><span>10-29 批</span><span>·</span><span class="f">章节/章纲/第010章.md</span></div>
+              <div class="desc">5 场 · 依据 <b>L3 v4</b>（L3 已到 v5）· 要重推 v4 再批</div>
+            </div>
+            <div class="acts">
+              <button class="btn xs primary" type="button">重新推导</button>
+              <button class="btn xs ghost" type="button" id="btn-reopen" title="L4 还没批过 —— 这一步是退回重推：回到进行中，重新推导后再审">重开</button>
+            </div>
+          </div>
+
+          <div class="ovl" id="ovl" hidden>
+            <label class="ovl-hint" for="ovl-reason">重开会把 L4 退回进行中，重新推导后再审。理由写进 audit.jsonl 后不能删。</label>
+            <input class="input" id="ovl-reason" type="text" autocomplete="off" placeholder="例：本章为过场，钩子已在下章补">
+            <div class="ovl-acts">
+              <button class="btn xs" type="button" id="ovl-ok" disabled>确定</button>
+              <button class="btn xs ghost" type="button" id="ovl-cancel">取消</button>
+            </div>
+          </div>
+
+          <div class="layer" data-state="in_progress">
+            <span class="no">L5</span>
+            <div class="lay">
+              <h4>正文 <span class="chip brass">进行中</span></h4>
+              <div class="meta"><span>v1</span><span>·</span><span>未提交</span><span>·</span><span class="f">章节/正文/第010章.md</span></div>
+              <div class="desc">2,158 字 · 门禁 5/12 · 有 1 条阻塞</div>
+            </div>
+            <div class="acts">
+              <button class="btn xs" type="button" disabled title="L4 判据过期，要重推 v4 再进 L5">看</button>
+            </div>
+          </div>
+
+        </div>
+
+        <section class="card">
+          <div class="card-h">
+            <h2>提交本章</h2>
+            <span class="spacer"></span>
+            <span class="hint">novel_commit</span>
+          </div>
+          <div class="card-b">
+            <p class="commit-p">提交会跑完 12 项明细，blocking &gt; 0 就拒绝，并记一条 validate:commit-blocked。</p>
+            <p class="commit-p">现在 5 / 12 通过，1 条阻塞（B-3「改投黑帆」在世界图里还没有边）。</p>
+            <p class="commit-p mute-line">L4 章纲还没批，提交按钮先保持不可用。</p>
+            <div class="commit-acts">
+              <a class="btn xs" href="gates.html">去门禁看 B-3</a>
+              <button class="btn" type="button" disabled>提交本章</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="note-line">
+          <svg class="i"><use href="icons.svg#i-lock"/></svg>
+          <span>override 是唯一能绕过门禁的口子 —— force / reopen / skip / rollback 都要写理由，全量进 audit.jsonl，删不掉。</span>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="门禁与审计">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-pane="gate">门禁</button>
+      <button class="tab" role="tab" aria-selected="false" data-pane="audit">审计</button>
+    </div>
+
+    <div class="inspect-body">
+
+      <div data-panel="gate">
+        <section class="sect">
+          <div class="sect-head">
+            <h3>门禁分组</h3>
+            <span class="hint">12 项 · 5 通过</span>
+          </div>
+          <div class="gates-summary">
+            <div class="ring" style="--p:42"><b>5<small>/12</small></b><span>通过</span></div>
+            <div class="gate-rows">
+              <div class="gate-row">
+                <span class="letter">A</span>
+                <span class="name">合规与完整<i class="dot ok"></i></span>
+                <span class="score">2/3</span>
+              </div>
+              <div class="gate-row">
+                <span class="letter">B</span>
+                <span class="name">一致性<i class="dot bad"></i></span>
+                <span class="score">0/3</span>
+              </div>
+              <div class="gate-row">
+                <span class="letter">C</span>
+                <span class="name">结构<i class="dot warn"></i></span>
+                <span class="score">2/4</span>
+              </div>
+              <div class="gate-row">
+                <span class="letter">D</span>
+                <span class="name">质量<i class="dot pending"></i></span>
+                <span class="score">1/2</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="sect">
+          <div class="sect-head">
+            <h3>阻塞</h3>
+            <span class="hint">1 条</span>
+          </div>
+          <div class="items">
+            <div class="item fail">
+              <span class="label"><i class="dot bad"></i>B·8 世界图一致性</span>
+              <span class="chip bad">blocking</span>
+              <span class="evidence">世界图里没有「沈砚 → 黑帆」这条边</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div data-panel="audit" hidden>
+        <section class="sect">
+          <div class="sect-head">
+            <h3>审计</h3>
+            <span class="hint">append-only · 6 条</span>
+          </div>
+          <ol class="audit-list">
+            <li>
+              <span class="t">10-31 09:41</span>
+              <div class="b">
+                <span class="k ov">override</span> · <span class="a">approve</span> · <span class="o">L4 第010章 v3</span>
+                <div class="r">理由：本章为过场，钩子已在下章补</div>
+              </div>
+            </li>
+            <li>
+              <span class="t">10-30 22:15</span>
+              <div class="b">
+                <span class="k ph">phase</span> · <span class="a">approve</span> · <span class="o">L3 卷1 v5</span>
+              </div>
+            </li>
+            <li>
+              <span class="t">10-30 22:14</span>
+              <div class="b">
+                <span class="k ph">phase</span> · <span class="a">reopen</span> · <span class="o">L3 卷1 v4</span>
+                <div class="r">理由：ev-v1-11 未排章</div>
+              </div>
+            </li>
+            <li>
+              <span class="t">10-29 18:02</span>
+              <div class="b">
+                <span class="k cm">commit</span> · <span class="o">L3 卷1 v4</span>
+              </div>
+            </li>
+            <li>
+              <span class="t">10-29 17:58</span>
+              <div class="b">
+                <span class="k gt">gate</span> · <span class="o">第010章</span> · <span class="a">5/12</span> · <span class="o">1 阻塞</span>
+              </div>
+            </li>
+            <li>
+              <span class="t">10-28 21:30</span>
+              <div class="b">
+                <span class="k an">annotation</span> · <span class="a">resolve</span> · <span class="o">ann-010-002</span> · <span class="o">fixed</span>
+              </div>
+            </li>
+          </ol>
+        </section>
+      </div>
+
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">阶段 <b>L4 章纲</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">已批准 <b>4 / 6</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot warn"></i>L4 判据过期</span>
+    <span class="spacer"></span>
+    <span class="sb-item">阻塞 <b>1</b></span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+
+<script>
+  // ① 点「看」把该层点亮
+  var seeBtns = document.querySelectorAll('.layers .btn[data-see]');
+  seeBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.layer').forEach(function (l) { l.classList.remove('is-sel'); });
+      btn.closest('.layer').classList.add('is-sel');
+    });
+  });
+
+  // ② L4 的重开（退回重推）：行内确认，理由必填
+  var ovl = document.getElementById('ovl');
+  var ovlReason = document.getElementById('ovl-reason');
+  var ovlOk = document.getElementById('ovl-ok');
+  var btnReopen = document.getElementById('btn-reopen');
+  var l4 = document.getElementById('layer-l4');
+
+  function closeOvl() {
+    ovl.hidden = true;
+    ovlReason.value = '';
+    ovlOk.disabled = true;
+  }
+
+  btnReopen.addEventListener('click', function () {
+    ovl.hidden = false;
+    ovlReason.value = '';
+    ovlOk.disabled = true;
+    ovlReason.focus();
+  });
+
+  ovlReason.addEventListener('input', function () {
+    ovlOk.disabled = ovlReason.value.trim() === '';
+  });
+
+  document.getElementById('ovl-cancel').addEventListener('click', closeOvl);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !ovl.hidden) closeOvl();
+  });
+
+  ovlOk.addEventListener('click', function () {
+    if (ovlReason.value.trim() === '') return;
+
+    var chip = l4.querySelector('.chip');
+    chip.className = 'chip ok';
+    chip.textContent = '已批准';
+    l4.dataset.state = 'approved';
+    l4.querySelector('.desc').textContent = '5 场 · 依据 L3 v4（已过期）· 审批门已过（override）';
+
+    btnForce.disabled = true;
+
+    var bar = document.querySelector('.stale-bar .txt');
+    if (!bar.querySelector('.over')) {
+      var note = document.createElement('span');
+      note.className = 'over';
+      note.textContent = '已用 override 强制通过，理由已记入审计';
+      bar.appendChild(note);
+    }
+    closeOvl();
+  });
+
+  // ③ 右栏两个 tab
+  var tabs = document.querySelectorAll('.tab[data-pane]');
+  var panels = document.querySelectorAll('[data-panel]');
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      tabs.forEach(function (t) { t.setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
+      panels.forEach(function (p) { p.hidden = p.dataset.panel !== tab.dataset.pane; });
+    });
+  });
+</script>
+<script src="ai-dock.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>拆书 · Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>/* 拆书 */ /* 侧栏：书单与统计固定，方向包列表自己滚，不压住底部的「已审 / 全部」 */ .side-body.fixed{ display: flex; flex-direction: column; overflow: hidden; }.side-body.fixed .side-sep, .side-body.fixed .side-note{ flex: none; }.lib{ display: flex; flex-direction: column; gap: 1px; padding: var(--s1) var(--s2) var(--s3); flex: none; }.book-row{
+    display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: var(--s2);
+    padding: 7px var(--s2); border: 0; border-radius: var(--r-sm);
+    background: transparent; color: var(--text-3); font: inherit; font-size: var(--fs-12); text-align: left; cursor: pointer;
+  }.book-row:hover{ background: var(--surface-2); color: var(--text); }.book-row[aria-current="true"]{ background: var(--surface-3); color: var(--text); }.book-row .i{ width: 13px; height: 13px; color: var(--muted-2); }.book-row .n{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.pack{ display: flex; flex-direction: column; padding: 0 var(--s2) var(--s3); flex: 1 1 auto; min-height: 0; overflow-y: auto; }.pack a{
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s2);
+    padding: 6px var(--s2) 6px var(--s5); border-radius: var(--r-sm);
+    font-size: var(--fs-12); color: var(--muted); text-decoration: none;
+  }.pack a:hover{ background: var(--surface-2); color: var(--text-3); }.pack a[aria-current="true"]{ background: var(--accent-dim); color: var(--text); }.pack a .st{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.pack a .st.ok{ color: var(--ok); }.pack a .st.bad{ color: var(--warn); }.body{ flex: 1; min-height: 0; overflow-y: auto; padding: var(--s4) var(--s6) var(--s8); }.sum{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; margin-bottom: var(--s4); }.sum div{ background: var(--surface); padding: var(--s3) var(--s4); min-width: 0; }.sum .k{ font-size: var(--fs-12); color: var(--muted); }.sum .v{ margin-top: 3px; font-family: var(--font-mono); font-size: var(--fs-20); color: var(--text); line-height: 1.1; white-space: nowrap; }.sum .v.ok{ color: var(--ok); }.sum .v.warn{ color: var(--warn); }.card{ background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); margin-bottom: var(--s3); }.pack-item{
+    display: grid; grid-template-columns: 20px 1fr auto; gap: var(--s2) var(--s3);
+    align-items: start; padding: var(--s3) var(--s4); border-top: 1px solid var(--line); cursor: pointer;
+  }.pack-item:first-of-type{ border-top: 0; }.pack-item:hover{ background: var(--surface-2); }.pack-item[aria-selected="true"]{ background: var(--surface-2); box-shadow: inset 2px 0 0 var(--accent); }.pack-item .no{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.pack-item .t{ font-size: var(--fs-13); color: var(--text-2); }.pack-item .d{ margin-top: 3px; font-size: var(--fs-12); line-height: 1.65; color: var(--text-3); }.pack-item .cite{ margin-top: 6px; font-family: var(--font-serif); font-size: var(--fs-12); color: var(--muted); padding-left: var(--s3); border-left: 2px solid var(--line-2); }.pack-item .cite b{ color: var(--accent); font-weight: 500; }.pack-item .right{ display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }.verdict{ display: inline-flex; padding: 1px; gap: 1px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); }.verdict button{ height: 26px; padding: 0 9px; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-12); cursor: pointer; }.verdict button:hover{ color: var(--text-2); }.verdict button[aria-pressed="true"].keep{ background: var(--ok-dim); color: var(--ok); }.verdict button[aria-pressed="true"].cut{ background: var(--bad-dim); color: var(--bad); }.verdict button[aria-pressed="true"].edit{ background: var(--warn-dim); color: var(--warn); }/* 检查器 */ .gk{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--accent); letter-spacing: .06em; }.gate-list{ display: flex; flex-direction: column; gap: 6px; }.gate-list .r{ display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-12); color: var(--text-3); }.gate-list .r .spacer{ flex: 1; }.gate-list .r .i{ width: 13px; height: 13px; }.gate-list .r .i.ok{ color: var(--ok); }.gate-list .r .i.no{ color: var(--warn); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>拆书库</b>
+      <span class="sep">›</span>
+      <span>潮汐纪年 · 对标</span>
+      <span class="sep">·</span>
+      <span class="num">6 本</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <button class="icon-btn" title="入库（split）"><svg class="i"><use href="icons.svg#i-plus"/></svg></button>
+      <button class="icon-btn" title="导出技能包"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-current="page" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <div class="rail-spacer"></div>    <a class="rail-item" href="health.html" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="拆书库">
+    <div class="side-head">
+      <span class="side-title">拆书库</span>
+      <button class="icon-btn" title="新建方向包"><svg class="i"><use href="icons.svg#i-plus"/></svg></button>
+    </div>
+    <div class="side-body fixed">
+      <div class="lib">
+        <button class="book-row"><svg class="i"><use href="icons.svg#i-debook"/></svg><span>雾港旧事</span><span class="n">121 包</span></button>
+        <button class="book-row" aria-current="true"><svg class="i"><use href="icons.svg#i-debook"/></svg><span>潮汐纪年 · 对标</span><span class="n">14 包</span></button>
+        <button class="book-row"><svg class="i"><use href="icons.svg#i-debook"/></svg><span>无名残卷</span><span class="n">3 包</span></button>
+      </div>
+
+      <div class="side-sep"></div>
+
+      <div class="pack">
+        <a href="#" aria-current="true">定场诗<span class="st ok">approved</span></a>
+        <a href="#">宏大叙事<span class="st">pending</span></a>
+        <a href="#">冷开场<span class="st ok">approved</span></a>
+        <a href="#">双线交织<span class="st ok">approved</span></a>
+        <a href="#">信息延迟<span class="st bad">rejected</span></a>
+        <a href="#">器物线索<span class="st">pending</span></a>
+        <a href="#">留白收束<span class="st ok">approved</span></a>
+        <a href="#">禁忌对话<span class="st">pending</span></a>
+        <a href="#">潮汐意象<span class="st ok">approved</span></a>
+        <a href="#">群像调度<span class="st bad">rejected</span></a>
+        <a href="#">时间折叠<span class="st">pending</span></a>
+        <a href="#">反向揭示<span class="st ok">approved</span></a>
+        <a href="#">城市声景<span class="st">pending</span></a>
+        <a href="#">收尾钩子<span class="st ok">approved</span></a>
+      </div>
+
+      <div class="side-sep"></div>
+
+      <div class="side-note">
+        <div class="side-note-h">待审</div>
+        <div class="side-note-row"><span>待审条目</span><b style="color:var(--warn)">9 条</b></div>
+        <div class="side-note-row"><span>引证不过</span><b style="color:var(--bad)">2 条</b></div>
+        <div class="side-note-row"><span>可发布包</span><b>5 个</b></div>
+      </div>
+    </div>
+    <div class="side-foot">
+      <div class="row"><span>已审 / 全部</span><b>31 / 40</b></div>
+      <div class="bar"><i style="width:78%"></i></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="head">
+      <div class="head-top">
+        <h1>定场诗 · 潮汐纪年</h1>
+        <span class="sub">40 条 · 待审 9 · 引证不过 2</span>
+        <span class="spacer"></span>
+        <div class="seg">
+          <button aria-pressed="true">全部</button>
+          <button aria-pressed="false">待审</button>
+          <button aria-pressed="false">keep</button>
+        </div>
+        <button class="btn primary" disabled>
+          <svg class="i"><use href="icons.svg#i-check"/></svg>
+          批准本包
+        </button>
+      </div>
+      <div class="head-bar">
+        <span class="mini"><i class="dot ok"></i>keep 24</span>
+        <span class="mini"><i class="dot warn"></i>edit 5</span>
+        <span class="mini"><i class="dot bad"></i>cut 2</span>
+        <span class="mini"><i class="dot pending"></i>未判 9</span>
+        <span class="spacer"></span>
+        <span class="mono">全部条目有裁决才能 approve</span>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="sum">
+        <div><div class="k">条目</div><div class="v">40</div></div>
+        <div><div class="k">已审</div><div class="v ok">31</div></div>
+        <div><div class="k">引证</div><div class="v">68 处</div></div>
+        <div><div class="k">待判复核</div><div class="v warn">9 条</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>模式卡</h2><span class="spacer"></span><span class="hint">按引证密度排序</span></div>
+
+        <div class="pack-item" aria-selected="true">
+          <span class="no">01</span>
+          <div>
+            <div class="t">以一个具体器物开篇，先给触感再给名字</div>
+            <div class="d">先写手指摸到什么（凉、糙、湿），第二个句子才出现「水门」这个词。名字一出现，读者已经有了身体记忆，不需要再解释它是什么。</div>
+            <div class="cite">「他摸到那道缝，凉的，像有人刚从里面把手抽走。」<b>· 第 3 章</b></div>
+          </div>
+          <div class="right">
+            <div class="verdict">
+              <button class="keep" aria-pressed="true">keep</button>
+              <button class="cut" aria-pressed="false">cut</button>
+              <button class="edit" aria-pressed="false">edit</button>
+            </div>
+            <span class="chip ok">3 处引证</span>
+          </div>
+        </div>
+
+        <div class="pack-item">
+          <span class="no">02</span>
+          <div>
+            <div class="t">定场诗的四句里，第三句必须转向内部</div>
+            <div class="d">前两句给景，第三句从「外面有什么」切到「他心里有什么」，第四句再回到景。转向那一下是整首诗重心的位置。</div>
+            <div class="cite">「潮水退了。城还醒着。<b>他数着自己还剩几口气。</b>灯芯短了一截。」</div>
+          </div>
+          <div class="right">
+            <div class="verdict">
+              <button class="keep" aria-pressed="true">keep</button>
+              <button class="cut" aria-pressed="false">cut</button>
+              <button class="edit" aria-pressed="false">edit</button>
+            </div>
+            <span class="chip ok">4 处引证</span>
+          </div>
+        </div>
+
+        <div class="pack-item">
+          <span class="no">03</span>
+          <div>
+            <div class="t">把重量交给量词，不交给形容词</div>
+            <div class="d">「半条」「一截」「两指宽」比「很窄」「极细」有重量。量词让读者自己算，形容词只是告诉他结论。</div>
+            <div class="cite">「水门封了<b>半条</b>，剩下的<b>半条</b>门由谁守着？」</div>
+          </div>
+          <div class="right">
+            <div class="verdict">
+              <button class="keep" aria-pressed="false">keep</button>
+              <button class="cut" aria-pressed="false">cut</button>
+              <button class="edit" aria-pressed="true">edit</button>
+            </div>
+            <span class="chip warn">待补写</span>
+          </div>
+        </div>
+
+        <div class="pack-item">
+          <span class="no">04</span>
+          <div>
+            <div class="t">对白只留信息，不留礼貌</div>
+            <div class="d">「你来了。」「嗯。」这类寒暄删掉不影响任何信息，只影响节奏。真需要停顿，用动作，不要用「嗯」。</div>
+            <div class="cite">「你来了。」「守门的换了。」</div>
+          </div>
+          <div class="right">
+            <div class="verdict">
+              <button class="keep" aria-pressed="true">keep</button>
+              <button class="cut" aria-pressed="false">cut</button>
+              <button class="edit" aria-pressed="false">edit</button>
+            </div>
+            <span class="chip ok">2 处引证</span>
+          </div>
+        </div>
+
+        <div class="pack-item">
+          <span class="no">05</span>
+          <div>
+            <div class="t">章末留一个「没被回答的问题」，不是悬念句</div>
+            <div class="d">悬念句是「他不知道，危险正在靠近」；没被回答的问题是「剩下的半条门由谁守着？」——后者是人物自己也在想的，前者是叙述者插话。</div>
+            <div class="cite">「剩下的半条门由谁守着？」</div>
+          </div>
+          <div class="right">
+            <div class="verdict">
+              <button class="keep" aria-pressed="true">keep</button>
+              <button class="cut" aria-pressed="false">cut</button>
+              <button class="edit" aria-pressed="false">edit</button>
+            </div>
+            <span class="chip bad">引证不过</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h2>防编造三闸</h2><span class="spacer"></span><span class="hint">脚本硬校验</span></div>
+        <div style="padding: var(--s3) var(--s4)">
+          <div class="gate-list">
+            <div class="r"><svg class="i ok"><use href="icons.svg#i-check"/></svg><span>① 每条至少 3 处引证</span><span class="spacer"></span><span class="mono">38 / 40 通过</span></div>
+            <div class="r"><svg class="i ok"><use href="icons.svg#i-check"/></svg><span>② 引证能定位到原文（validate-citation）</span><span class="spacer"></span><span class="mono">66 / 68 通过</span></div>
+            <div class="r"><svg class="i no"><use href="icons.svg#i-x"/></svg><span>③ 单条引证 ≤ 100 字（配额）</span><span class="spacer"></span><span class="mono">第 05 条 112 字</span></div>
+          </div>
+          <div class="cmd" style="margin-top:var(--s3)"><span class="c"># 重跑三闸（不过则整包不落盘；--direction 收方向 id，不收中文名）</span>
+<span class="p">$</span> debook_skill_pack --debook 潮汐纪年 --direction dir-scene-poem \
+    --from &lt;标注.json&gt;</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="条目详情">
+    <div class="tabs"><span class="tab is-on">条目详情 · 裁决 · 注入预览</span></div>
+
+    <div class="inspect-body">
+      <section class="sect">
+        <div class="gk">定场诗 · 条目 01 · keep</div>
+        <div class="gname">以一个具体器物开篇，先给触感再给名字</div>
+        <div style="display:flex;gap:6px;margin-top:var(--s3);flex-wrap:wrap">
+          <span class="chip ok">keep</span>
+          <span class="chip brass">已审</span>
+          <span class="chip mute">3 处引证</span>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>来源</h3></div>
+        <dl style="margin:0">
+          <div class="prop"><dt>书</dt><dd><b>潮汐纪年 · 对标</b></dd></div>
+          <div class="prop"><dt>章</dt><dd>第 3 章 · 水门的缝</dd></div>
+          <div class="prop"><dt>方向</dt><dd>定场诗</dd></div>
+          <div class="prop"><dt>锻造</dt><dd class="mono">2026-11-04 21:40</dd></div>
+        </dl>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>裁决</h3></div>
+        <div class="verdict" style="width:100%">
+          <button class="keep" aria-pressed="true" style="flex:1">keep</button>
+          <button class="cut" aria-pressed="false" style="flex:1">cut</button>
+          <button class="edit" aria-pressed="false" style="flex:1">edit</button>
+        </div>
+        <p style="margin:var(--s3) 0 0;font-size:var(--fs-12);line-height:1.7;color:var(--text-3)">
+          只有 <b class="mono">approved × keep</b> 的条目会被 novel_brief 注入正文；<b class="mono">edit</b> 以批注形式提示待补写，<b class="mono">cut</b> 的命中直接跳过。
+        </p>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>注入预览</h3><a href="writing.html">去写作 ›</a></div>
+        <div class="cmd"><span class="c">## 对标技法（最多 6 条）</span>
+1. 先给触感再给名字
+   例：「他摸到那道缝，凉的……」
+2. 量词承担重量
+   例：「水门封了半条……」</div>
+        <div class="row" style="display:flex;align-items:center;justify-content:space-between;margin-top:var(--s3);font-size:var(--fs-12);color:var(--muted)">
+          <span>本章将注入</span><b class="mono" style="color:var(--accent)">2 条</b>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>发布门</h3><span class="hint">dry-run</span></div>
+        <button class="btn block" disabled>
+          <svg class="i"><use href="icons.svg#i-check"/></svg>
+          还差 9 条未判
+        </button>
+      </section>
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">拆书库 <b>6 本 · 14 方向包</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot warn"></i>9 条待审</span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">工作区 <b>工具工作区（无正文）</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item">发布 <b>未安装</b></span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+</body>
+</html>

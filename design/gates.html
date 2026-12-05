@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-state="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<meta name="dsh-states" content="default:已跑完, running:重跑中">
+<title>门禁 · Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>/* 门禁 */ .groups{ display: flex; flex-direction: column; gap: 1px; padding: var(--s1) var(--s2) var(--s4); }.grp{
+    display: grid;
+    grid-template-columns: 18px 1fr auto;
+    align-items: center;
+    gap: var(--s2);
+    padding: 8px var(--s2);
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text-3);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }.grp:hover{ background: var(--surface-2); color: var(--text); }.grp[aria-current="true"]{ background: var(--surface-3); color: var(--text); }.grp .lt{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.grp .nm{ font-size: var(--fs-12); }.grp .sc{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.grp .sc.bad{ color: var(--bad); }.ring-lg{ --p: 42; width: 64px; height: 64px; border-radius: 50%;
+    background:
+      radial-gradient(closest-side, var(--bg) 72%, transparent 73% 100%),
+      conic-gradient(var(--accent) calc(var(--p) * 1%), var(--surface-4) 0);
+    display: grid; place-content: center; text-align: center; flex: none;
+  }.ring-lg b{ font-family: var(--font-mono); font-size: var(--fs-16); font-weight: 500; line-height: 1; }.ring-lg span{ font-size: var(--fs-12); color: var(--muted-2); letter-spacing: .06em; }/* 明细表 */ .gate-scroll{ flex: 1; min-height: 0; overflow-y: auto; }.group{ border-bottom: 1px solid var(--line); }.group:last-child{ border-bottom: 0; }.group-h{
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s3) var(--s6) var(--s2);
+  }.group-h .lt{
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--line-3);
+    border-radius: var(--r-xs);
+    font-family: var(--font-mono);
+    font-size: var(--fs-12);
+    color: var(--text-3);
+  }.group-h h2{ margin: 0; font-size: var(--fs-12); font-weight: 600; color: var(--text-2); letter-spacing: .04em; }.group-h .n{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); }.group-h .spacer{ flex: 1; }.group-h .pass{ font-size: var(--fs-12); color: var(--muted-2); }.gate{
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: 9px var(--s6) 9px calc(var(--s6) + 26px);
+    border-top: 1px solid var(--line);
+    cursor: pointer;
+  }.gate:hover{ background: var(--surface-2); }.gate[aria-selected="true"]{ background: var(--surface-3); box-shadow: inset 2px 0 0 var(--accent); }.gate .id{ flex: none; width: 46px; display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted); }.gate .nm{ flex: none; width: 116px; font-size: var(--fs-12); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.gate[aria-selected="true"] .nm{ color: var(--text); }.gate .ev{ flex: 1; min-width: 0; font-family: var(--font-mono); font-size: var(--fs-12); color: var(--muted-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.gate .ev.bad{ color: var(--bad); }.gate .chip{ flex: none; width: 56px; justify-content: center; }.gate .act{ flex: none; }/* 检查器 */ .gk{ font-family: var(--font-mono); font-size: var(--fs-12); color: var(--accent); letter-spacing: .06em; }.crit{ display: flex; flex-direction: column; margin: 0; padding: 0; }.crit li{ display: grid; grid-template-columns: 14px 1fr; gap: var(--s2); padding: 6px 0; border-top: 1px dashed var(--line); font-size: var(--fs-12); color: var(--text-3); list-style: none; }.crit li:first-child{ border-top: 0; }.crit li .i{ width: 13px; height: 13px; margin-top: 3px; color: var(--ok); }.crit li .i.bad{ color: var(--bad); }.crit li .i.pend{ color: var(--muted-2); }
+.run-bar {
+  display: none;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) var(--s6);
+  border-bottom: 1px solid var(--accent-line);
+  background: var(--accent-dim);
+}
+[data-state="running"] .run-bar { display: flex; }
+.run-bar .i { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--accent); }
+.run-bar b { font-size: var(--fs-12); font-weight: 600; color: var(--text); }
+.run-bar span { display: block; margin-top: 2px; font-size: var(--fs-11); line-height: 1.6; color: var(--muted); }
+.run-bar .chip { margin-left: auto; flex: none; }
+[data-state="running"] .gate .btn,
+[data-state="running"] .head-top .btn { pointer-events: none; color: var(--muted-2); border-color: var(--line); background: transparent; }
+
+/* 行内五列用 grid 定死，别让 flex 的 min-width 把 chip 和按钮挤在一起 */
+.gate {
+  display: grid;
+  grid-template-columns: 54px 108px minmax(0, 1fr) auto auto;
+  column-gap: var(--s2);
+  align-items: center;
+}
+.gate .id,
+.gate .nm,
+.gate .chip { width: auto; min-width: 0; }
+.gate .id { overflow: hidden; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>门禁</span>
+      <span class="sep">·</span>
+      <span class="num">第 010 章</span>
+      <span>半封的水门</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <button class="icon-btn" title="重跑全部门禁"><svg class="i"><use href="icons.svg#i-check"/></svg></button>
+      <button class="icon-btn" title="导出报告"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-current="page" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <div class="rail-spacer"></div>    <a class="rail-item" href="health.html" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="门禁分组">
+    <div class="side-head">
+      <span class="side-title">四道主门 · 12 条</span>
+      <span class="hint" style="font-family:var(--font-mono);font-size:var(--fs-12);color:var(--muted-2)">5/12</span>
+    </div>
+
+    <div class="side-body">
+      <div class="groups">
+        <button class="grp" aria-current="true"><span class="lt">A</span><span class="nm">合规与完整</span><span class="sc bad">2/3</span></button>
+        <button class="grp"><span class="lt">B</span><span class="nm">一致性</span><span class="sc">0/3</span></button>
+        <button class="grp"><span class="lt">C</span><span class="nm">结构</span><span class="sc">2/4</span></button>
+        <button class="grp"><span class="lt">D</span><span class="nm">质量</span><span class="sc">1/2</span></button>
+      </div>
+
+      <div class="side-sep"></div>
+
+      <div class="side-note">
+        <div class="side-note-h">阻塞</div>
+        <div class="side-note-row"><span>A·1 字数区间</span><b style="color:var(--bad)">2,158</b></div>
+        <div class="side-note-row"><span>B·3 引证入账</span><b>缺摘要</b></div>
+        <div class="side-note-row"><span>C·7 衔接四路</span><b>未接通</b></div>
+      </div>
+    </div>
+
+    <div class="side-foot" style="gap:var(--s2)">
+      <div class="side-note-row"><span>提交本章</span><b style="color:var(--warn)">还差 1 条</b></div>
+      <div class="row" style="margin-top:2px"><span>先跑 validate-citation 解锁 B 组</span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="head">
+      <div class="head-top">
+        <div class="ring-lg" style="--p:42"><b>5</b><span>/12</span></div>
+        <div>
+          <h1>第 010 章 · 门禁报告</h1>
+          <div class="sub" style="margin-top:4px">novel_gate_report · 2,158 字 · 22:58 生成</div>
+        </div>
+        <span class="spacer"></span>
+        <button class="btn" title="重跑">
+          <svg class="i"><use href="icons.svg#i-spark"/></svg>
+          重跑全部
+        </button>
+        <button class="btn primary" disabled>
+          <svg class="i"><use href="icons.svg#i-gates"/></svg>
+          提交本章
+        </button>
+      </div>
+      <div class="head-bar">
+        <span class="mini"><i class="dot ok"></i>通过 5</span>
+        <span class="mini"><i class="dot bad"></i>失败 1</span>
+        <span class="mini"><i class="dot pending"></i>未跑 6</span>
+        <span class="spacer"></span>
+        <span class="mono">改完正文会自动重算 A 组，B/C 需要重跑</span>
+      </div>
+    </div>
+
+    <div class="run-bar">
+      <svg class="i"><use href="icons.svg#i-spark"/></svg>
+      <div>
+        <b>正在重跑 B 组 · 3 / 12</b>
+        <span>B·3 已跑完，B·8 正在读世界图；预计 2 秒。结果回来会替换这一屏。</span>
+      </div>
+      <span class="chip warn">运行中</span>
+    </div>
+
+    <div class="gate-scroll">
+
+      <section class="group">
+        <div class="group-h">
+          <span class="lt">A</span>
+          <h2>合规与完整</h2>
+          <span class="n">2 / 3</span>
+          <span class="spacer"></span>
+          <span class="pass">硬门 · 任一条失败即拦截提交</span>
+        </div>
+        <div class="gate" aria-selected="true">
+          <span class="id"><i class="dot bad"></i>A·1</span>
+          <span class="nm">字数区间</span>
+          <span class="ev bad">2,158 字 · 区间 2000–2400</span>
+          <span class="chip bad">未过</span>
+          <span class="act"><button class="btn sm">重跑</button></span>
+        </div>
+        <div class="gate">
+          <span class="id"><i class="dot ok"></i>A·2</span>
+          <span class="nm">禁泄扫描</span>
+          <span class="ev">词表 2 个 · 无命中</span>
+          <span class="chip ok">通过</span>
+          <span class="act"><button class="btn sm">重跑</button></span>
+        </div>
+        <div class="gate">
+          <span class="id"><i class="dot ok"></i>A·5</span>
+          <span class="nm">章末钩子</span>
+          <span class="ev">「水门封了半条，剩下的半条门由谁守着？」</span>
+          <span class="chip ok">通过</span>
+          <span class="act"><button class="btn sm">重跑</button></span>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-h">
+          <span class="lt">B</span>
+          <h2>一致性</h2>
+          <span class="n">0 / 3</span>
+          <span class="spacer"></span>
+          <span class="pass">依赖第 010 章摘要</span>
+        </div>
+        <div class="gate">
+          <span class="id"><i class="dot pending"></i>B·3</span>
+          <span class="nm">引证入账</span>
+          <span class="ev">跑不了：候选摘要不存在 → 账本 / 摘要 / 第010章.json</span>
+          <span class="chip mute">未跑</span>
+          <span class="act"><button class="btn sm">跑</button></span>
+        </div>
+        <div class="gate">
+          <span class="id"><i class="dot pending"></i>B·8</span>
+          <span class="nm">世界图一致性</span>
+          <span class="ev">跑不了：第 10 章摘要不存在（先跑 validate-citation）</span>
+          <span class="chip mute">未跑</span>
+          <span class="act"><button class="btn sm">跑</button></span>
+        </div>
+        <div class="gate">
+          <span class="id"><i class="dot pending"></i>B·9</span>
+          <span class="nm">认知边界</span>
+          <span class="ev">无候选（M3 接入自动判定）</span>
+          <span class="chip mute">未跑</span>
+          <span class="act"><button class="btn sm">跑</button></span>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-h">
+          <span class="lt">C</span>
+          <h2>结构</h2>
+          <span class="n">2 / 4</span>
+          <span class="spacer"></span>
+          <span class="pass">对照章纲与开写包</span>
+        </div>
+        <div class="gate">
+          <span class="id"><i class="dot ok"></i>C·4</span>
+          <span class="nm">计划遵循</span>
+          <span class="ev">覆盖率 1.00 ≥ 0.6</span>
+          <span class="chip ok">通过</span>
+          <span class="act"><button class="btn sm">重跑</button></span>
+        </div>
+        <div class="gate">
+          <span class="id"><i class="dot pending"></i>C·7</span>
+          <span class="nm">衔接四路</span>
+          <span class="ev">M1 只接词表 + 延续，未接通</span>
+          <span class="chip mute">未接通</span>
+          <span class="act"><button class="btn sm">跑</button></span>
+        </div>
+        <div class="gate">
+          <span class="id"><i class="dot ok"></i>C·10</span>
+          <span class="nm">伏笔动作</span>
+          <span class="ev">本章无伏笔动作</span>
+          <span class="chip ok">通过</span>
+          <span class="act"><button class="btn sm">重跑</button></span>
+        </div>
+        <div class="gate">
+          <span class="id"><i class="dot pending"></i>C·11</span>
+          <span class="nm">承载力</span>
+          <span class="ev">M3 承载力启发式 · 未接通</span>
+          <span class="chip mute">未接通</span>
+          <span class="act"><button class="btn sm">跑</button></span>
+        </div>
+      </section>
+
+      <section class="group">
+        <div class="group-h">
+          <span class="lt">D</span>
+          <h2>质量</h2>
+          <span class="n">1 / 2</span>
+          <span class="spacer"></span>
+          <span class="pass">建议项 · 不拦提交</span>
+        </div>
+        <div class="gate">
+          <span class="id"><i class="dot ok"></i>D·6</span>
+          <span class="nm">疲劳词 / AI 腔</span>
+          <span class="ev">疲劳 0/千字 · AI 腔 0/千字（词表 14 个）</span>
+          <span class="chip ok">通过</span>
+          <span class="act"><button class="btn sm">重跑</button></span>
+        </div>
+        <div class="gate">
+          <span class="id"><i class="dot pending"></i>D·12</span>
+          <span class="nm">风格基线</span>
+          <span class="ev">M4 六维风格基线 · 未接通</span>
+          <span class="chip mute">未跑</span>
+          <span class="act"><button class="btn sm">跑</button></span>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="门禁明细">
+    <div class="tabs"><span class="tab is-on">判据 · 证据 · 历史</span></div>
+
+    <div class="inspect-body">
+      <section class="sect">
+        <div class="gk">A · 合规与完整 · A·1</div>
+        <div class="gname">字数区间</div>
+        <div style="display:flex;gap:6px;margin-top:var(--s3);flex-wrap:wrap">
+          <span class="chip bad">未过</span>
+          <span class="chip mute">blocking</span>
+          <span class="chip brass">硬门</span>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>判定</h3><span class="hint">机械可判</span></div>
+        <dl style="margin:0">
+          <div class="prop"><dt>实测</dt><dd><b>2,158</b> 字</dd></div>
+          <div class="prop"><dt>区间</dt><dd>2,000 – 2,400</dd></div>
+          <div class="prop"><dt>结论</dt><dd style="color:var(--bad)">区间内 → 应通过</dd></div>
+          <div class="prop"><dt>原因</dt><dd>报告是 21:12 的，正文 22:58 又改了 42 字</dd></div>
+        </dl>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>怎么修</h3><span class="hint">重跑即可</span></div>
+        <ul class="crit">
+          <li><svg class="i"><use href="icons.svg#i-check"/></svg><span>重跑 <b class="mono">novel_gate_report</b>，A·1 会读最新正文重算</span></li>
+          <li><svg class="i bad"><use href="icons.svg#i-x"/></svg><span>不要为了迁就旧报告去删字——正文现在是合规的</span></li>
+        </ul>
+        <div class="cmd" style="margin-top:var(--s3)"><span class="c"># 重跑本章门禁</span>
+<span class="p">$</span> novel_gate_report --book . --chapter 010</div>
+        <button class="btn sm" style="margin-top:var(--s3)">重跑 A·1</button>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>最近三次</h3><a href="audit.html">审计 ›</a></div>
+        <div class="items">
+          <div class="item">
+            <span class="label"><i class="dot bad"></i><span class="idx">21:12</span></span>
+            <span class="chip bad">2,116 字</span>
+            <span class="evidence">低于下限 2,000？不，是 2,116 在区间内 → 当时也是误报</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="idx">19:40</span></span>
+            <span class="chip ok">1,988 字</span>
+            <span class="evidence">低于下限 12 字 → 真实失败</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot ok"></i><span class="idx">18:02</span></span>
+            <span class="chip ok">1,904 字</span>
+            <span class="evidence">低于下限 96 字 → 真实失败</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">门禁 <b>5 / 12</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot bad"></i>1 项阻塞</span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">报告时间 <b>22:58</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item">选中 <b id="gate-sel">—</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">提交状态 <b>未提交 · 草稿</b></span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* 12 条明细是长列表：↑↓ / j·k 逐条走查，Home / End 跳首尾。
+     门禁报告是只读快照 —— 选中只改高亮，不改判定。 */
+  var rows = [].slice.call(document.querySelectorAll('.gate'));
+  var selBox = document.getElementById('gate-sel');
+  var idx = 0;
+
+  function label(row) {
+    if (!row) return '';
+    var id = row.querySelector('.id');
+    var nm = row.querySelector('.nm');
+    var chip = row.querySelector('.chip');
+    return [
+      ((id && id.textContent) || '').trim(),
+      ((nm && nm.textContent) || '').trim(),
+      ((chip && chip.textContent) || '').trim(),
+    ].filter(Boolean).join(' · ');
+  }
+
+  function select(i) {
+    if (!rows.length) return;
+    idx = Math.max(0, Math.min(rows.length - 1, i));
+    rows.forEach(function (row, n) {
+      row.setAttribute('aria-selected', String(n === idx));
+    });
+    if (selBox) selBox.textContent = label(rows[idx]);
+    var row = rows[idx];
+    if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); select(idx + 1); }
+    else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); select(idx - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); select(0); }
+    else if (e.key === 'End') { e.preventDefault(); select(rows.length - 1); }
+  });
+
+  rows.forEach(function (row, n) {
+    row.setAttribute('tabindex', '0');
+    row.addEventListener('click', function () { select(n); });
+  });
+  select(0);
+})();
+</script>
+</body>
+</html>

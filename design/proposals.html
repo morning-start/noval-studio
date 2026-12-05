@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>设定提案 · 潮汐纪年 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 本屏独有：待回写提案。
+   左边一列，右边一条：现在是什么、批了之后是什么、影响哪条门禁。 */
+
+.pp-cols {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--s4);
+  padding: var(--s4) var(--s5) var(--s12);
+  align-items: start;
+}
+.pp-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--surface); }
+.pp-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  gap: 2px var(--s2);
+  padding: 10px var(--s3);
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms;
+}
+.pp-row:first-child { border-top: 0; }
+.pp-row:hover { background: var(--surface-2); }
+.pp-row[aria-current="true"] { background: var(--surface-3); }
+.pp-row .k { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--accent); padding-top: 1px; }
+.pp-row b { display: block; font-size: var(--fs-12); font-weight: 600; color: var(--text-2); }
+.pp-row span.source { display: block; margin-top: 2px; font-size: var(--fs-11); color: var(--muted-2); }
+.pp-row .chip { grid-column: 3; grid-row: 1 / 3; align-self: center; }
+
+.pp-detail { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); overflow: hidden; }
+.pp-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.pp-head h2 { margin: 0; font-family: var(--font-serif); font-size: var(--fs-16); font-weight: 600; color: var(--text); }
+.pp-head .src { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+.pp-head .spacer { flex: 1; }
+
+.pp-diff { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); padding: var(--s4); }
+.pp-side { padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); }
+.pp-side.is-new { border-color: var(--accent-line); background: var(--accent-dim); }
+.pp-side .k { font-family: var(--font-mono); font-size: var(--fs-11); letter-spacing: .08em; color: var(--muted-2); }
+.pp-side.is-new .k { color: var(--accent); }
+.pp-side p { margin: var(--s2) 0 0; font-size: var(--fs-12); line-height: 1.7; color: var(--text-3); }
+.pp-impact { margin: 0; padding: 0 var(--s4) var(--s4); font-size: var(--fs-11); line-height: 1.7; color: var(--muted-2); }
+.pp-impact b { color: var(--text-3); font-weight: 500; }
+
+.pp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-top: 1px solid var(--line); background: var(--bg-window); }
+.pp-actions .hint { margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+
+.pp-reason { display: none; padding: var(--s3) var(--s4); border-top: 1px dashed var(--warn-line); background: var(--warn-dim); }
+.pp-reason.is-on { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-12); color: var(--text-2); }
+.pp-reason .input { flex: 1; min-width: 220px; }
+
+.pp-done { display: none; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4); border-top: 1px solid var(--ok-line); background: var(--ok-dim); font-size: var(--fs-11); color: var(--text-3); }
+.pp-done.is-on { display: flex; }
+.pp-done .i { width: 13px; height: 13px; color: var(--ok); }
+.pp-done a { color: var(--accent); text-decoration: none; }
+
+.pp-empty { padding: var(--s8) var(--s4); text-align: center; font-size: var(--fs-12); color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>设定提案</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架"><svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span></a>
+    <a class="rail-item" href="overview.html" aria-label="概览"><svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span></a>
+    <a class="rail-item" href="flow.html" aria-label="流程"><svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span></a>
+    <a class="rail-item" href="writing.html" aria-label="写作"><svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span></a>
+    <a class="rail-item" href="chapter.html" aria-label="单章"><svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span></a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲"><svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span></a>
+    <a class="rail-item" href="world.html" aria-label="世界图"><svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span></a>
+    <a class="rail-item" href="ledger.html" aria-label="账本"><svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁"><svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span></a>
+    <a class="rail-item" href="annotations.html" aria-label="批注"><svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书"><svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span></a>
+    <a class="rail-item" href="derivation.html" aria-label="推导"><svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span></a>
+    <a class="rail-item" href="review.html" aria-label="审读"><svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span></a>
+    <a class="rail-item" href="audit.html" aria-label="审计"><svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span></a>
+    <a class="rail-item" href="health.html" aria-label="体检"><svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span></a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span></a>
+  </nav>
+
+  <main class="main">
+
+    <div class="head">
+      <div class="head-top">
+        <h1>设定提案</h1>
+        <span class="sub">潮汐纪年 · 3 条待回写 · 世界图 10 实体 9 边</span>
+        <span class="spacer"></span>
+        <a class="btn" href="world.html">
+          <svg class="i"><use href="icons.svg#i-world"/></svg>
+          回到世界图
+        </a>
+        <a class="btn" href="flow.html">
+          <svg class="i"><use href="icons.svg#i-link"/></svg>
+          看流程
+        </a>
+      </div>
+      <div class="head-bar">
+        <span class="mini"><i class="dot warn"></i>提案不直接改图</span>
+        <span class="mini"><i class="dot ok"></i>批了才入图</span>
+        <span class="spacer"></span>
+        <span class="mono">退回要理由 · 每条都进审计</span>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="pp-cols">
+
+        <div class="pp-list" role="list" aria-label="待回写提案">
+          <button class="pp-row" type="button" data-id="edge" aria-current="true">
+            <span class="k">新边</span>
+            <span><b>沈砚 → 黑帆（敌对）</b><span class="source">第 009 章 · 改投黑帆</span></span>
+            <span class="chip warn">待回写</span>
+          </button>
+          <button class="pp-row" type="button" data-id="attr">
+            <span class="k">属性</span>
+            <span><b>水门 · 夜间只开半条</b><span class="source">第 010 章 · 第 4 段</span></span>
+            <span class="chip warn">待回写</span>
+          </button>
+          <button class="pp-row" type="button" data-id="ent">
+            <span class="k">新实体</span>
+            <span><b>闸墩上的无名者</b><span class="source">第 010 章 · 第 9 段</span></span>
+            <span class="chip warn">待回写</span>
+          </button>
+        </div>
+
+        <div class="pp-detail">
+          <div class="pp-head">
+            <span class="chip warn" data-d-kind>新边</span>
+            <h2 data-d-title>沈砚 → 黑帆（敌对）</h2>
+            <span class="spacer"></span>
+            <span class="src" data-d-src>出处 009-4 · 第 009 章</span>
+          </div>
+
+          <div class="pp-diff">
+            <div class="pp-side">
+              <div class="k">现在</div>
+              <p data-d-before>世界图里没有沈砚与黑帆之间的边。</p>
+            </div>
+            <div class="pp-side is-new">
+              <div class="k">批后</div>
+              <p data-d-after>新增敌对边：沈砚 —敌对→ 黑帆；置信 high；出处 009-4。</p>
+            </div>
+          </div>
+
+          <p class="pp-impact"><b>影响：</b><span data-d-impact>B·3 引证入账、B·8 世界图一致性；批了之后第 010 章的「改投黑帆」有边可查。</span></p>
+
+          <div class="pp-actions">
+            <button class="btn primary" type="button" data-approve>批准入图</button>
+            <button class="btn" type="button" data-reject>退回重拟</button>
+            <span class="hint">批准写一条 world_update 审计</span>
+          </div>
+
+          <div class="pp-reason" data-reason>
+            <label for="pp-why">退回理由</label>
+            <input class="input" id="pp-why" data-why placeholder="例如：出处只到章，不到段，先补引文">
+            <button class="btn sm" type="button" data-cancel>取消</button>
+            <button class="btn sm danger" type="button" data-confirm disabled>确认退回</button>
+          </div>
+
+          <div class="pp-done" data-done>
+            <svg class="i"><use href="icons.svg#i-check"/></svg>
+            <span data-done-t>已批准，写入世界图。审计多一条 world_update；门禁 B 组可重跑。</span>
+            <a href="world.html">回世界图 ›</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="提案规则">
+    <div class="tabs">
+      <span class="tab is-on">提案</span>
+      <a class="tab" href="world.html">世界图</a>
+    </div>
+
+    <div class="inspect-body">
+
+      <section class="sect">
+        <div class="sect-head"><h3>四条规则</h3><span class="hint">本地判据</span></div>
+        <div class="items">
+          <div class="item"><span class="label">提案不直接改图</span><span class="chip ok">保证</span><span class="evidence">生成器只写「待回写」，世界图还是 10 / 9</span></div>
+          <div class="item"><span class="label">批了才入图</span><span class="chip ok">保证</span><span class="evidence">批准写 world_update；不批就一直在提案里</span></div>
+          <div class="item"><span class="label">退回必须给理由</span><span class="chip warn">理由</span><span class="evidence">理由进审计；生成器下一次按理由重拟</span></div>
+          <div class="item"><span class="label">不跨书</span><span class="chip mute">活动书</span><span class="evidence">提案只属于当前这一本</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>这一批</h3></div>
+        <div class="items">
+          <div class="item"><span class="label">待回写</span><span class="chip warn">3 条</span></div>
+          <div class="item"><span class="label">本周已批</span><span class="chip ok">2 条</span></div>
+          <div class="item"><span class="label">本周退回</span><span class="chip mute">1 条</span><span class="evidence">「旧宅的灯」一条属性出处不足</span></div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>和门禁的关系</h3></div>
+        <p class="note-line" style="margin:0">
+          <svg class="i"><use href="icons.svg#i-gates"/></svg>
+          <span>B·3 与 B·8 读的是世界图；提案没批，第 010 章的「改投黑帆」就没有边可查，门禁会一直卡住。</span>
+        </p>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head"><h3>最近</h3><a href="audit.html">审计 ›</a></div>
+        <div class="items">
+          <div class="item"><span class="label mono">10-30 21:12</span><span class="chip mute">world_update</span><span class="evidence">水门 · 守门人归潮会（已批）</span></div>
+          <div class="item"><span class="label mono">10-30 20:58</span><span class="chip mute">proposal</span><span class="evidence">闸墩上的无名者（待回写）</span></div>
+        </div>
+      </section>
+
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">提案 <b>3 待回写</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">世界图 <b>10 实体 · 9 边</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item" data-sb-hint>选中「沈砚 → 黑帆」</span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+<script>
+/* 提案：选中 → 看「现在 / 批后」→ 批或退。
+   退回先要理由；批了才改世界图。 */
+(function () {
+  'use strict';
+
+  var DATA = {
+    edge: {
+      kind: '新边',
+      title: '沈砚 → 黑帆（敌对）',
+      src: '出处 009-4 · 第 009 章',
+      before: '世界图里没有沈砚与黑帆之间的边。',
+      after: '新增敌对边：沈砚 —敌对→ 黑帆；置信 high；出处 009-4。',
+      impact: 'B·3 引证入账、B·8 世界图一致性；批了之后第 010 章的「改投黑帆」有边可查。'
+    },
+    attr: {
+      kind: '属性',
+      title: '水门 · 夜间只开半条',
+      src: '出处 010-3 · 第 010 章',
+      before: '水门：内河与港渠之间的闸口。',
+      after: '追加属性「夜间只开半条 · 守门归潮会」；出处 010-3。',
+      impact: 'D·2 章末钩子与设定一致；不改变实体数。'
+    },
+    ent: {
+      kind: '新实体',
+      title: '闸墩上的无名者',
+      src: '出处 010-9 · 第 010 章',
+      before: '世界图里只有一个「闸墩」地点，没有人物。',
+      after: '新增人物「无名者」：身份未知，与林昭无已知关系；出处 010-9。',
+      impact: '人物 4 → 5；下一章若要写他，先有实体可引。'
+    }
+  };
+
+  var rows = [].slice.call(document.querySelectorAll('.pp-row'));
+  var kind = document.querySelector('[data-d-kind]');
+  var title = document.querySelector('[data-d-title]');
+  var src = document.querySelector('[data-d-src]');
+  var before = document.querySelector('[data-d-before]');
+  var after = document.querySelector('[data-d-after]');
+  var impact = document.querySelector('[data-d-impact]');
+  var reason = document.querySelector('[data-reason]');
+  var why = document.querySelector('[data-why]');
+  var confirm = document.querySelector('[data-confirm]');
+  var approve = document.querySelector('[data-approve]');
+  var reject = document.querySelector('[data-reject]');
+  var done = document.querySelector('[data-done]');
+  var doneT = document.querySelector('[data-done-t]');
+  var sbHint = document.querySelector('[data-sb-hint]');
+  var cur = 'edge';
+
+  function render(id) {
+    var d = DATA[id];
+    if (!d) return;
+    cur = id;
+    kind.textContent = d.kind;
+    title.textContent = d.title;
+    src.textContent = d.src;
+    before.textContent = d.before;
+    after.textContent = d.after;
+    impact.textContent = d.impact;
+    rows.forEach(function (r) {
+      if (r.getAttribute('data-id') === id) r.setAttribute('aria-current', 'true');
+      else r.removeAttribute('aria-current');
+    });
+    reason.classList.remove('is-on');
+    done.classList.remove('is-on');
+    approve.disabled = false;
+    reject.disabled = false;
+    approve.textContent = '批准入图';
+    if (sbHint) sbHint.textContent = '选中「' + d.title + '」';
+  }
+
+  rows.forEach(function (r) {
+    r.addEventListener('click', function () { render(r.getAttribute('data-id')); });
+  });
+
+  reject.addEventListener('click', function () {
+    reason.classList.add('is-on');
+    why.focus();
+  });
+
+  why.addEventListener('input', function () {
+    confirm.disabled = !why.value.trim();
+  });
+
+  document.querySelector('[data-cancel]').addEventListener('click', function () {
+    reason.classList.remove('is-on');
+    why.value = '';
+    confirm.disabled = true;
+    reject.focus();
+  });
+
+  confirm.addEventListener('click', function () {
+    if (confirm.disabled) return;
+    reason.classList.remove('is-on');
+    doneT.textContent = '已退回，理由已进审计。生成器会按理由重拟这一条；世界图未变。';
+    done.classList.add('is-on');
+    approve.disabled = true;
+    reject.disabled = true;
+    if (sbHint) sbHint.textContent = '已退回 · 世界图未变';
+  });
+
+  approve.addEventListener('click', function () {
+    if (approve.disabled) return;
+    approve.disabled = true;
+    reject.disabled = true;
+    approve.textContent = '已批准';
+    doneT.textContent = '已批准，写入世界图。审计多一条 world_update；门禁 B 组可重跑。';
+    done.classList.add('is-on');
+    if (sbHint) sbHint.textContent = '已批准 · 世界图已更新';
+  });
+
+  render(cur);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>世界图 · Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+  /* ── 侧栏的实体列表 ───────────────────────────────────────── */
+  .filters {
+    display: flex;
+    gap: 4px;
+    padding: 0 var(--s3) var(--s3);
+    flex-wrap: wrap;
+  }
+  .filter-chip {
+    height: 24px;
+    padding: 0 9px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-full);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: var(--fs-11);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .filter-chip:hover { color: var(--text-2); border-color: var(--line-3); }
+  .filter-chip[aria-pressed="true"] {
+    background: var(--surface-3);
+    border-color: var(--line-3);
+    color: var(--text);
+  }
+  .ents { display: flex; flex-direction: column; padding: 0 var(--s2) var(--s4); }
+  .ent {
+    display: grid;
+    grid-template-columns: 20px 1fr auto;
+    align-items: center;
+    gap: var(--s2);
+    padding: 6px var(--s2);
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--text-3);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .ent:hover { background: var(--surface-2); color: var(--text); }
+  .ent[aria-current="true"] { background: var(--surface-3); color: var(--text); }
+  .ent .glyph {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1px solid var(--line-2);
+    font-family: var(--font-serif);
+    font-size: var(--fs-11);
+    color: var(--muted);
+  }
+  .ent[aria-current="true"] .glyph {
+    border-color: var(--accent-line);
+    color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .ent .nm {
+    font-size: var(--fs-12);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ent .k { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+  .ent[hidden] { display: none; }
+
+  /* ── 图区 ─────────────────────────────────────────────────── */
+  .stage {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(var(--line-4) 1px, transparent 1px);
+    background-size: 22px 22px;
+    pointer-events: none;
+  }
+  .graph { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* 缩放条：和文档条同一行，按钮不再浮在画布上 */
+  .zoom {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    background: var(--bg);
+  }
+  .zoom .icon-btn { width: 24px; height: 24px; }
+  .zoom .icon-btn .i { width: 15px; height: 15px; }
+  .zoom-v {
+    min-width: 44px;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: var(--fs-11);
+    color: var(--muted);
+  }
+
+  /* 图例：侧栏脚里的一小块，和「事实边 / 认知边 / 未回写」同一组 */
+  .side-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding-bottom: var(--s3);
+    margin-bottom: var(--s3);
+    border-bottom: 1px solid var(--line);
+    font-size: var(--fs-11);
+    color: var(--muted-2);
+  }
+  .side-legend .li { display: inline-flex; align-items: center; gap: 6px; }
+  .side-legend .ln { width: 16px; height: 0; border-top: 1.5px solid var(--line-3); }
+  .side-legend .ln.dash { border-top-style: dashed; }
+  .side-legend .ln.dotted { border-top-style: dotted; }
+  .side-legend .ln.brass { border-color: var(--accent); }
+  .side-legend .ln.bad { border-color: var(--bad); opacity: .5; }
+  /* ── 图元素（坐标由脚本算，这里只管样子）──────────────────── */
+  .node { cursor: pointer; transition: opacity 0.16s ease; }
+  .node .ring { fill: var(--surface); stroke: var(--line-3); stroke-width: 1; }
+  .node .glyph {
+    fill: var(--text-3);
+    font-family: var(--font-serif);
+    font-size: var(--fs-13);
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .node.sm .glyph { font-size: var(--fs-11); }
+  .node .name { fill: var(--text-2); font-size: var(--fs-11); text-anchor: middle; }
+  .node .meta {
+    fill: var(--muted-2);
+    font-size: var(--fs-11);
+    text-anchor: middle;
+    font-family: var(--font-mono);
+  }
+  .node.sel .ring { fill: var(--accent-16); stroke: var(--accent); stroke-width: 1.5; }
+  .node.sel .glyph { fill: var(--accent-strong); }
+  .node.sel .name { fill: var(--text); }
+  .node.locked .ring { stroke-dasharray: 3 3; }
+  .node .halo { fill: none; stroke: var(--accent); stroke-width: 1; opacity: 0; }
+  .node.sel .halo { opacity: 0.35; }
+  .node.wg-off { opacity: 0.16; }
+  .edge { stroke: var(--line-3); stroke-width: 1; fill: none; }
+  .edge.perceived { stroke-dasharray: 4 4; stroke: var(--info); opacity: 0.55; }
+  .edge.hostile { stroke: var(--bad); opacity: 0.45; }
+  .edge.travel { stroke: var(--accent-line); }
+  .edge-label {
+    fill: var(--muted-2);
+    font-size: var(--fs-11);
+    font-family: var(--font-mono);
+    letter-spacing: 0.06em;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .edge-label.perceived { fill: var(--info); opacity: 0.85; }
+  .edge-label.hostile { fill: var(--bad); opacity: 0.8; }
+  .edge-label.travel { fill: var(--accent); }
+
+  /* ── 检视栏细节 ───────────────────────────────────────────── */
+  .ent-head { display: flex; align-items: center; gap: var(--s3); }
+  .ent-avatar {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--accent-line);
+    background: var(--accent-dim);
+    font-family: var(--font-serif);
+    font-size: var(--fs-16);
+    color: var(--accent-strong);
+  }
+  .ent-title { font-family: var(--font-serif); font-size: var(--fs-20); line-height: 1.2; }
+  .ent-kind {
+    font-size: var(--fs-11);
+    color: var(--muted-2);
+    margin-top: 3px;
+    font-family: var(--font-mono);
+    letter-spacing: 0.06em;
+  }
+  .rel {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    padding: 8px 0;
+    border-top: 1px dashed var(--line);
+    font-size: var(--fs-12);
+  }
+  .rel:first-child { border-top: 0; }
+  .rel .who { color: var(--text-2); }
+  .rel .how { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+  .rel .st { margin-left: auto; }
+  .quote-mini {
+    margin-top: var(--s2);
+    padding: var(--s2) var(--s3);
+    border-left: 2px solid var(--line-3);
+    background: var(--surface-2);
+    border-radius: 0 var(--r-xs) var(--r-xs) 0;
+    font-family: var(--font-serif);
+    font-size: var(--fs-12);
+    line-height: 1.75;
+    color: var(--text-3);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span>世界图</span>
+      <span class="sep">·</span>
+      <span class="num">截至第 010 章</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索实体"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="检查正文与图的差异"><svg class="i"><use href="icons.svg#i-check"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架">
+      <svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span>
+    </a>
+
+    <a class="rail-item" href="overview.html" aria-label="概览">
+      <svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span>
+    </a>
+    <a class="rail-item" href="flow.html" aria-label="流程">
+      <svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span>
+    </a>
+
+    <a class="rail-item" href="writing.html" aria-label="写作">
+      <svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span>
+    </a>
+    <a class="rail-item" href="chapter.html" aria-label="单章">
+      <svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span>
+    </a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲">
+      <svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span>
+    </a>
+    <a class="rail-item" href="world.html" aria-current="page" aria-label="世界图">
+      <svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span>
+    </a>
+    <a class="rail-item" href="ledger.html" aria-label="账本">
+      <svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁">
+      <svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span>
+    </a>
+    <a class="rail-item" href="annotations.html" aria-label="批注">
+      <svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span>
+    </a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书">
+      <svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span>
+    </a>
+    <a class="rail-item" href="derivation.html" aria-label="推导">
+      <svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span>
+    </a>
+    <a class="rail-item" href="review.html" aria-label="审读">
+      <svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span>
+    </a>
+    <a class="rail-item" href="audit.html" aria-label="审计">
+      <svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span>
+    </a>
+    <div class="rail-spacer"></div>    <a class="rail-item" href="health.html" aria-label="体检">
+      <svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span>
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置">
+      <svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span>
+    </a>
+  </nav>
+
+  <aside class="side" aria-label="实体">
+    <div class="side-head">
+      <span class="side-title">实体 · <span data-wg="count">10</span></span>
+      <a class="icon-btn" href="proposals.html" title="待回写提案（3）"><svg class="i"><use href="icons.svg#i-link"/></svg></a>
+    </div>
+    <label class="side-search">
+      <svg class="i"><use href="icons.svg#i-search"/></svg>
+      <input type="search" placeholder="名字 / 别名 / 属性" aria-label="搜索实体">
+      <kbd>⌘F</kbd>
+    </label>
+    <div class="filters" role="group" aria-label="按类型过滤"></div>
+    <div class="side-body">
+      <div class="ents"></div>
+    </div>
+    <div class="side-foot">
+      <div class="side-legend" aria-label="图例">
+        <span class="li"><span class="ln brass"></span>事实（已发生）</span>
+        <span class="li"><span class="ln dash"></span>认知（某人以为）</span>
+        <span class="li"><span class="ln bad"></span>敌对</span>
+        <span class="li"><span class="ln dotted"></span>已封存</span>
+      </div>
+      <div class="row"><span>事实边</span><b data-wg="fact">7</b></div>
+      <div class="row"><span>认知边</span><b data-wg="cog">2</b></div>
+      <div class="row"><span>未回写</span><b data-wg="pending" style="color:var(--warn)">1</b></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="doc-bar">
+      <span class="doc-bar-t">世界图</span>
+      <span class="doc-bar-meta">10 个实体 · 9 条边 · 截至第 010 章</span>
+      <span class="spacer"></span>
+      <div class="zoom" role="group" aria-label="缩放">
+        <button class="icon-btn" type="button" data-zoom="out" title="缩小" aria-label="缩小"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+        <span class="zoom-v" data-zoom-v>100%</span>
+        <button class="icon-btn" type="button" data-zoom="in" title="放大" aria-label="放大"><svg class="i"><use href="icons.svg#i-plus"/></svg></button>
+      </div>
+      <button class="btn sm" type="button" data-zoom="fit">适配</button>
+    </div>
+
+    <div class="stage">
+      <svg class="graph" viewBox="0 0 820 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="世界图：人物、地点、物件之间的关系">
+        <defs>
+          <marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 1 7 4 0 7z" fill="var(--line-3)"/>
+          </marker>
+          <marker id="ar-p" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 1 7 4 0 7z" fill="var(--info)" opacity=".7"/>
+          </marker>
+          <marker id="ar-t" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0 1 7 4 0 7z" fill="var(--accent)"/>
+          </marker>
+        </defs>
+        <g data-layer="edges"></g>
+        <g data-layer="edge-labels"></g>
+        <g data-layer="nodes"></g>
+      </svg>
+
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="实体详情">
+    <div class="tabs"><span class="tab is-on">实体 · 关系 · 最近引文</span></div>
+    <div class="inspect-body"></div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">节点 <b data-wg="nodes">10</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">边 <b data-wg="edges">9</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot ok"></i>图已同步到 010</span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">点节点看属性 · 滚轮缩放 · 只读，改动走 <b>world_update</b></span>
+    <span class="spacer"></span>
+    <span class="sb-item">最近修改 <b>novel_world_update · 22:41</b></span>
+  </footer>
+
+</div>
+<script>
+(function () {
+  'use strict';
+
+  /* ══════════════════════════════════════════════════════════════
+     世界图 · 力导向布局
+     ──────────────────────────────────────────────────────────────
+     画布是固定的 viewBox（820×560），位置全部由下面的模拟算出来：
+       · 库仑斥力   —— 每对节点互相推开
+       · 弹簧力     —— 每条边把两端拉向各自的理想长度（按关系类型不同）
+       · 向心引力   —— 防止整张图被斥力推散
+       · 阻尼 + 每轮限位移 —— 收敛，不抖
+     跑满 ITERATIONS 轮就冻结，之后不再动（不是每帧重算）。
+     初始位置用固定种子的 LCG，所以每次刷新布局完全一样。
+     ══════════════════════════════════════════════════════════════ */
+
+  // >>> WG-PURE
+  const W = 820;                 // viewBox 宽
+  const H = 560;                 // viewBox 高
+  const LABEL_PAD = 8;           // 标签四周留白（参与碰撞的包围盒外扩）
+  /* 工具条、图例、提示都进了骨架，画布是干净的一块：四边留一样的白 */
+  const MARGIN = { top: 26, right: 28, bottom: 26, left: 28 };
+
+  /* 节点表：id / 名称 / 字形 / 半径（重要性）/ 类型 / 侧栏短标 / 检视栏内容 */
+  const NODES = [
+    {
+      id: 'linzhao', name: '林昭', glyph: '林', r: 25, cat: '人物', k: '主角',
+      meta: 'POV · 主角', kindLine: 'PERSON · 主角 · POV',
+      chips: [['第 001 章起', 'brass'], ['出场 9 章', 'mute'], ['认知一致', 'ok']],
+      props: [
+        ['年龄', '<b>27</b>'],
+        ['身份', '潮会旧部之女 · 现为<b>掮客</b>'],
+        ['位置', '<b>内河 · 水门</b>（010 章夜）'],
+        ['持有', '黄铜怀表 · 海图残页'],
+        ['知道', '父亲死因不明；不知沈砚已改投'],
+      ],
+      quote: {
+        chapter: '第 010 章',
+        text: '她把手伸进衣襟，摸到那块黄铜的壳，凉的。父亲走的那夜，表停在丑时，她一直没敢找人修。',
+        refs: ['引证 exact', 'L12–14'],
+      },
+      stale: { label: '沈砚的行踪', text: '010 章摘要有「改投黑帆」，图里仍是「潮会 · 旧属」' },
+    },
+    {
+      id: 'shenyan', name: '沈砚', glyph: '沈', r: 23, cat: '人物', k: '反派',
+      meta: '反派', kindLine: 'PERSON · 反派',
+      chips: [['第 003 章起', 'mute'], ['出场 7 章', 'mute'], ['待回写', 'bad']],
+      props: [
+        ['年龄', '34'],
+        ['身份', '潮会旧部 · 今随黑帆'],
+        ['位置', '南码头（010 章）'],
+        ['人称', '改投之前，潮会里叫他「沈二」'],
+        ['未回写', '改投一事还没落进图里'],
+      ],
+      quote: {
+        chapter: '第 010 章',
+        text: '沈砚改投黑帆，潮会的旧牌挂在南码头的桩上，没人去摘。',
+        refs: ['引证 normalized', 'S2'],
+      },
+    },
+    {
+      id: 'lubo', name: '陆伯', glyph: '陆', r: 18, cat: '人物', k: '配角',
+      meta: '配角 · 知情', kindLine: 'PERSON · 配角 · 知情',
+      chips: [['第 002 章起', 'mute'], ['出场 5 章', 'mute'], ['知情', 'info']],
+      props: [
+        ['年龄', '58'],
+        ['身份', '旧宅守屋人'],
+        ['位置', '南码头一带'],
+        ['掌管', '旧宅的钥匙'],
+        ['以为', '林父已死'],
+      ],
+      quote: {
+        chapter: '第 007 章',
+        text: '陆伯说那夜雨大，他听见门响，以为是风。',
+        refs: ['引证 exact', 'L03–04'],
+      },
+    },
+    {
+      id: 'chaohui', name: '潮会', glyph: '潮', r: 19, cat: '势力', k: '势力',
+      meta: '势力', kindLine: 'FACTION · 势力',
+      chips: [['第 002 章起', 'mute'], ['已散', 'mute']],
+      props: [
+        ['性质', '旧部结社 · 已散'],
+        ['据地', '南码头'],
+        ['旧首', '林父'],
+        ['现状', '名头散了，人还在码头上讨生活'],
+      ],
+      quote: {
+        chapter: '第 004 章',
+        text: '潮会早散了，散的只是名头，人还在码头上讨生活。',
+        refs: ['引证 exact', 'L18'],
+      },
+    },
+    {
+      id: 'heifan', name: '黑帆', glyph: '黑', r: 18, cat: '势力', k: '势力',
+      meta: '势力 · 暗中', kindLine: 'FACTION · 势力 · 暗中',
+      chips: [['第 009 章起', 'mute'], ['暗中', 'warn']],
+      props: [
+        ['性质', '私运 · 暗中'],
+        ['据地', '南码头'],
+        ['新收', '沈砚'],
+        ['露面', '未正面出场'],
+      ],
+      quote: {
+        chapter: '第 010 章',
+        text: '黑帆不靠岸，只在雾里递货，递完就走。',
+        refs: ['引证 exact', 'L27'],
+      },
+    },
+    {
+      id: 'shuimen', name: '内河 · 水门', glyph: '水', r: 21, cat: '地点', k: '地点',
+      meta: '场景 · 010', kindLine: 'PLACE · 地点 · 第 010 章',
+      chips: [['第 010 章', 'brass'], ['半封', 'warn']],
+      props: [
+        ['类型', '水路关卡'],
+        ['首现', '第 010 章'],
+        ['状态', '半封'],
+        ['在场', '林昭（夜）'],
+        ['备注', '闸只开一半'],
+      ],
+      quote: {
+        chapter: '第 010 章',
+        text: '水门的闸只开一半，船过得侧着身。',
+        refs: ['引证 exact', 'L05'],
+      },
+    },
+    {
+      id: 'jiuzhai', name: '旧宅', glyph: '旧', r: 19, cat: '地点', k: '地点',
+      meta: '已封 · 001', kindLine: 'PLACE · 地点 · 已封', locked: true,
+      chips: [['第 001 章', 'mute'], ['已封存', 'warn']],
+      props: [
+        ['类型', '宅院'],
+        ['首现', '第 001 章'],
+        ['状态', '已封'],
+        ['最后', '林父'],
+        ['备注', '封条是新的，锁没换'],
+      ],
+      quote: {
+        chapter: '第 001 章',
+        text: '门上的封条是新的，锁还是旧的那把。',
+        refs: ['引证 exact', 'L02'],
+      },
+    },
+    {
+      id: 'matou', name: '南码头', glyph: '码', r: 19, cat: '地点', k: '地点',
+      meta: '场景 · 005', kindLine: 'PLACE · 地点 · 第 005 章',
+      chips: [['第 005 章', 'mute'], ['仍在用', 'ok']],
+      props: [
+        ['类型', '码头'],
+        ['首现', '第 005 章'],
+        ['状态', '仍在用'],
+        ['在场', '潮会 · 黑帆'],
+      ],
+      quote: {
+        chapter: '第 005 章',
+        text: '南码头的灯到子时才灭，灭了以后还有人在卸货。',
+        refs: ['引证 exact', 'L11'],
+      },
+    },
+    {
+      id: 'huaibiao', name: '黄铜怀表', glyph: '表', r: 16, cat: '物件', k: '物件',
+      meta: '物件 · 停于丑时', kindLine: 'ITEM · 物件 · 停于丑时',
+      chips: [['第 001 章', 'mute'], ['停于丑时', 'brass']],
+      props: [
+        ['类型', '物件'],
+        ['首现', '第 001 章'],
+        ['状态', '停于丑时'],
+        ['持有', '林昭'],
+        ['来历', '林父遗物'],
+      ],
+      quote: {
+        chapter: '第 010 章',
+        text: '她把手伸进衣襟，摸到那块黄铜的壳，凉的。',
+        refs: ['引证 exact', 'L13'],
+      },
+    },
+    {
+      id: 'linfu', name: '林父', glyph: '父', r: 17, cat: '人物', k: '已故',
+      meta: '已故 · 丑时', kindLine: 'PERSON · 已故',
+      chips: [['第 001 章', 'mute'], ['已故', 'bad']],
+      props: [
+        ['卒于', '丑时（010 章之前）'],
+        ['身份', '潮会旧部 · 掮客'],
+        ['死因', '不明'],
+        ['遗物', '黄铜怀表 · 海图残页'],
+        ['最后所在', '旧宅'],
+      ],
+      quote: {
+        chapter: '第 001 章',
+        text: '父亲走的那夜，表停在丑时。',
+        refs: ['引证 exact', 'L22'],
+      },
+    },
+  ];
+
+  /* 边表：source / target / 关系 / 类型 / 理想边长
+     kind: plain=事实（灰实线） travel=事实（黄铜） hostile=敌对（红） perceived=认知（蓝虚线） */
+  const EDGES = [
+    { from: 'linzhao', to: 'huaibiao', label: '持有', kind: 'travel', len: 112 },
+    { from: 'linzhao', to: 'chaohui', label: '旧属', kind: 'plain', len: 128 },
+    { from: 'linzhao', to: 'shuimen', label: '来自', kind: 'plain', len: 122 },
+    { from: 'shenyan', to: 'heifan', label: '改投', kind: 'hostile', len: 150, pending: true },
+    { from: 'heifan', to: 'matou', label: '盘踞', kind: 'plain', len: 132 },
+    { from: 'shuimen', to: 'matou', label: '夜入', kind: 'travel', len: 120 },
+    { from: 'linfu', to: 'jiuzhai', label: '回到', kind: 'plain', len: 112 },
+    { from: 'linzhao', to: 'shenyan', label: '不知其改投', kind: 'perceived', len: 190 },
+    { from: 'lubo', to: 'linfu', label: '以为已死', kind: 'perceived', len: 176 },
+  ];
+
+  /* 估算文字宽度：中文按 1em，西文按 0.58em。用来做碰撞盒子，不用量 DOM */
+  function textWidth(s, fs) {
+    let w = 0;
+    for (const ch of s) w += ch.codePointAt(0) < 128 ? fs * 0.58 : fs;
+    return w;
+  }
+
+  /* 布局用的视觉包围盒：圆 + 下面两行标签（名字、meta）的并集 */
+  function nodeBox(nd) {
+    return {
+      hw: Math.max(nd.r, textWidth(nd.name, 12) / 2, textWidth(nd.meta, 12) / 2) + LABEL_PAD,
+      hh: nd.r + 20,
+      oy: 16,
+    };
+  }
+
+  /* 排边标签用的精确形状：圆一个盒、下面两行字一个盒。
+     用并集矩形会把「圆旁边的空当」也当成禁区，标签就摆不进去了 */
+  function nodeGeo(nd) {
+    const tw = Math.max(textWidth(nd.name, 12), textWidth(nd.meta, 12)) / 2;
+    return { r: nd.r, tw: tw, th: 15.5, toy: nd.r + 21.5 };
+  }
+
+  /* 硬分离：视觉包围盒两两不重叠，留 gap 像素 */
+  function separate(pos, box, gap, iters) {
+    const n = pos.length;
+    for (let it = 0; it < iters; it++) {
+      let worst = 0;
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          const dx = pos[j].x - pos[i].x;
+          const dy = (pos[j].y + box[j].oy) - (pos[i].y + box[i].oy);
+          const ox = box[i].hw + box[j].hw + gap - Math.abs(dx);
+          const oy = box[i].hh + box[j].hh + gap - Math.abs(dy);
+          if (ox <= 0 || oy <= 0) continue;
+          if (Math.min(ox, oy) > worst) worst = Math.min(ox, oy);
+          if (ox < oy) {
+            const s = (dx < 0 ? -1 : 1) * ox * 0.5;
+            pos[i].x -= s;
+            pos[j].x += s;
+          } else {
+            const s = (dy < 0 ? -1 : 1) * oy * 0.5;
+            pos[i].y -= s;
+            pos[j].y += s;
+          }
+        }
+      }
+      if (worst < 0.2) break;
+    }
+  }
+
+  function rectGap(x, y, w, h, cx, cy, hw, hh) {
+    const ox = hw + w / 2 + 2 - Math.abs(x - cx);
+    const oy = hh + h / 2 + 2 - Math.abs(y - cy);
+    return ox > 0 && oy > 0 ? 20 + Math.min(ox, oy) : 0;
+  }
+
+  function clearPenalty(x, y, w, h, pos, geo) {
+    let pen = 0;
+    for (let i = 0; i < pos.length; i++) {
+      const g = geo[i];
+      const p = pos[i];
+      pen += rectGap(x, y, w, h, p.x, p.y, g.r, g.r);
+      pen += rectGap(x, y, w, h, p.x, p.y + g.toy, g.tw, g.th);
+    }
+    return pen;
+  }
+
+  /* 边标签：沿边试一串位置，取「最不坏」的那个（不压节点、不压别的标签、不贴边） */
+  function placeLabels(links, pos, geo) {
+    const out = [];
+    const taken = [];
+    const ts = [0.5, 0.45, 0.55, 0.4, 0.6, 0.34, 0.66, 0.28, 0.72];
+    const offs = [0, -13, 13, -24, 24, -36, 36, -50, 50];
+
+    for (const e of links) {
+      const a = pos[e.s];
+      const b = pos[e.t];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const L = Math.max(Math.hypot(dx, dy), 1);
+      const ux = dx / L;
+      const uy = dy / L;
+      const w = textWidth(e.label, 12) + e.label.length * 0.72 + 6;
+      const h = 15;
+      let best = { x: a.x + dx * 0.5, y: a.y + dy * 0.5, w: w, h: h };
+      let bestScore = -Infinity;
+
+      for (const o of offs) {
+        for (const t of ts) {
+          const x = a.x + dx * t - uy * o;
+          const y = a.y + dy * t + ux * o;
+          let score = -clearPenalty(x, y, w, h, pos, geo);
+          if (x - w / 2 < 3 || x + w / 2 > W - 3 || y - h / 2 < 3 || y + h / 2 > H - 3) score -= 100;
+          for (const r of taken) {
+            if (Math.abs(r.x - x) < (r.w + w) / 2 + 2 && Math.abs(r.y - y) < (r.h + h) / 2 + 2) {
+              score -= 60;
+            }
+          }
+          // 同等条件下优先靠中点、少偏移
+          score -= Math.abs(o) * 0.12 + Math.abs(t - 0.5) * 3;
+          if (score > bestScore) {
+            bestScore = score;
+            best = { x: x, y: y, w: w, h: h };
+          }
+        }
+      }
+      taken.push(best);
+      out.push(best);
+    }
+    return out;
+  }
+
+  /* 主流程：模拟 → 硬分离 → 缩放进 viewBox → 排边标签 */
+  function computeLayout(nodes, edges, width, height) {
+    const n = nodes.length;
+    const idx = new Map(nodes.map((nd, i) => [nd.id, i]));
+    const box = nodes.map(nodeBox);
+    const cx = width / 2;
+    const cy = height / 2;
+
+    /* 固定种子（LCG）：初始位置每次刷新都一样 */
+    let seed = 42;
+    const rnd = function () {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+
+    const pos = nodes.map(function (nd, i) {
+      const a = (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.9;
+      const rad = Math.min(width, height) * (0.14 + rnd() * 0.2);
+      return { x: cx + Math.cos(a) * rad, y: cy + Math.sin(a) * rad, vx: 0, vy: 0 };
+    });
+
+    const REPULSION = 26000;   // 库仑斥力常数（k²）
+    const SPRING = 0.055;      // 弹簧刚度
+    /* 向心引力对两个方向给不同权重：安全区是宽的，
+       各向同性的引力最后会落成一个近乎正方形的小团，两边留一大片空。
+       权重比取安全区宽高比，布局自己就长成填得满这块区域的形状。 */
+    const GRAVITY_X = 0.02 * ((height - MARGIN.top - MARGIN.bottom) / (width - MARGIN.left - MARGIN.right));
+    const GRAVITY_Y = 0.02;
+    const DAMPING = 0.86;      // 阻尼
+    const MAX_STEP = 16;       // 每轮最大位移
+    const ITERATIONS = 420;    // 跑完就冻结
+
+    const links = edges.map(function (e) {
+      return { s: idx.get(e.from), t: idx.get(e.to), label: e.label, kind: e.kind, len: e.len, pending: e.pending };
+    });
+
+    for (let it = 0; it < ITERATIONS; it++) {
+      const fx = new Float64Array(n);
+      const fy = new Float64Array(n);
+
+      // 斥力
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          let dx = pos[i].x - pos[j].x;
+          let dy = pos[i].y - pos[j].y;
+          let d2 = dx * dx + dy * dy;
+          if (d2 < 0.01) {
+            dx = i - j + 0.5;
+            dy = 0.5;
+            d2 = dx * dx + dy * dy;
+          }
+          const d = Math.sqrt(d2);
+          const f = REPULSION / d2;
+          fx[i] += (dx / d) * f;
+          fy[i] += (dy / d) * f;
+          fx[j] -= (dx / d) * f;
+          fy[j] -= (dy / d) * f;
+        }
+      }
+
+      // 弹簧
+      for (const e of links) {
+        const a = pos[e.s];
+        const b = pos[e.t];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.max(Math.hypot(dx, dy), 0.01);
+        const f = SPRING * (d - e.len);
+        fx[e.s] += (dx / d) * f;
+        fy[e.s] += (dy / d) * f;
+        fx[e.t] -= (dx / d) * f;
+        fy[e.t] -= (dy / d) * f;
+      }
+
+      // 向心
+      for (let i = 0; i < n; i++) {
+        fx[i] += (cx - pos[i].x) * GRAVITY_X;
+        fy[i] += (cy - pos[i].y) * GRAVITY_Y;
+      }
+
+      // 积分 + 阻尼 + 每轮限位移
+      for (let i = 0; i < n; i++) {
+        let vx = (pos[i].vx + fx[i]) * DAMPING;
+        let vy = (pos[i].vy + fy[i]) * DAMPING;
+        const sp = Math.hypot(vx, vy);
+        if (sp > MAX_STEP) {
+          vx = (vx / sp) * MAX_STEP;
+          vy = (vy / sp) * MAX_STEP;
+        }
+        pos[i].vx = vx;
+        pos[i].vy = vy;
+        pos[i].x += vx;
+        pos[i].y += vy;
+      }
+    }
+
+    // 节点与标签都不许重叠
+    separate(pos, box, 10, 500);
+
+    // 收进安全区：等比缩放 + 居中。左边距让开浮动的工具条，下边距让开图例与提示条
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const b = box[i];
+      minX = Math.min(minX, pos[i].x - b.hw);
+      maxX = Math.max(maxX, pos[i].x + b.hw);
+      minY = Math.min(minY, pos[i].y + b.oy - b.hh);
+      maxY = Math.max(maxY, pos[i].y + b.oy + b.hh);
+    }
+    const availW = width - MARGIN.left - MARGIN.right;
+    const availH = height - MARGIN.top - MARGIN.bottom;
+    const k = Math.min(availW / (maxX - minX), availH / (maxY - minY));
+    const ox = (minX + maxX) / 2;
+    const oy = (minY + maxY) / 2;
+    const tx = MARGIN.left + availW / 2;
+    const ty = MARGIN.top + availH / 2;
+    /* 按「包围盒中心」缩放，再按各自的 oy 还原 —— 盒子中心不是节点中心，
+       直接缩放节点中心会让量出来的盒子和画出来的盒子差半个 oy */
+    for (let i = 0; i < n; i++) {
+      const oyBox = box[i].oy;
+      pos[i].x = tx + (pos[i].x - ox) * k;
+      pos[i].y = ty + (pos[i].y + oyBox - oy) * k - oyBox;
+    }
+
+    const labels = placeLabels(links, pos, nodes.map(nodeGeo));
+    return { pos: pos, box: box, labels: labels, links: links, scale: k };
+  }
+  // <<< WG-PURE
+
+  /* ── 渲染 ──────────────────────────────────────────────────── */
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.querySelector('.graph');
+  const gEdges = svg.querySelector('[data-layer="edges"]');
+  const gLabels = svg.querySelector('[data-layer="edge-labels"]');
+  const gNodes = svg.querySelector('[data-layer="nodes"]');
+  const inspectBody = document.querySelector('.inspect-body');
+  const entsBox = document.querySelector('.ents');
+  const filtersBox = document.querySelector('.filters');
+
+  const byId = new Map(NODES.map(function (nd, i) { return [nd.id, i]; }));
+  const layout = computeLayout(NODES, EDGES, W, H);
+  const pos = layout.pos;
+  const box = layout.box;
+
+  function el(name, attrs, text) {
+    const node = document.createElementNS(NS, name);
+    if (attrs) {
+      for (const key in attrs) {
+        if (attrs[key] !== null && attrs[key] !== undefined) node.setAttribute(key, attrs[key]);
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function edgeClass(kind) {
+    return 'edge' + (kind === 'plain' ? '' : ' ' + kind);
+  }
+
+  /* 边 + 边标签 */
+  EDGES.forEach(function (e, i) {
+    const si = byId.get(e.from);
+    const ti = byId.get(e.to);
+    const a = pos[si];
+    const b = pos[ti];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const L = Math.max(Math.hypot(dx, dy), 1);
+    const ux = dx / L;
+    const uy = dy / L;
+    const x1 = a.x + ux * (NODES[si].r + 3);
+    const y1 = a.y + uy * (NODES[si].r + 3);
+    const x2 = b.x - ux * (NODES[ti].r + 6);
+    const y2 = b.y - uy * (NODES[ti].r + 6);
+    const marker = e.kind === 'perceived' ? 'ar-p' : e.kind === 'travel' ? 'ar-t' : 'ar';
+
+    gEdges.appendChild(el('path', {
+      class: edgeClass(e.kind),
+      d: 'M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + 'L' + x2.toFixed(1) + ' ' + y2.toFixed(1),
+      'marker-end': 'url(#' + marker + ')',
+    }));
+
+    const lb = layout.labels[i];
+    gLabels.appendChild(el('text', {
+      class: 'edge-label' + (e.kind === 'plain' ? '' : ' ' + e.kind),
+      x: lb.x.toFixed(1),
+      y: lb.y.toFixed(1),
+    }, e.label));
+  });
+
+  /* 节点：圆 + 字形 + 名字 + meta，坐标全部来自布局 */
+  NODES.forEach(function (nd, i) {
+    const p = pos[i];
+    const g = el('g', {
+      class: 'node' + (nd.locked ? ' locked' : '') + (nd.r < 23 ? ' sm' : ''),
+      'data-id': nd.id,
+      'data-cat': nd.cat,
+      tabindex: '0',
+      role: 'button',
+      'aria-label': nd.name + ' · ' + nd.meta,
+    });
+    g.appendChild(el('circle', { class: 'halo', cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: nd.r + 9 }));
+    g.appendChild(el('circle', { class: 'ring', cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: nd.r }));
+    g.appendChild(el('text', { class: 'glyph', x: p.x.toFixed(1), y: p.y.toFixed(1) }, nd.glyph));
+    g.appendChild(el('text', { class: 'name', x: p.x.toFixed(1), y: (p.y + nd.r + 18).toFixed(1) }, nd.name));
+    g.appendChild(el('text', { class: 'meta', x: p.x.toFixed(1), y: (p.y + nd.r + 32).toFixed(1) }, nd.meta));
+    gNodes.appendChild(g);
+  });
+
+  /* ── 侧栏 ──────────────────────────────────────────────────── */
+  const CATS = [
+    ['全部', null],
+    ['人物', '人物'],
+    ['地点', '地点'],
+    ['势力', '势力'],
+    ['物件', '物件'],
+  ];
+
+  /* 物件的说明挂在 title 上 —— 它是账本 facts[].kind=item 的只读投影，不参与图编辑 */
+  const CAT_TITLE = { 物件: '账本 facts[].kind=item 的只读投影，不参与图编辑' };
+
+  function countOf(cat) {
+    return cat ? NODES.filter(function (nd) { return nd.cat === cat; }).length : NODES.length;
+  }
+
+  filtersBox.innerHTML = CATS.map(function (c, i) {
+    const title = c[1] && CAT_TITLE[c[1]] ? ' title="' + CAT_TITLE[c[1]] + '"' : '';
+    return '<button class="filter-chip" data-cat="' + (c[1] || '') + '" aria-pressed="' + (i === 0) + '"' + title + '>' +
+      c[0] + ' <span class="mono">' + countOf(c[1]) + '</span></button>';
+  }).join('');
+
+  entsBox.innerHTML = NODES.map(function (nd) {
+    return '<button class="ent" data-id="' + nd.id + '">' +
+      '<span class="glyph">' + nd.glyph + '</span>' +
+      '<span class="nm">' + nd.name + '</span>' +
+      '<span class="k">' + nd.k + '</span></button>';
+  }).join('');
+
+  /* 计数全部从两张表推，不另写一份 */
+  const factCount = EDGES.filter(function (e) { return e.kind !== 'perceived'; }).length;
+  const cogCount = EDGES.filter(function (e) { return e.kind === 'perceived'; }).length;
+  const pendingCount = EDGES.filter(function (e) { return e.pending; }).length;
+  document.querySelector('[data-wg="count"]').textContent = NODES.length;
+  document.querySelector('[data-wg="nodes"]').textContent = NODES.length;
+  document.querySelector('[data-wg="edges"]').textContent = EDGES.length;
+  document.querySelector('[data-wg="fact"]').textContent = factCount;
+  document.querySelector('[data-wg="cog"]').textContent = cogCount;
+  document.querySelector('[data-wg="pending"]').textContent = pendingCount;
+
+  /* ── 检视栏 ────────────────────────────────────────────────── */
+  function relState(e) {
+    if (e.pending) return ['bad', '待回写'];
+    if (e.kind === 'perceived') return ['mute', '认知'];
+    if (e.kind === 'hostile') return ['bad', '敌对'];
+    return ['ok', '事实'];
+  }
+
+  function inspectorHTML(nd) {
+    const rels = EDGES.filter(function (e) {
+      return e.from === nd.id || e.to === nd.id;
+    }).map(function (e) {
+      const outgoing = e.from === nd.id;
+      const other = NODES[byId.get(outgoing ? e.to : e.from)];
+      const st = relState(e);
+      return '<div class="rel">' +
+        '<span class="who">' + other.name + '</span>' +
+        '<span class="how">' + (outgoing ? '→' : '←') + ' ' + e.label + '</span>' +
+        '<span class="st chip ' + st[0] + '">' + st[1] + '</span>' +
+        '</div>';
+    }).join('');
+
+    const props = nd.props.map(function (p) {
+      return '<div class="prop"><dt>' + p[0] + '</dt><dd>' + p[1] + '</dd></div>';
+    }).join('');
+
+    const stale = nd.stale
+      ? '<section class="sect">' +
+          '<div class="sect-head"><h3>正文与图不符</h3><span class="hint">1 处</span></div>' +
+          '<div class="item fail" style="border-top:0">' +
+            '<span class="label"><i class="dot bad"></i>' + nd.stale.label + '</span>' +
+            '<span class="chip bad">待回写</span>' +
+            '<span class="evidence">' + nd.stale.text + ' → 去推导页处理</span>' +
+          '</div>' +
+          '<a class="btn block" href="derivation.html" style="margin-top:var(--s3)">' +
+            '<svg class="i"><use href="icons.svg#i-derivation"/></svg>' +
+            '去推导页回写' +
+          '</a>' +
+        '</section>'
+      : '';
+
+    return '<section class="sect">' +
+        '<div class="ent-head">' +
+          '<div class="ent-avatar">' + nd.glyph + '</div>' +
+          '<div>' +
+            '<div class="ent-title">' + nd.name + '</div>' +
+            '<div class="ent-kind">' + nd.kindLine + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;margin-top:var(--s3);flex-wrap:wrap">' +
+          nd.chips.map(function (c) {
+            return '<span class="chip ' + c[1] + '">' + c[0] + '</span>';
+          }).join('') +
+        '</div>' +
+      '</section>' +
+      '<section class="sect">' +
+        '<div class="sect-head"><h3>属性</h3><span class="hint">图里的事实</span></div>' +
+        '<dl style="margin:0">' + props + '</dl>' +
+      '</section>' +
+      '<section class="sect">' +
+        '<div class="sect-head"><h3>关系</h3><a href="ledger.html">看账本 ›</a></div>' +
+        rels +
+      '</section>' +
+      '<section class="sect">' +
+        '<div class="sect-head"><h3>最近引文</h3><span class="hint">' + nd.quote.chapter + '</span></div>' +
+        '<div class="quote-mini">' + nd.quote.text + '</div>' +
+        '<div style="display:flex;gap:6px;margin-top:var(--s2)">' +
+          nd.quote.refs.map(function (r) {
+            return '<span class="chip mute">' + r + '</span>';
+          }).join('') +
+        '</div>' +
+      '</section>' +
+      stale;
+  }
+
+  let current = null;
+
+  function select(id) {
+    if (!byId.has(id)) return;
+    current = id;
+    gNodes.querySelectorAll('.node').forEach(function (g) {
+      g.classList.toggle('sel', g.getAttribute('data-id') === id);
+    });
+    entsBox.querySelectorAll('.ent').forEach(function (b) {
+      if (b.getAttribute('data-id') === id) b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
+    });
+    inspectBody.innerHTML = inspectorHTML(NODES[byId.get(id)]);
+    inspectBody.scrollTop = 0;
+  }
+
+  gNodes.addEventListener('click', function (ev) {
+    const g = ev.target.closest ? ev.target.closest('.node') : null;
+    if (g) select(g.getAttribute('data-id'));
+  });
+  gNodes.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const g = ev.target.closest ? ev.target.closest('.node') : null;
+    if (!g) return;
+    ev.preventDefault();
+    select(g.getAttribute('data-id'));
+  });
+  entsBox.addEventListener('click', function (ev) {
+    const b = ev.target.closest ? ev.target.closest('.ent') : null;
+    if (b) select(b.getAttribute('data-id'));
+  });
+
+  /* ── 类型过滤 ──────────────────────────────────────────────── */
+  filtersBox.addEventListener('click', function (ev) {
+    const chip = ev.target.closest ? ev.target.closest('.filter-chip') : null;
+    if (!chip) return;
+    const cat = chip.getAttribute('data-cat');
+    filtersBox.querySelectorAll('.filter-chip').forEach(function (c) {
+      c.setAttribute('aria-pressed', String(c === chip));
+    });
+    gNodes.querySelectorAll('.node').forEach(function (g) {
+      g.classList.toggle('wg-off', !!cat && g.getAttribute('data-cat') !== cat);
+      if (cat && g.getAttribute('data-cat') !== cat) g.setAttribute('tabindex', '-1');
+      else g.setAttribute('tabindex', '0');
+    });
+    entsBox.querySelectorAll('.ent').forEach(function (b) {
+      const nd = NODES[byId.get(b.getAttribute('data-id'))];
+      b.hidden = !!cat && nd.cat !== cat;
+    });
+  });
+
+  /* ── 缩放（viewBox），按钮与滚轮都改同一份状态 ──────────────── */
+  const VB = { x: 0, y: 0, w: W, h: H };
+
+  const zoomV = document.querySelector('[data-zoom-v]');
+
+  function applyView() {
+    svg.setAttribute('viewBox',
+      VB.x.toFixed(2) + ' ' + VB.y.toFixed(2) + ' ' + VB.w.toFixed(2) + ' ' + VB.h.toFixed(2));
+    // 百分比 = 画布宽度 / 当前 viewBox 宽度，和滚轮、按钮同一份状态
+    if (zoomV) zoomV.textContent = Math.round((W / VB.w) * 100) + '%';
+  }
+
+  function zoomBy(factor) {
+    const nw = Math.min(W * 1.15, Math.max(W / 4, VB.w * factor));
+    const nh = nw * (H / W);
+    VB.x += (VB.w - nw) / 2;
+    VB.y += (VB.h - nh) / 2;
+    VB.w = nw;
+    VB.h = nh;
+    applyView();
+  }
+
+  function resetView() {
+    VB.x = 0;
+    VB.y = 0;
+    VB.w = W;
+    VB.h = H;
+    applyView();
+  }
+
+  document.querySelectorAll('[data-zoom]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const mode = btn.getAttribute('data-zoom');
+      if (mode === 'fit') resetView();
+      else zoomBy(mode === 'in' ? 0.84 : 1.19);
+    });
+  });
+
+  svg.addEventListener('wheel', function (ev) {
+    ev.preventDefault();
+    zoomBy(ev.deltaY < 0 ? 0.9 : 1.11);
+  }, { passive: false });
+
+  /* 首屏选中林昭 */
+  select('linzhao');
+})();
+</script>
+<script src="ai-dock.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>流程 · 第 010 章 — Noval Studio</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+<style>
+/* 本屏独有：六段判定链 / 段内判据 / 退路。
+   app.css 里的 .head / .card / .chip / .note-line 直接复用，不重定义。 */
+
+.flow-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+
+/* 六段：横向一条链，卡在当前段 */
+.pipe {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: var(--s4) var(--s5);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-window);
+}
+.pipe-st {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-top-width: 2px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms, transform 120ms;
+}
+.pipe-st:active { transform: translateY(1px); }
+.pipe-st:hover { background: var(--surface-2); border-color: var(--line-2); }
+.pipe-st.is-done { border-top-color: var(--ok-line-strong); }
+.pipe-st.is-stale { border-top-color: var(--warn); }
+.pipe-st.is-blocked { border-top-color: var(--bad); }
+.pipe-st.is-next { border-top-color: var(--line-2); }
+.pipe-st[aria-current="step"] { background: var(--surface-3); border-color: var(--line-3); box-shadow: inset 0 -2px 0 var(--accent); }
+.pipe-no { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); letter-spacing: .08em; }
+.pipe-nm { font-size: var(--fs-12); font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pipe-st[aria-current="step"] .pipe-nm { color: var(--text); }
+.pipe-stt { font-size: var(--fs-11); color: var(--muted-2); white-space: nowrap; }
+.pipe-st.is-done .pipe-stt { color: var(--ok); }
+.pipe-st.is-stale .pipe-stt { color: var(--warn); }
+.pipe-st.is-blocked .pipe-stt { color: var(--bad); }
+.pipe-link { flex: none; width: 12px; align-self: center; height: 1px; background: var(--line-3); }
+
+/* 一段的正文 */
+.seg-pane { padding: var(--s4) var(--s5) var(--s12); }
+.seg-head { display: flex; align-items: flex-start; gap: var(--s3); }
+.seg-k {
+  flex: none;
+  margin-top: 1px;
+  padding: 1px 5px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-xs);
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  letter-spacing: .08em;
+  color: var(--accent);
+}
+.seg-title { margin: 0; font-family: var(--font-serif); font-size: var(--fs-16); font-weight: 600; color: var(--text); }
+.seg-sub { margin: 4px 0 0; font-family: var(--font-mono); font-size: var(--fs-11); line-height: 1.7; color: var(--muted-2); }
+.seg-head .chip { margin-left: auto; margin-top: 2px; }
+
+.seg-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr);
+  gap: var(--s4);
+  margin-top: var(--s4);
+  align-items: start;
+}
+
+/* 判据逐条 */
+.chks { display: flex; flex-direction: column; }
+.chk {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 2px var(--s2);
+  padding: 8px 0;
+  border-top: 1px dashed var(--line);
+}
+.chk:first-child { border-top: 0; }
+.chk-id { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); padding-top: 1px; }
+.chk-nm { font-size: var(--fs-12); color: var(--text-3); display: flex; align-items: center; gap: 6px; min-width: 0; }
+.chk-ev {
+  grid-column: 2 / -1;
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  line-height: 1.65;
+  color: var(--muted-2);
+  overflow-wrap: anywhere;
+}
+.chk.fail .chk-ev { color: var(--bad-soft); }
+
+/* 退路：三步 */
+.rte { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.rte li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--s2); font-size: var(--fs-12); line-height: 1.65; color: var(--text-3); }
+.rte .n { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--accent); padding-top: 1px; }
+
+/* 失败码 */
+.codes { display: flex; flex-direction: column; gap: 5px; margin-top: var(--s3); }
+.code-line { display: flex; align-items: baseline; gap: var(--s2); font-size: var(--fs-11); line-height: 1.6; color: var(--muted-2); }
+.code-line b { font-family: var(--font-mono); font-weight: 500; color: var(--bad); white-space: nowrap; }
+.code-line.is-warn b { color: var(--warn); }
+
+.seg-act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s4); }
+.seg-act .btn { flex: none; }
+
+/* 右栏：六段一览 */
+.ov { list-style: none; margin: 0; padding: 0; }
+.ov li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: var(--s2);
+  align-items: baseline;
+  padding: 7px 0;
+  border-top: 1px dashed var(--line);
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.ov li:first-child { border-top: 0; }
+.ov .k { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--muted-2); }
+.ov .st { font-size: var(--fs-11); color: var(--muted-2); white-space: nowrap; }
+.ov li.is-ok .st { color: var(--ok); }
+.ov li.is-bad .st { color: var(--bad); }
+.ov li.is-warn .st { color: var(--warn); }
+.ov li.is-curr .k { color: var(--accent); }
+
+/* 右栏：最近审计 / 下一步 */
+.arow {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: var(--s2);
+  padding: 6px 0;
+  border-top: 1px dashed var(--line);
+  font-size: var(--fs-11);
+  line-height: 1.6;
+  color: var(--muted-2);
+}
+.arow:first-child { border-top: 0; }
+.arow time { font-family: var(--font-mono); color: var(--muted-2); }
+.arow b { color: var(--text-3); font-weight: 500; }
+
+.next { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: var(--fs-12); line-height: 1.6; color: var(--text-3); }
+.next li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--s2); }
+.next .n { font-family: var(--font-mono); font-size: var(--fs-11); color: var(--accent); padding-top: 1px; }
+
+.tabs a { text-decoration: none; }
+</style>
+</head>
+<body data-ai="closed">
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <svg class="i"><use href="icons.svg#i-logo"/></svg>
+      <span class="brand-name">Noval Studio</span>
+    </div>
+    <div class="crumb">
+      <b>潮汐纪年</b>
+      <span class="sep">›</span>
+      <span class="num">010</span>
+      <span>半封的水门</span>
+      <span class="sep">›</span>
+      <span>流程</span>
+    </div>
+    <div class="title-spacer"></div>
+    <div class="title-tools">
+      <a class="icon-btn" href="search.html" title="搜索全书"><svg class="i"><use href="icons.svg#i-search"/></svg></a>
+      <button class="icon-btn" title="切换主题"><svg class="i"><use href="icons.svg#i-moon"/></svg></button>
+      <a class="icon-btn" href="settings.html" title="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg></a>
+    </div>
+    <div class="win-controls">
+      <button aria-label="最小化"><svg class="i"><use href="icons.svg#i-minus"/></svg></button>
+      <button aria-label="最大化"><svg class="i"><use href="icons.svg#i-file"/></svg></button>
+      <button class="close" aria-label="关闭"><svg class="i"><use href="icons.svg#i-x"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="模块">
+    <a class="rail-item" href="shelf.html" aria-label="书架"><svg class="i"><use href="icons.svg#i-folder"/></svg><span class="rail-tip">书架</span></a>
+    <a class="rail-item" href="overview.html" aria-label="概览"><svg class="i"><use href="icons.svg#i-overview"/></svg><span class="rail-tip">概览</span></a>
+    <a class="rail-item" href="flow.html" aria-current="page" aria-label="流程"><svg class="i"><use href="icons.svg#i-link"/></svg><span class="rail-tip">流程</span></a>
+    <a class="rail-item" href="writing.html" aria-label="写作"><svg class="i"><use href="icons.svg#i-writing"/></svg><span class="rail-tip">写作</span></a>
+    <a class="rail-item" href="chapter.html" aria-label="单章"><svg class="i"><use href="icons.svg#i-flow"/></svg><span class="rail-tip">单章</span></a>
+    <a class="rail-item" href="outline.html" aria-label="卷纲"><svg class="i"><use href="icons.svg#i-outline"/></svg><span class="rail-tip">卷纲</span></a>
+    <a class="rail-item" href="world.html" aria-label="世界图"><svg class="i"><use href="icons.svg#i-world"/></svg><span class="rail-tip">世界图</span></a>
+    <a class="rail-item" href="ledger.html" aria-label="账本"><svg class="i"><use href="icons.svg#i-ledger"/></svg><span class="rail-tip">账本</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="gates.html" aria-label="门禁"><svg class="i"><use href="icons.svg#i-gates"/></svg><span class="rail-tip">门禁</span></a>
+    <a class="rail-item" href="annotations.html" aria-label="批注"><svg class="i"><use href="icons.svg#i-annotation"/></svg><span class="rail-tip">批注</span></a>
+    <div class="rail-sep"></div>
+    <a class="rail-item" href="debook.html" aria-label="拆书"><svg class="i"><use href="icons.svg#i-debook"/></svg><span class="rail-tip">拆书</span></a>
+    <a class="rail-item" href="derivation.html" aria-label="推导"><svg class="i"><use href="icons.svg#i-derivation"/></svg><span class="rail-tip">推导</span></a>
+    <a class="rail-item" href="review.html" aria-label="审读"><svg class="i"><use href="icons.svg#i-review"/></svg><span class="rail-tip">审读</span></a>
+    <a class="rail-item" href="audit.html" aria-label="审计"><svg class="i"><use href="icons.svg#i-audit"/></svg><span class="rail-tip">审计</span></a>
+    <a class="rail-item" href="health.html" aria-label="体检"><svg class="i"><use href="icons.svg#i-health"/></svg><span class="rail-tip">体检</span></a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item" href="settings.html" aria-label="设置"><svg class="i"><use href="icons.svg#i-settings"/></svg><span class="rail-tip">设置</span></a>
+  </nav>
+
+  <main class="main">
+
+    <div class="head">
+      <div class="head-top">
+        <h1>卡在门禁：5 / 12 通过</h1>
+        <span class="sub">第 010 章 · 六段判定链</span>
+        <span class="spacer"></span>
+        <a class="btn" href="audit.html">
+          <svg class="i"><use href="icons.svg#i-audit"/></svg>
+          审计流
+        </a>
+        <button class="btn primary" type="button" data-run title="先补摘要，B 组才跑得起来">
+          <svg class="i"><use href="icons.svg#i-spark"/></svg>
+          <span data-label>补摘要并重跑</span>
+        </button>
+      </div>
+      <div class="head-bar">
+        <span class="mini"><i class="dot ok"></i>通过 2</span>
+        <span class="mini"><i class="dot bad"></i>卡住 1</span>
+        <span class="mini"><i class="dot warn"></i>失效 1</span>
+        <span class="mini"><i class="dot pending"></i>未到 2</span>
+        <span class="spacer"></span>
+        <span class="mono" data-head-note aria-live="polite">下一动作：补 B-3 摘要，B 组 3 项才跑得起来</span>
+      </div>
+    </div>
+
+    <div class="flow-scroll">
+
+      <nav class="pipe" aria-label="六段判定链">
+        <button class="pipe-st is-done" type="button" data-seg="0" aria-current="false">
+          <span class="pipe-no">01</span>
+          <span class="pipe-nm">开书与清单</span>
+          <span class="pipe-stt">通过</span>
+        </button>
+        <span class="pipe-link" aria-hidden="true"></span>
+        <button class="pipe-st is-stale" type="button" data-seg="1" aria-current="false">
+          <span class="pipe-no">02</span>
+          <span class="pipe-nm">六层推导</span>
+          <span class="pipe-stt">4 / 6 已批</span>
+        </button>
+        <span class="pipe-link" aria-hidden="true"></span>
+        <button class="pipe-st is-blocked" type="button" data-seg="2" aria-current="step">
+          <span class="pipe-no">03</span>
+          <span class="pipe-nm">机械门禁</span>
+          <span class="pipe-stt">5 / 12 · 卡住</span>
+        </button>
+        <span class="pipe-link" aria-hidden="true"></span>
+        <button class="pipe-st is-stale" type="button" data-seg="3" aria-current="false">
+          <span class="pipe-no">04</span>
+          <span class="pipe-nm">审读报告</span>
+          <span class="pipe-stt">报告失效</span>
+        </button>
+        <span class="pipe-link" aria-hidden="true"></span>
+        <button class="pipe-st is-next" type="button" data-seg="4" aria-current="false">
+          <span class="pipe-no">05</span>
+          <span class="pipe-nm">定稿</span>
+          <span class="pipe-stt">阻断 3 项</span>
+        </button>
+        <span class="pipe-link" aria-hidden="true"></span>
+        <button class="pipe-st is-next" type="button" data-seg="5" aria-current="false">
+          <span class="pipe-no">06</span>
+          <span class="pipe-nm">书包</span>
+          <span class="pipe-stt">未导出</span>
+        </button>
+      </nav>
+
+      <section class="seg-pane" data-pane="0" hidden>
+        <div class="seg-head">
+          <span class="seg-k">01</span>
+          <div>
+            <h2 class="seg-title">开书与清单 · 目录先立得住</h2>
+            <p class="seg-sub">产物 noval-book.json · 推进 由作者发起 · 10-02 开书</p>
+          </div>
+          <span class="chip ok">通过</span>
+        </div>
+        <div class="seg-cols">
+          <section class="card">
+            <div class="card-h"><h2>这一段要过什么</h2><span class="spacer"></span><span class="hint">4 条</span></div>
+            <div class="card-b chks">
+              <div class="chk"><span class="chk-id">01</span><span class="chk-nm">清单存在且 schema 通过</span><span class="chip ok">通过</span><span class="chk-ev">noval-book.json · v2 · 28 章 · 60,000 字目标</span></div>
+              <div class="chk"><span class="chk-id">02</span><span class="chk-nm">路径不越过书目录</span><span class="chip ok">通过</span><span class="chk-ev">0 个 ../ · 入口只认书根下的约定路径</span></div>
+              <div class="chk"><span class="chk-id">03</span><span class="chk-nm">至少有正文或设定</span><span class="chip ok">通过</span><span class="chk-ev">章节/正文 28 篇 · 设定 10 项 · 大纲 2 份</span></div>
+              <div class="chk"><span class="chk-id">04</span><span class="chk-nm">从书包导入时先校验</span><span class="chip mute">未走</span><span class="chk-ev">这次是新建，不是导入；导入会解到 .import-tmp 再改名</span></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h2>卡住怎么退</h2></div>
+            <div class="card-b">
+              <ol class="rte">
+                <li><span class="n">1</span><span>缺清单：只读打开，提示「补清单后才能写」，不偷偷建一份。</span></li>
+                <li><span class="n">2</span><span>路径越界：拒收整本，列出越界的那个路径。</span></li>
+                <li><span class="n">3</span><span>空目录：给新建或导入，不给空表格。</span></li>
+              </ol>
+              <div class="codes">
+                <div class="code-line"><b>E_BOUNDARY</b>路径落在书目录之外</div>
+                <div class="code-line"><b>E_ARCHIVE_INVALID</b>包结构不对，整包不收</div>
+                <div class="code-line"><b>E_ARCHIVE_NO_VALUE</b>包里没有正文也没有设定</div>
+              </div>
+              <div class="seg-act">
+                <a class="btn sm" href="init.html">开书页</a>
+                <a class="btn sm" href="shelf.html">书架</a>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="seg-pane" data-pane="1" hidden>
+        <div class="seg-head">
+          <span class="seg-k">02</span>
+          <div>
+            <h2 class="seg-title">六层推导 · 一层一道门</h2>
+            <p class="seg-sub">产物 章节/章纲/第010章.md · 推进 生成器写，作者批 · 4 / 6 已批</p>
+          </div>
+          <span class="chip warn">L4 过期</span>
+        </div>
+        <div class="seg-cols">
+          <section class="card">
+            <div class="card-h"><h2>这一段要过什么</h2><span class="spacer"></span><span class="hint">L0–L5</span></div>
+            <div class="card-b chks">
+              <div class="chk"><span class="chk-id">L0</span><span class="chk-nm">立意</span><span class="chip ok">已批</span><span class="chk-ev">10-02 · v1 · 立意.md</span></div>
+              <div class="chk"><span class="chk-id">L1</span><span class="chk-nm">世界图</span><span class="chip ok">已批</span><span class="chk-ev">10-18 · v4 · 10 个实体 9 条边</span></div>
+              <div class="chk"><span class="chk-id">L2</span><span class="chk-nm">卷纲</span><span class="chip ok">已批</span><span class="chk-ev">10-21 · v2 · 卷一 10 章</span></div>
+              <div class="chk"><span class="chk-id">L3</span><span class="chk-nm">事件链</span><span class="chip ok">已批</span><span class="chk-ev">10-30 · v5 · 上游在本轮改过</span></div>
+              <div class="chk fail"><span class="chk-id">L4</span><span class="chk-nm">章纲</span><span class="chip warn">已批但判据过期</span><span class="chk-ev">v3 是在 L3 v4 上推的 → 要重推 v4 再批</span></div>
+              <div class="chk"><span class="chk-id">L5</span><span class="chk-nm">正文</span><span class="chip brass">在写</span><span class="chk-ev">2,158 字 · R2 · 本章第 2 版</span></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h2>卡住怎么退</h2></div>
+            <div class="card-b">
+              <ol class="rte">
+                <li><span class="n">1</span><span>L3 改过，L4 的旧批准不作数：重推 L4 v4，再单独批一次。</span></li>
+                <li><span class="n">2</span><span>L4 没批，L5 的「看」是禁用的 —— 顺序用禁用表达，不用弹窗警告。</span></li>
+                <li><span class="n">3</span><span>上游继续改，就继续标失效；不要为了省事把 L4 的 v3 当最新。</span></li>
+              </ol>
+              <div class="codes">
+                <div class="code-line is-warn"><b>判据过期</b>不是错误码，是挂在已批上的附加说明</div>
+              </div>
+              <div class="seg-act">
+                <a class="btn sm" href="phase.html">层推进</a>
+                <a class="btn sm" href="derivation.html">推导链</a>
+                <a class="btn sm" href="proposals.html">提案 3 条</a>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="seg-pane" data-pane="2">
+        <div class="seg-head">
+          <span class="seg-k">03</span>
+          <div>
+            <h2 class="seg-title">机械门禁 · 4 主门 × 12 明细</h2>
+            <p class="seg-sub">产物 门禁/第010章.json · 绑 R2 · 22:58 生成 · 推进 系统算，作者重跑</p>
+          </div>
+          <span class="chip bad">卡住</span>
+        </div>
+        <div class="seg-cols">
+          <section class="card">
+            <div class="card-h"><h2>这一段要过什么</h2><span class="spacer"></span><span class="hint">5 过 · 1 败 · 6 未跑</span></div>
+            <div class="card-b chks">
+              <div class="chk fail"><span class="chk-id">A·1</span><span class="chk-nm">字数区间</span><span class="chip bad">未过</span><span class="chk-ev">2,158 字，落在 2000–2400 区间内 —— 判定与数值矛盾，先当「未过」处理</span></div>
+              <div class="chk"><span class="chk-id">A·2</span><span class="chk-nm">禁泄扫描</span><span class="chip ok">通过</span><span class="chk-ev">词表 2 个，无命中</span></div>
+              <div class="chk"><span class="chk-id">B·3</span><span class="chk-nm">引证入账</span><span class="chip mute">未跑</span><span class="chk-ev">跑不了：账本/摘要/第010章.json 不存在</span></div>
+              <div class="chk"><span class="chk-id">B·8</span><span class="chk-nm">世界图一致性</span><span class="chip mute">未跑</span><span class="chk-ev">跑不了：同一份摘要 —— 先跑 validate-citation</span></div>
+              <div class="chk"><span class="chk-id">C·7</span><span class="chk-nm">衔接四路</span><span class="chip mute">未接通</span><span class="chk-ev">M1 只有词表 + 延续，四路没接通</span></div>
+              <div class="chk"><span class="chk-id">D·2</span><span class="chk-nm">章末钩子</span><span class="chip ok">通过</span><span class="chk-ev">钩子句与章纲第 5 场一致</span></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h2>卡住怎么退</h2></div>
+            <div class="card-b">
+              <ol class="rte">
+                <li><span class="n">1</span><span>先补摘要：没有摘要，B 组 3 项永远跑不了，别重跑第十遍。</span></li>
+                <li><span class="n">2</span><span>再重跑 B 组与 C·7；A·1 的判定与数值对不上，先看判据写法。</span></li>
+                <li><span class="n">3</span><span>未跑（pending）永远不算通过；整份快照标的是「不通过」，不是 5 / 12 的乐观读法。</span></li>
+              </ol>
+              <div class="codes">
+                <div class="code-line"><b>E_GATE_STALE</b>快照绑的正文版本不是当前版本</div>
+                <div class="code-line is-warn"><b>pending</b>校验器跑不了，记未跑，不记通过</div>
+              </div>
+              <div class="seg-act">
+                <a class="btn sm" href="gates.html">门禁报告</a>
+                <button class="btn sm" type="button" data-run-a>跑 A 组</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="seg-pane" data-pane="3" hidden>
+        <div class="seg-head">
+          <span class="seg-k">04</span>
+          <div>
+            <h2 class="seg-title">审读报告 · 结论要绑当前正文</h2>
+            <p class="seg-sub">产物 审读报告/报告.json · 绑 R1 · 68 分 reject · 推进 优化器写，作者读</p>
+          </div>
+          <span class="chip bad">失效</span>
+        </div>
+        <div class="seg-cols">
+          <section class="card">
+            <div class="card-h"><h2>这一段要过什么</h2><span class="spacer"></span><span class="hint">4 条</span></div>
+            <div class="card-b chks">
+              <div class="chk"><span class="chk-id">01</span><span class="chk-nm">报告存在</span><span class="chip ok">通过</span><span class="chk-ev">22:40 生成 · 六个维度都有分</span></div>
+              <div class="chk fail"><span class="chk-id">02</span><span class="chk-nm">结论是 pass</span><span class="chip bad">reject</span><span class="chk-ev">68 分 · 叙事视角 58 · 章末钩子 62</span></div>
+              <div class="chk fail"><span class="chk-id">03</span><span class="chk-nm">报告绑当前正文</span><span class="chip bad">R1 ≠ R2</span><span class="chk-ev">报告写的是 R1，正文已改到 R2 —— 旧结论不能用</span></div>
+              <div class="chk fail"><span class="chk-id">04</span><span class="chk-nm">没有未闭合批注</span><span class="chip bad">2 条</span><span class="chk-ev">hook · pacing · 都还是 open</span></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h2>卡住怎么退</h2></div>
+            <div class="card-b">
+              <ol class="rte">
+                <li><span class="n">1</span><span>正文一改，旧报告就失效：重审一次，不要拿旧 reject 当结论。</span></li>
+                <li><span class="n">2</span><span>按批注改稿，改完把批注置 fixed，再由审读复审闭合。</span></li>
+                <li><span class="n">3</span><span>报告只对成稿负责；它不回头改你的推导。</span></li>
+              </ol>
+              <div class="codes">
+                <div class="code-line"><b>E_REPORT_STALE</b>报告绑的 revision 不是当前正文</div>
+                <div class="code-line"><b>E_NOT_READY</b>定稿时再汇总一次，不在这里拦</div>
+              </div>
+              <div class="seg-act">
+                <a class="btn sm" href="review.html">审读报告</a>
+                <a class="btn sm" href="annotations.html">批注</a>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="seg-pane" data-pane="4" hidden>
+        <div class="seg-head">
+          <span class="seg-k">05</span>
+          <div>
+            <h2 class="seg-title">定稿 · 只有一条路</h2>
+            <p class="seg-sub">产物 versions/第010章.v19/ + 一条 approve · 推进 作者 · 尚未开始</p>
+          </div>
+          <span class="chip mute">阻断 3 项</span>
+        </div>
+        <div class="seg-cols">
+          <section class="card">
+            <div class="card-h"><h2>定稿前的五项</h2><span class="spacer"></span><span class="hint">3 / 5</span></div>
+            <div class="card-b chks">
+              <div class="chk"><span class="chk-id">01</span><span class="chk-nm">活动书是这本书</span><span class="chip ok">通过</span><span class="chk-ev">潮汐纪年 · 没在切书过程中</span></div>
+              <div class="chk"><span class="chk-id">02</span><span class="chk-nm">正文存在</span><span class="chip ok">通过</span><span class="chk-ev">R2 · 2,158 字</span></div>
+              <div class="chk"><span class="chk-id">03</span><span class="chk-nm">门禁快照是新鲜的</span><span class="chip ok">通过</span><span class="chk-ev">快照绑 R2，与正文一致</span></div>
+              <div class="chk fail"><span class="chk-id">04</span><span class="chk-nm">审读报告绑当前版本</span><span class="chip bad">未过</span><span class="chk-ev">报告 R1 ≠ 正文 R2</span></div>
+              <div class="chk fail"><span class="chk-id">05</span><span class="chk-nm">没有阻塞</span><span class="chip bad">未过</span><span class="chk-ev">门禁 1 败 6 未跑 · 批注 2 条 open</span></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h2>卡住怎么退</h2></div>
+            <div class="card-b">
+              <ol class="rte">
+                <li><span class="n">1</span><span>先回第 03、04 段：门禁全过、报告绑 R2 且 conclusion=pass。</span></li>
+                <li><span class="n">2</span><span>再点「提交定稿」—— 按钮可用，点下去逐项给结论，不置灰了让人猜。</span></li>
+                <li><span class="n">3</span><span>任何绕道的 approve 都返回 E_PERM；L5 只经这一条路。</span></li>
+              </ol>
+              <div class="codes">
+                <div class="code-line"><b>E_NOT_READY</b>五项里有没过的，逐项说出来</div>
+                <div class="code-line"><b>E_GATE_STALE</b>门禁快照过期</div>
+                <div class="code-line"><b>E_REPORT_STALE</b>报告过期</div>
+                <div class="code-line"><b>E_PERM</b>越权批准，一个字节都不写</div>
+              </div>
+              <div class="seg-act">
+                <a class="btn sm" href="chapter.html">单章</a>
+                <a class="btn sm" href="phase.html">层推进</a>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="seg-pane" data-pane="5" hidden>
+        <div class="seg-head">
+          <span class="seg-k">06</span>
+          <div>
+            <h2 class="seg-title">书包 · 整本搬走</h2>
+            <p class="seg-sub">产物 潮汐纪年.noval.zip · 上次导出 10-28 v16 · 当前 v18</p>
+          </div>
+          <span class="chip mute">未导出</span>
+        </div>
+        <div class="seg-cols">
+          <section class="card">
+            <div class="card-h"><h2>这一段要过什么</h2><span class="spacer"></span><span class="hint">4 条</span></div>
+            <div class="card-b chks">
+              <div class="chk"><span class="chk-id">01</span><span class="chk-nm">包里有清单</span><span class="chip ok">通过</span><span class="chk-ev">上次那个包有 noval-book.json</span></div>
+              <div class="chk fail"><span class="chk-id">02</span><span class="chk-nm">包含当前版本</span><span class="chip warn">落后 2 版</span><span class="chk-ev">10-28 导的是 v16，现在是 v18</span></div>
+              <div class="chk"><span class="chk-id">03</span><span class="chk-nm">导入回导一致</span><span class="chip ok">上次验过</span><span class="chk-ev">导出 → 导入 revision 一致</span></div>
+              <div class="chk"><span class="chk-id">04</span><span class="chk-nm">空壳拒收</span><span class="chip ok">规则在</span><span class="chk-ev">只有清单或只有目录时，整包拒收，书架不变</span></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="card-h"><h2>卡住怎么退</h2></div>
+            <div class="card-b">
+              <ol class="rte">
+                <li><span class="n">1</span><span>导出是复制：书架里那本不动，导完还能接着写。</span></li>
+                <li><span class="n">2</span><span>导入先校验后解压：失败书架不变，也不留半本。</span></li>
+                <li><span class="n">3</span><span>只有设定或只有正文都能进；两样都没有，就是空壳。</span></li>
+              </ol>
+              <div class="codes">
+                <div class="code-line"><b>E_ARCHIVE_INVALID</b>包结构不对</div>
+                <div class="code-line"><b>E_ARCHIVE_NO_VALUE</b>没有正文也没有设定</div>
+              </div>
+              <div class="seg-act">
+                <a class="btn sm" href="shelf.html">书架 · 导入导出</a>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <aside class="inspector" aria-label="链上总览">
+    <div class="tabs">
+      <span class="tab is-on">六段</span>
+      <a class="tab" href="orchestration.html">编排</a>
+      <a class="tab" href="audit.html">审计</a>
+    </div>
+
+    <div class="inspect-body">
+
+      <section class="sect">
+        <div class="sect-head">
+          <h3>六段状态</h3>
+          <span class="hint">2 / 6</span>
+        </div>
+        <ol class="ov">
+          <li class="is-ok"><span class="k">01</span><span>开书与清单</span><span class="st">通过</span></li>
+          <li class="is-warn"><span class="k">02</span><span>六层推导</span><span class="st">L4 过期</span></li>
+          <li class="is-curr is-bad"><span class="k">03</span><span>机械门禁</span><span class="st">卡住</span></li>
+          <li class="is-warn"><span class="k">04</span><span>审读报告</span><span class="st">失效</span></li>
+          <li><span class="k">05</span><span>定稿</span><span class="st">阻断</span></li>
+          <li><span class="k">06</span><span>书包</span><span class="st">未导出</span></li>
+        </ol>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head">
+          <h3>这一段卡在哪</h3>
+          <span class="hint">3 处</span>
+        </div>
+        <div class="items">
+          <div class="item fail">
+            <span class="label"><i class="dot pending"></i><span class="idx">B·3</span>摘要不存在</span>
+            <span class="chip mute">未跑</span>
+            <span class="evidence">账本/摘要/第010章.json 缺失 → B 组 3 项一起卡</span>
+          </div>
+          <div class="item fail">
+            <span class="label"><i class="dot bad"></i><span class="idx">A·1</span>判定与数值矛盾</span>
+            <span class="chip bad">未过</span>
+            <span class="evidence">2,158 在 2000–2400 内，却判未过 —— 判据先别改</span>
+          </div>
+          <div class="item">
+            <span class="label"><i class="dot pending"></i><span class="idx">C·7</span>四路没接通</span>
+            <span class="chip mute">未接通</span>
+            <span class="evidence">M1 只有词表 + 延续</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head">
+          <h3>最近审计</h3>
+          <a href="audit.html">全部 ›</a>
+        </div>
+        <div class="arow"><time>22:58</time><span><b>gate</b> 第 010 章 · 5 / 12 · 1 阻塞</span></div>
+        <div class="arow"><time>22:40</time><span><b>review</b> 68 分 · reject · R1</span></div>
+        <div class="arow"><time>10-30</time><span><b>derive</b> 事件链 v5 · 上级失效 1 条</span></div>
+      </section>
+
+      <section class="sect">
+        <div class="sect-head">
+          <h3>过这章的下一步</h3>
+        </div>
+        <ol class="next">
+          <li><span class="n">1</span><span>补摘要，重跑 B 组与 C·7</span></li>
+          <li><span class="n">2</span><span>重推 L4 v4 并批，回到同一版正文</span></li>
+          <li><span class="n">3</span><span>重审，报告绑 R2 且 pass</span></li>
+          <li><span class="n">4</span><span>提交定稿，写一条 approve</span></li>
+        </ol>
+        <p class="note-line" style="margin: var(--s3) 0 0">
+          <svg class="i"><use href="icons.svg#i-lock"/></svg>
+          <span>这四步顺序不能换：门禁没过，重审没有意义；报告没绑 R2，定稿一定被拒。</span>
+        </p>
+      </section>
+
+    </div>
+  </aside>
+
+  <footer class="statusbar">
+    <span class="sb-item">段 <b data-sb-seg aria-live="polite">03 / 06 · 机械门禁</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item">通过 <b>5 / 12</b></span>
+    <span class="sb-sep"></span>
+    <span class="sb-item"><i class="dot warn"></i>L4 判据过期</span>
+    <span class="spacer"></span>
+    <span class="sb-item">最近审计 <b>22:58</b></span>
+    <span class="sb-sep"></span>
+    <span class="preset">作家模式</span>
+  </footer>
+
+</div>
+<script src="ai-dock.js" defer></script>
+<script>
+/* 六段的选择：点段看段的判据与退路。
+   段与右栏一览是同一份状态的两种写法，不新造一个「当前段」字段。 */
+(function () {
+  'use strict';
+
+  var NAMES = ['开书与清单', '六层推导', '机械门禁', '审读报告', '定稿', '书包'];
+  var strip = document.querySelector('.pipe');
+  var stops = [].slice.call(document.querySelectorAll('.pipe-st'));
+  var panes = [].slice.call(document.querySelectorAll('.seg-pane'));
+  var sbSeg = document.querySelector('[data-sb-seg]');
+  var headNote = document.querySelector('[data-head-note]');
+  var cur = 2;
+
+  function show(i, focus) {
+    if (i < 0 || i >= stops.length) return;
+    cur = i;
+    stops.forEach(function (s, k) {
+      if (k === i) s.setAttribute('aria-current', 'step');
+      else s.removeAttribute('aria-current');
+      s.tabIndex = k === i ? 0 : -1;
+    });
+    panes.forEach(function (p) {
+      p.hidden = parseInt(p.getAttribute('data-pane'), 10) !== i;
+    });
+    if (sbSeg) sbSeg.textContent = '0' + (i + 1) + ' / 06 · ' + NAMES[i];
+    if (focus) stops[i].focus();
+  }
+
+  stops.forEach(function (s) {
+    s.addEventListener('click', function () {
+      show(parseInt(s.getAttribute('data-seg'), 10));
+    });
+  });
+
+  /* 方向键在六段之间走，Home / End 跳首尾。
+     监听只挂在段上：页面别的地方按方向键不该被抢去切段。 */
+  strip.addEventListener('keydown', function (e) {
+    if (!e.target.closest || !e.target.closest('.pipe-st')) return;
+    var next = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = Math.min(stops.length - 1, cur + 1);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = Math.max(0, cur - 1);
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = stops.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    show(next, true);
+  });
+
+  /* 排队：按钮先变「已排队」再回来。原型不假装跑完，
+     只把「已经交给谁」写清楚。 */
+  function queue(btn, busy, done, note) {
+    if (!btn || btn.disabled || btn.getAttribute('data-busy') === '1') return;
+    var label = btn.querySelector('[data-label]');
+    var target = label || btn;
+    var original = target.textContent;
+    btn.setAttribute('data-busy', '1');
+    btn.setAttribute('aria-busy', 'true');
+    btn.disabled = true;
+    target.textContent = busy;
+    if (headNote && note) headNote.textContent = note;
+    setTimeout(function () {
+      btn.removeAttribute('data-busy');
+      btn.removeAttribute('aria-busy');
+      btn.disabled = false;
+      target.textContent = original;
+      if (headNote && done) headNote.textContent = done;
+    }, 2400);
+  }
+
+  var run = document.querySelector('[data-run]');
+  var runA = document.querySelector('[data-run-a]');
+  if (run) {
+    run.addEventListener('click', function () {
+      queue(run, '已排队 · 补摘要', '已提交 · 12:41 补摘要，B 组 3 项排队', '已排队：补摘要 → B 组 3 项将在完成后重跑');
+    });
+  }
+  if (runA) {
+    runA.addEventListener('click', function () {
+      queue(runA, '排队中…', '', '已排队：A 组重跑，结果回来会替换这一屏');
+    });
+  }
+
+  show(cur);
+})();
+</script>
+</body>
+</html>
