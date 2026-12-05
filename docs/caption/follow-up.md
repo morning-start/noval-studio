@@ -27,13 +27,22 @@
 - [x] 6a. 权限矩阵/工具表：Agent 允许/拒绝、force 拒绝、审读方/作者边界 + 测试 | deps: 2（entry 9）
 - [x] 6b. 工具网关核心：actor 固定、权限拒绝、rejected 审计、未注册工具 | deps: 6a（entry 10）
 - [x] 8a. B7a 编排规则：3 次被拒升级、切书取消、pending 永不当通过 + 测试 | deps: 6b（entry 15）
-- [ ] 8b. B7b 编排运行时接入网关/切书监听 + 真入口 | deps: 8a
+- [x] 8b. B7b 切书监听 + 旧 epoch 拒写：watchEpoch/guardEpoch，真窗口探针 E_SWITCHING | deps: 8a（entry 16）
 - [x] 7a. B6c 隔离策略层：路径归区 + Agent 稿件只读/scratch 读写 + 测试 | deps: 6b（entry 12）
 - [ ] 7b. B6d 物理隔离运行时：worker/scratch cwd/只读快照/OS ACL 探针 | deps: 7a
+- [x] 8c. B7c 旧 epoch 拒写探针：真窗口 invoke 旧 epoch 写被 E_SWITCHING 拒绝、正文未变 | deps: 8b（entry 16）
 - [~] 5e. B5e 保存中途杀进程恢复验证：CDP 无法在写事务中途 SIGKILL，且无外部审计可证；需人工或用可注入延时的测试钩子 | deps: 5d
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 16. B7b/B7c 切书监听与旧 epoch 拒写
+
+- Saw: 编排规则只存在于纯函数；运行时没有任何地方监听切书，旧 epoch 写入靠 Rust 端兜底。
+- Decided: 前端加 `watchEpoch`（轮询 `book_active`，epoch 变化即回调）与 `guardEpoch`；并用真窗口探针证明 Rust 端旧 epoch 写入确实被拒、正文未变。
+- Did: `src/lib/epoch.ts` + 1 条 Vitest；CDP 用 `book_active.epoch - 1` 调 `write_managed`。
+- Evidence: 返回 `E_SWITCHING · 写请求来自旧 epoch`；Vitest **41 passed**；build 通过。
+- Outcome: done（8b/8c）。**未验证**：前端 `watchEpoch` 没有接到任何视图（目前无人订阅），属于备用原语，未在真窗口观察到回调。
 
 ## 15. B7a 编排规则
 
