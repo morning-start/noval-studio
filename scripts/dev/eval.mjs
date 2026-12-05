@@ -19,6 +19,9 @@ const actions = {
   "rungate": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "跑门禁")?.click()',
   "submit-l4": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "送审 L4")?.click()',
   "approve-l4": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "批准 L4")?.click()',
+  "open-import": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "导入审读")?.click()',
+  "fill-import": '(() => { const rev = document.querySelector(".chapter")?.dataset.revision || ""; const t = document.querySelector(".modal-text"); t.value = JSON.stringify({ conclusion: "pass", scope: { from: 1, to: 3 }, revisions: [rev] }); t.dispatchEvent(new Event("input", { bubbles: true })); return t.value; })()',
+  "save-import": '[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "保存报告")?.click()',
 };
 const raw = process.argv[3] || "";
 const expression = actions[raw] || raw;

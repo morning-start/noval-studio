@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { appendAudit, gateSave, phaseApprove, phaseState, phaseSubmit, readManaged, toBookError, type BookError, type PhaseLayer } from "../lib/api";
+import { appendAudit, gateSave, phaseApprove, phaseState, phaseSubmit, readManaged, reviewSave, toBookError, type BookError, type PhaseLayer } from "../lib/api";
 import {
   chapterReadiness,
   finalizeChapter,
@@ -9,6 +9,7 @@ import {
   type ReviewReport,
 } from "../kernel/readiness";
 import { computeGateReport, type GateReport } from "../kernel/gates";
+import { parseReviewReport } from "../kernel/review/import";
 
 const props = defineProps<{
   bookId: string;
@@ -29,6 +30,15 @@ const gate = ref<GateReport | null>(null);
 const report = ref<ReviewReport | null>(null);
 const result = ref<string>("");
 const layers = ref<PhaseLayer[]>([]);
+const importOpen = ref(false);
+const importText = ref("");
+const importError = ref("");
+const importPreview = computed(() => parseReviewReport(importText.value, revision.value));
+const importWarning = computed(() => {
+  const parsed = importPreview.value;
+  return parsed.ok ? (parsed.value.warning ?? "报告绑的是当前正文") : "";
+});
+const importCurrent = computed(() => importPreview.value.ok && importPreview.value.value.current);
 const l5 = computed(() => layers.value.find((layer) => layer.layer === "L5") ?? null);
 const l4 = computed(() => layers.value.find((layer) => layer.layer === "L4") ?? null);
 const canSubmit = computed(() => l5.value?.status === "in_progress" && l5.value.hasArtifact && !saving.value);
@@ -117,6 +127,34 @@ async function runGate(): Promise<void> {
   }
 }
 
+function openImport(): void {
+  importOpen.value = true;
+  importText.value = "";
+  importError.value = "";
+}
+
+async function saveImport(): Promise<void> {
+  if (!importPreview.value.ok) {
+    importError.value = importPreview.value.error;
+    return;
+  }
+  saving.value = true;
+  importError.value = "";
+  try {
+    const parsed = importPreview.value.value;
+    await reviewSave(props.bookId, props.epoch, parsed.report as unknown as Record<string, unknown>);
+    report.value = parsed.report;
+    importOpen.value = false;
+    result.value = parsed.current
+      ? "审读报告已保存：绑定当前正文"
+      : "审读报告已保存，但绑的是旧 revision";
+  } catch (e) {
+    importError.value = toBookError(e).message;
+  } finally {
+    saving.value = false;
+  }
+}
+
 async function submitL4(): Promise<void> {
   saving.value = true;
   result.value = "";
@@ -176,7 +214,7 @@ async function finalize(): Promise<void> {
 </script>
 
 <template>
-  <div class="chapter">
+  <div class="chapter" :data-revision="revision ?? ''">
     <main class="main">
       <div class="head">
         <div class="head-top">
@@ -188,6 +226,7 @@ async function finalize(): Promise<void> {
           <button v-if="canSubmitL4" class="btn" type="button" :disabled="saving" @click="submitL4">送审 L4</button>
           <button v-if="canApproveL4" class="btn" type="button" :disabled="saving" @click="approveL4">批准 L4</button>
           <button v-if="canSubmit" class="btn" type="button" :disabled="saving" @click="submitReview">送审</button>
+          <button v-if="l5?.status === 'review'" class="btn" type="button" @click="openImport">导入审读</button>
           <button class="btn" type="button" @click="emit('back')">回概览</button>
           <button class="btn primary" type="button" :disabled="!readiness.ok || saving" :title="finalizeTitle" @click="finalize">
             {{ saving ? "写入中…" : "定稿" }}
@@ -215,7 +254,30 @@ async function finalize(): Promise<void> {
       </div>
 
       <div class="notice" v-if="!readiness.ok">
-        定稿保持禁用：审读报告版本还没接全；这里先把「缺什么」摆出来，不用 0 项通过冒充完成。
+        定稿保持禁用：主门还不到 4/4（12 项校验器未接全）；这里先把「缺什么」摆出来，不用 0 项通过冒充完成。
+      </div>
+
+      <div v-if="importOpen" class="modal-mask" @click.self="importOpen = false">
+        <div class="modal">
+          <div class="modal-head">
+            <h3>导入审读报告</h3>
+            <button class="icon-btn" type="button" aria-label="关闭" @click="importOpen = false">×</button>
+          </div>
+          <p class="modal-note">当前正文 revision：<code>{{ revision }}</code></p>
+          <textarea
+            v-model="importText"
+            class="modal-text"
+            spellcheck="false"
+            placeholder='{"conclusion":"pass","scope":{"from":1,"to":3},"revisions":["当前 revision"]}'
+          ></textarea>
+          <p v-if="importError" class="notice bad">{{ importError }}</p>
+          <p v-else-if="importPreview.ok" class="notice" :class="{ bad: !importCurrent }">{{ importWarning }}</p>
+          <p v-else class="modal-note">粘贴 JSON 后这里显示校验结果；保存前不会写盘。</p>
+          <div class="modal-acts">
+            <button class="btn" type="button" @click="importOpen = false">取消</button>
+            <button class="btn primary" type="button" :disabled="!importPreview.ok || saving" @click="saveImport">保存报告</button>
+          </div>
+        </div>
       </div>
 
       <footer class="statusbar">
@@ -230,6 +292,60 @@ async function finalize(): Promise<void> {
 </template>
 
 <style scoped>
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.modal {
+  width: min(640px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s5);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.modal-head h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-18);
+  font-weight: 600;
+}
+.modal-note {
+  margin: 0;
+  font-size: var(--fs-11);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.modal-text {
+  min-height: 170px;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg-deep);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  line-height: 1.6;
+  resize: vertical;
+}
+.modal-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
 .chapter {
   display: contents;
 }

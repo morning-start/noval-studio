@@ -28,8 +28,18 @@
 - [x] 14. `phase_approve`（仅 L0–L4；L5 拒绝）+ Rust 测试 `deps: —`（entry 11）
 - [x] 15. 单章页：L4 送审/批准按钮，prereq 变绿 `deps: 14`（entry 11）
 - [x] 16. 5.5a 文档回填 `deps: 15`（entry 12）
+- [x] 17. 审读报告导入（解析/校验/预览/落盘）`deps: —`（entry 13）
+- [ ] 18. 5.5b 文档回填 `deps: 17`
 
 ## Entries
+
+## 13. 审读报告导入
+
+- Saw: 报告只能手写文件；单章页没有导入入口；旧 revision 永远过不了 report-fresh，页面停在 8/10。
+- Decided: 用「粘贴 JSON → 解析/校验 → 预览 → 保存」，不给作者一个「审读通过」按钮；revisions 不含当前 revision 仍允许保存，但明确警告并让 readiness 判旧报告。
+- Did: 新增 `src/kernel/review/import.ts`（parseReviewReport）+ 3 条 Vitest；单章页加「导入审读」弹层、当前 revision 展示、预览与保存；真窗口用当前 revision 导入。
+- Evidence: `审读/报告.json` revisions 实写当前 revision；页面 **9/10**，「审读报告绑的是当前正文」变绿；[弹层](assets/batch-5/chapter-import-modal-1280.png)、[导入后](assets/batch-5/chapter-imported-1280.png)、[863](assets/batch-5/chapter-imported-863.png)。Vitest 21、cargo 30、gate 13 命令全绿。
+- Outcome: done（5.5b）。只剩主门 4/4（5.6 校验器）。
 
 ## 12. 5.5a 回填
 
