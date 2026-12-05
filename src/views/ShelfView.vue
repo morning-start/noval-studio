@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import type { ActiveInfo, BookError, ShelfBook } from "../lib/api";
 
 type ViewState = "loading" | "default" | "empty" | "switching" | "switchfail" | "error";
@@ -11,6 +11,8 @@ const props = defineProps<{
   selectedId: string | null;
   state: ViewState;
   error: BookError | null;
+  creating: boolean;
+  createError: BookError | null;
 }>();
 
 const emit = defineEmits<{
@@ -18,7 +20,30 @@ const emit = defineEmits<{
   open: [id: string];
   retry: [];
   "choose-root": [];
+  "create-book": [title: string];
+  "open-create": [];
+  "close-create": [];
 }>();
+
+const createOpen = ref(false);
+const newTitle = ref("");
+
+function openCreate(): void {
+  newTitle.value = "";
+  createOpen.value = true;
+  emit("open-create");
+}
+
+function closeCreate(): void {
+  createOpen.value = false;
+  emit("close-create");
+}
+
+function submitCreate(): void {
+  const title = newTitle.value.trim();
+  if (!title || props.creating) return;
+  emit("create-book", title);
+}
 
 const selected = computed(() => props.books.find((book) => book.id === props.selectedId) ?? null);
 
@@ -52,7 +77,7 @@ function openBook(book: ShelfBook): void {
         <span class="spacer"></span>
         <button class="btn" type="button" @click="emit('choose-root')">选择目录</button>
         <button class="btn" type="button" disabled title="批 7 接入导入">导入书包</button>
-        <button class="btn primary" type="button" disabled title="批 7 接入新建">新建书</button>
+        <button class="btn primary" type="button" @click="openCreate">新建书</button>
       </div>
       <div class="head-bar">
         <span class="only-full">
@@ -141,7 +166,7 @@ function openBook(book: ShelfBook): void {
         <div class="sh-act">
           <button class="btn" type="button" @click="emit('choose-root')">选择目录</button>
           <button class="btn" type="button" disabled title="批 7 接入导入">导入书包</button>
-          <button class="btn primary" type="button" disabled title="批 7 接入新建">新建书</button>
+          <button class="btn primary" type="button" @click="openCreate">新建书</button>
         </div>
         <p class="sh-note">书架目录：{{ shelfRoot || "…" }}<br />新建与导入在批 7 接入；「选择目录」本次运行生效，重启回默认目录。</p>
       </div>
@@ -204,6 +229,32 @@ function openBook(book: ShelfBook): void {
     </div>
   </aside>
 
+  <div v-if="createOpen" class="create-mask" @click.self="closeCreate">
+    <div class="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title">
+      <div class="create-head">
+        <h3 id="create-title">新建一本书</h3>
+        <button class="icon-btn" type="button" aria-label="关闭" @click="closeCreate">×</button>
+      </div>
+      <p class="create-note">只创建空书：清单 + 标准目录，不写正文或示例。</p>
+      <input
+        v-model="newTitle"
+        class="create-input"
+        maxlength="60"
+        placeholder="书名"
+        spellcheck="false"
+        autofocus
+        @keyup.enter="submitCreate"
+      />
+      <p v-if="createError" class="create-err" role="alert">{{ createError.code }} · {{ createError.message }}</p>
+      <div class="create-actions">
+        <button class="btn" type="button" @click="closeCreate">取消</button>
+        <button class="btn primary" type="button" :disabled="creating || !newTitle.trim()" @click="submitCreate">
+          {{ creating ? "创建中…" : "创建" }}
+        </button>
+      </div>
+    </div>
+  </div>
+
   <footer class="statusbar">
     <span class="sb-item"><i class="dot ok"></i>本地</span>
     <span class="sb-sep"></span>
@@ -216,3 +267,61 @@ function openBook(book: ShelfBook): void {
     <span class="sb-item mono">{{ books.length }} 本</span>
   </footer>
 </template>
+
+<style scoped>
+.create-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.create-modal {
+  width: min(460px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s5);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.create-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.create-head h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-18);
+  font-weight: 600;
+}
+.create-note {
+  margin: 0;
+  font-size: var(--fs-11);
+  color: var(--muted);
+}
+.create-input {
+  height: 38px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg-deep);
+  color: var(--text);
+  font-size: var(--fs-14);
+}
+.create-err {
+  margin: 0;
+  font-size: var(--fs-11);
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+.create-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+</style>

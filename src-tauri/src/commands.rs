@@ -28,6 +28,11 @@ pub fn book_switch(state: State<'_, AppState>, id: String) -> Result<ActiveInfo,
 }
 
 #[tauri::command]
+pub fn book_create(state: State<'_, AppState>, title: String) -> Result<ActiveInfo, BookError> {
+    state.create(&title)
+}
+
+#[tauri::command]
 pub fn book_active(state: State<'_, AppState>) -> Option<ActiveInfo> {
     state.active()
 }

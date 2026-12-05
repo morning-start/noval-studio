@@ -48,6 +48,10 @@ export function bookSwitch(id: string): Promise<ActiveInfo> {
   return invoke<ActiveInfo>("book_switch", { id });
 }
 
+export function bookCreate(title: string): Promise<ActiveInfo> {
+  return invoke<ActiveInfo>("book_create", { title });
+}
+
 export function bookActive(): Promise<ActiveInfo | null> {
   return invoke<ActiveInfo | null>("book_active");
 }

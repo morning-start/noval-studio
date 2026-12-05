@@ -131,6 +131,68 @@ impl AppState {
         })
     }
 
+    /// 新建空书：只写清单与标准空目录，不写任何正文/示例。
+    pub fn create(&self, title: &str) -> BookResult<ActiveInfo> {
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(BookError::new("E_ARGS", "书名不能为空"));
+        }
+        if title.chars().count() > 60 {
+            return Err(BookError::new("E_ARGS", "书名最多 60 个字"));
+        }
+        if title == "." || title == ".." || title.chars().any(|c| c.is_control() || "<>:/\\|?*\"".contains(c)) {
+            return Err(BookError::new("E_ARGS", "书名不能含路径或控制字符"));
+        }
+        if title.ends_with('.') || title.ends_with(' ') {
+            return Err(BookError::new("E_ARGS", "书名不能以点或空格结尾"));
+        }
+        let mut inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        let root = inner.shelf_root.join(title);
+        if root.exists() {
+            return Err(BookError::new("E_ARGS", "同名书已存在"));
+        }
+        if inner.switching {
+            return Err(BookError::new("E_SWITCHING", "正在切书"));
+        }
+        inner.switching = true;
+        let result = (|| {
+            fs::create_dir_all(&root).map_err(io_error)?;
+            for rel in [
+                "章节/正文",
+                "章节/章纲",
+                "设定",
+                "大纲/事件链",
+                "账本/摘要",
+                "审读",
+                "门禁",
+                "追踪",
+            ] {
+                fs::create_dir_all(root.join(rel)).map_err(io_error)?;
+            }
+            let manifest = BookManifest {
+                format: "noval-book/1".to_string(),
+                title: title.to_string(),
+                created_at: None,
+            };
+            let text = serde_json::to_string_pretty(&manifest)
+                .map_err(|e| BookError::new("E_IO", e.to_string()))?;
+            fs::write(root.join(crate::book::MANIFEST_FILE), text + "\n").map_err(io_error)?;
+            let opened = open_book(&root)?;
+            inner.epoch += 1;
+            inner.active = Some(ActiveBook {
+                id: title.to_string(),
+                root: opened.root,
+                manifest: opened.manifest,
+            });
+            Ok(active_info(inner.active.as_ref().expect("刚写入"), inner.epoch))
+        })();
+        inner.switching = false;
+        if result.is_err() {
+            fs::remove_dir_all(&root).ok();
+        }
+        result
+    }
+
     pub fn scan(&self) -> BookResult<Vec<ShelfBook>> {
         let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
         scan_dir(&inner.shelf_root)
@@ -526,6 +588,39 @@ mod tests {
         let text = crate::book::read_text(&dir.join("A"), "章节/正文/第001章.md").unwrap();
         assert_eq!(text, "A 的正文");
         assert_eq!(b.epoch, a.epoch + 1);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn create_book_writes_manifest_and_empty_dirs_only() {
+        let dir = temp_book();
+        let state = AppState::new();
+        state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
+        let active = state.create("灯下长街").unwrap();
+        assert_eq!(active.id, "灯下长街");
+        let book = dir.join("灯下长街");
+        assert!(book.join("noval-book.json").exists());
+        assert!(book.join("章节/正文").is_dir());
+        assert!(book.join("章节/章纲").is_dir());
+        assert!(book.join("账本/摘要").is_dir());
+        assert_eq!(fs::read_dir(book.join("章节/正文")).unwrap().count(), 0);
+        assert_eq!(state.active().unwrap().title, "灯下长街");
+        assert_eq!(state.scan().unwrap().len(), 1);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn create_rejects_empty_illegal_and_duplicate_titles() {
+        let dir = temp_book();
+        let state = AppState::new();
+        state.boot(Some(dir.to_string_lossy().into_owned())).unwrap();
+        for title in ["", "   ", "../x", "a/b", "a\\b", "a:b"] {
+            assert_eq!(state.create(title).unwrap_err().code, "E_ARGS", "{title}");
+        }
+        assert!(!dir.join("x").exists());
+        state.create("A").unwrap();
+        assert_eq!(state.create("A").unwrap_err().code, "E_ARGS");
+        assert_eq!(state.scan().unwrap().len(), 1);
         fs::remove_dir_all(dir).ok();
     }
 

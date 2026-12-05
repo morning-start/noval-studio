@@ -19,6 +19,7 @@ pub fn run() {
             commands::app_boot,
             commands::shelf_scan,
             commands::book_switch,
+            commands::book_create,
             commands::book_active,
             commands::append_audit,
             commands::gate_save,

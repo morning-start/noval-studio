@@ -9,7 +9,9 @@ import ChapterView from "./views/ChapterView.vue";
 import { useOverviewStore } from "./stores/overview";
 import {
   appBoot,
+  bookCreate,
   bookSwitch,
+  shelfScan,
   toBookError,
   type ActiveInfo,
   type BookError,
@@ -28,6 +30,8 @@ const error = ref<BookError | null>(null);
 const appWindow = getCurrentWindow();
 const store = useOverviewStore();
 const view = ref<"shelf" | "overview" | "writing" | "chapter">("shelf");
+const creating = ref(false);
+const createError = ref<BookError | null>(null);
 
 watch(
   state,
@@ -71,6 +75,29 @@ async function openBook(id: string): Promise<void> {
     error.value = toBookError(e);
     state.value = "switchfail";
   }
+}
+
+async function createBook(title: string): Promise<void> {
+  if (creating.value) return;
+  creating.value = true;
+  createError.value = null;
+  try {
+    const info = await bookCreate(title);
+    books.value = await shelfScan();
+    active.value = info;
+    selectedId.value = info.id;
+    state.value = "default";
+    view.value = "overview";
+    await store.load();
+  } catch (e) {
+    createError.value = toBookError(e);
+  } finally {
+    creating.value = false;
+  }
+}
+
+function clearCreateError(): void {
+  createError.value = null;
 }
 
 function minimizeWindow(): void {
@@ -210,8 +237,13 @@ function toggleTheme(): void {
       :selected-id="selectedId"
       :state="state"
       :error="error"
+      :creating="creating"
+      :create-error="createError"
       @select="selectBook"
       @open="openBook"
+      @create-book="createBook"
+      @open-create="clearCreateError"
+      @close-create="clearCreateError"
       @choose-root="chooseShelfRoot"
       @retry="retrySwitch"
     />
