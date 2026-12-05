@@ -9,7 +9,11 @@
     "GATE_VERDICTS",
     "REVIEW_CONCLUSIONS",
     "ANNOTATION_STATES",
-    "SSE_EVENTS"
+    "SSE_EVENTS",
+    "chapterReadiness",
+    "finalizeChapter",
+    "reportFreshness",
+    "MAIN_GATES"
   ],
   "allowInvokes": [],
   "maxTodo": 0
