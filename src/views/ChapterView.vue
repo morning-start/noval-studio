@@ -8,7 +8,9 @@ import {
   type ReadinessInput,
   type ReviewReport,
 } from "../kernel/readiness";
-import { computeGateReport, type GateReport } from "../kernel/gates";
+import { computeGateReport, type GateEnv, type GateReport, type Outline } from "../kernel/gates";
+import { parseOutlineMarkdown } from "../kernel/outline";
+import { citationEnvelope, coverageEnvelope, scanBanned, worldEnvelope, type BannedTable, type Citation, type WorldGraph } from "../kernel/gates/validators";
 import { parseReviewReport } from "../kernel/review/import";
 
 const props = defineProps<{
@@ -26,6 +28,10 @@ const saving = ref(false);
 const error = ref<BookError | null>(null);
 const revision = ref<string | null>(null);
 const content = ref("");
+const outline = ref<Outline | null>(null);
+const banned = ref<BannedTable | null>(null);
+const citations = ref<Citation[] | null>(null);
+const world = ref<WorldGraph | null>(null);
 const gate = ref<GateReport | null>(null);
 const report = ref<ReviewReport | null>(null);
 const result = ref<string>("");
@@ -42,6 +48,14 @@ const importCurrent = computed(() => importPreview.value.ok && importPreview.val
 const l5 = computed(() => layers.value.find((layer) => layer.layer === "L5") ?? null);
 const l4 = computed(() => layers.value.find((layer) => layer.layer === "L4") ?? null);
 const canSubmit = computed(() => l5.value?.status === "in_progress" && l5.value.hasArtifact && !saving.value);
+const gateEnv = computed<GateEnv>(() => {
+  const env: GateEnv = {};
+  if (banned.value) env.banned = scanBanned(content.value, banned.value);
+  if (citations.value) env.citation = citationEnvelope(citations.value);
+  if (outline.value) env.coverage = coverageEnvelope(outline.value.beats ?? [], content.value);
+  if (world.value) env.worldCheck = worldEnvelope(world.value, props.chapter);
+  return env;
+});
 const canSubmitL4 = computed(() => l4.value?.status === "in_progress" && l4.value.hasArtifact && !saving.value);
 const canApproveL4 = computed(() => l4.value?.status === "review" && !saving.value);
 
@@ -96,6 +110,16 @@ async function load(): Promise<void> {
     layers.value = await phaseState(props.bookId);
     gate.value = await readJson<GateReport>(gateRel.value);
     report.value = await readJson<ReviewReport>("审读/报告.json");
+    try {
+      const outlineFile = await readManaged(props.bookId, "章节/章纲/第" + String(props.chapter).padStart(3, "0") + "章.md");
+      outline.value = parseOutlineMarkdown(outlineFile.content);
+    } catch {
+      outline.value = null;
+    }
+    banned.value = await readJson<BannedTable>("账本/禁词.json");
+    const citationRaw = await readJson<{ citations?: Citation[] }>("账本/引证.json");
+    citations.value = Array.isArray(citationRaw?.citations) ? citationRaw.citations : null;
+    world.value = await readJson<WorldGraph>("设定/world-graph.json");
   } catch (e) {
     error.value = toBookError(e);
   } finally {
@@ -111,15 +135,16 @@ async function runGate(): Promise<void> {
     const report = {
       ...computeGateReport({
         chapter: props.chapter,
-        outline: null,
+        outline: outline.value,
         proseText: content.value,
-        env: {},
+        env: gateEnv.value,
       }),
       proseRevision: revision.value,
     };
     await gateSave(props.bookId, props.epoch, report);
     gate.value = report;
-    result.value = "门禁报告已落盘：0/4 主门，12 条 pending（没有冒充通过）";
+    const pending = report.gates.flatMap((item) => item.items).filter((item) => item.verdict === "pending").length;
+    result.value = "门禁报告已落盘：" + report.summary.mainGatesPassed + "/4 主门，" + pending + " 条 pending（pending 不算通过）";
   } catch (e) {
     error.value = toBookError(e);
   } finally {
@@ -254,7 +279,7 @@ async function finalize(): Promise<void> {
       </div>
 
       <div class="notice" v-if="!readiness.ok">
-        定稿保持禁用：主门还不到 4/4（12 项校验器未接全）；这里先把「缺什么」摆出来，不用 0 项通过冒充完成。
+        定稿保持禁用：主门还不到 4/4（7/9/11/12 四项未接）；这里先把「缺什么」摆出来，不用 0 项通过冒充完成。
       </div>
 
       <div v-if="importOpen" class="modal-mask" @click.self="importOpen = false">

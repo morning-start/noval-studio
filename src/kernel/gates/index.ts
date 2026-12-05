@@ -45,9 +45,13 @@ export type Envelope = {
 };
 
 export type Outline = {
+  title?: string;
   wordTarget?: { min: number; max: number };
   hook?: { question?: string };
+  beats?: string[];
   foreshadowActions?: { note?: string }[];
+  links?: string[];
+  knowledgeBoundary?: string;
 };
 
 export type GateEnv = {
@@ -191,7 +195,12 @@ export function computeGateReport(input: GateInput): GateReport {
       const data = e.data ?? {};
       const pending = ((data.pendingChanges as unknown[] | undefined) ?? []).length;
       const travel = ((data.travelWarnings as unknown[] | undefined) ?? []).length;
-      items.push(pending || travel ? entry(8, "fail", pending + " 项待回写" + (travel ? "，" + travel + " 组 travel 不同步" : "")) : entry(8, "pass", "无待回写项"));
+      const stale = data.stale === true;
+      items.push(
+        pending || travel || stale
+          ? entry(8, "fail", stale ? "世界图未核对到本章" : pending + " 项待回写" + (travel ? "，" + travel + " 组 travel 不同步" : ""))
+          : entry(8, "pass", "无待回写项"),
+      );
     }
   }
 

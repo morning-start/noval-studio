@@ -33,8 +33,19 @@
 - [x] 19. 书稿/软件文案分界：内置示例小说 + 种子脚本 + 文档 `deps: —`（entry 15）
 - [x] 20. 书稿存储结构设计（目录/职责/格式/权限/迁移）`deps: —`（entry 16）
 - [x] 21. Agent 隔离与权限设计（信任区/工具表/物理隔离）`deps: —`（entry 17）
+- [x] 22. 章纲解析 + 1/2/3/4/5/6/8/10 校验器 + Vitest `deps: —`（entry 18）
+- [x] 23. 单章页跑门禁接真实 outline/env（不再永远 null/{}）`deps: 22`（entry 18）
+- [ ] 24. 5.6a 文档回填 `deps: 23`
 
 ## Entries
+
+## 18. 5.6a 八项校验器
+
+- Saw: 门禁 12 条全 pending；单章页永远传 `outline:null, env:{}`，所以主门 0/4，readiness 卡在 gate-complete。
+- Decided: 先接 1/2/3/4/5/6/8/10；缺文件/缺 beats 仍 pending，不把 pending 改 pass；7/9/11/12 留给 5.6b。世界图只做「是否核对到本章」的陈旧检查，不假装能判 travel。
+- Did: `outline.ts` 解析章纲 JSON 块；`validators` 做禁词/引证/覆盖率/世界图；单章页读章纲/禁词/引证/world，跑门禁传真实 env；示例书补词表/引证/lastCheckedChapter。
+- Evidence: 示例书第 2 章跑门禁：**itemsPassed 8/12，mainGatesPassed 1/4，blocking 0，pending 7/9/11/12**；页面 6/10，标签「主门 1/4，4 条 pending」；[1280](assets/batch-5/chapter-validators-1280.png)、[863](assets/batch-5/chapter-validators-863.png)。Vitest 28、cargo 31、build、gate 13 命令全绿。
+- Outcome: done（5.6a）。主门仍 1/4；7/9/11/12 与 readiness 10/10 要 5.6b。
 
 ## 17. Agent 隔离与权限设计
 

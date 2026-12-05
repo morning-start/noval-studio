@@ -1,0 +1,6 @@
+{
+  "banned": [],
+  "fatigue": ["忽然", "突然"],
+  "aiTone": ["不禁", "仿佛"],
+  "limits": { "fatigue": 10, "aiTone": 10 }
+}
