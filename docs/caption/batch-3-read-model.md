@@ -18,9 +18,17 @@
 - [x] 3. 1000 章 fixture + `overview_load` p95 基准 `deps: 2`（entry 3）
 - [x] 4. 命令接线 + TS 类型 + Pinia store `deps: 2`（entry 4）
 - [x] 5. 概览屏接真数据（空/正常/错误），1280/863 走查 `deps: 3,4`（entry 5）
-- [ ] 6. 批 3 进度回填并提交 `deps: 5`
+- [x] 6. 批 3 进度回填并提交 `deps: 5`（entry 6）
 
 ## Entries
+
+## 6. 批 3 回填与收尾
+
+- Saw: 五项代码/走查完成；四项门禁全绿；文档 01/03/实现记录仍是批 2 状态；`git push` 仍连不上 `github.com:443`。
+- Decided: 按代码事实回填 03 批 3、01 状态统计与实现记录；补一条坏清单测试；推送失败作为死路记录，不阻塞本地入库。
+- Did: 03 批 3 标完成（`bb17aa0`）并写落地记录；01 状态读模型改 wired（2 wired / 4 half / 10 missing）；实现记录补批 3；state.rs 加 bad_manifest 测试。
+- Evidence: `cargo test` 21 passed；`bun run test` 4 passed；`bun run gate` todo=0；`bun run build` 通过；截图见 `assets/batch-3/`；提交 `7a53273`。
+- Outcome: done。死路 e238 仍有效：GitHub 443 连接被重置，本地 `main` 领先 origin 若干提交，网络恢复后补推。
 
 ## 5. 概览屏接真数据
 
