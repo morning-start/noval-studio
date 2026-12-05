@@ -278,6 +278,14 @@ mod tests {
     }
 
     #[test]
+    fn bad_manifest_is_error() {
+        let dir = temp_book();
+        fs::write(dir.join(crate::book::MANIFEST_FILE), "not json").unwrap();
+        assert_eq!(overview(&dir).unwrap_err().code, "E_NO_BOOK");
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
     fn empty_book_has_no_chapters_and_locked_layers() {
         let dir = temp_book();
         let state = overview(&dir).unwrap();
