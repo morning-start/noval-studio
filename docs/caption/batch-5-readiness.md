@@ -27,9 +27,17 @@
 - [x] 13. 后续执行计划（路线 + 逐批卡 + 坑）`deps: —`（entry 10）
 - [x] 14. `phase_approve`（仅 L0–L4；L5 拒绝）+ Rust 测试 `deps: —`（entry 11）
 - [x] 15. 单章页：L4 送审/批准按钮，prereq 变绿 `deps: 14`（entry 11）
-- [ ] 16. 5.5a 文档回填 `deps: 15`
+- [x] 16. 5.5a 文档回填 `deps: 15`（entry 12）
 
 ## Entries
+
+## 12. 5.5a 回填
+
+- Saw: L4 审批走通，页面 8/10；03/01/实现记录仍停在 5.4。
+- Decided: 03 标 🟡 5.1–5.5a，剩余审读写入 UI/主门 4/4；01 最痛第二条推进到 5.5b/5.6。
+- Did: 03 行/记录；01 最痛；实现记录第十一节与验证统计 30/18/13。
+- Evidence: `cargo test` 30、`bun run test` 18、`build`、`gate` 13 命令全绿；截图 `assets/batch-5/`。
+- Outcome: done（5.5a）。5.5b 审读导入与 5.6 校验器未做。
 
 ## 11. L4 审批
 
