@@ -25,6 +25,14 @@
 
 ## Entries
 
+## 2. B2 定稿真入口
+
+- Saw: 全输入跑门禁 4/4、12/12、blocking 0；导入报告后 readiness 10/10；但定稿成功后按钮仍显示「定稿」，只靠文案说成功。
+- Decided: 定稿成功后本地置 `finalized`，按钮变「已定稿」并禁用；真实成功以审计 L5 approve 为准。
+- Did: 示例书第 2 章走 L5 送审→L4 送审/批准→勾认知边界→跑门禁→导入审读→定稿；确认审计 4 行且 L5 approve 恰 1 条。
+- Evidence: [4/4](assets/b2/gate-4of4-1280.png)、[10/10](assets/b2/ready-10of10-1280.png)、[已定稿](assets/b2/finalized-1280.png)、[863](assets/b2/finalized-863.png)；cargo 33、Vitest 31、gate 14。
+- Outcome: done（B2）。下一批 B3 搜索。
+
 ## 1. B2 四项校验器
 
 - Saw: 7/9/11/12 在 `gates/index.ts` 里写死 pending；单章页没有认知边界确认、没有风格基线输入，主门最多 1/4。
