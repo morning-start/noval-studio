@@ -21,12 +21,21 @@
 - [x] 4b. B4b 书包命令/UI：pack_export/import/inspect、ShelfView 按钮、文件对话框 | deps: 4a（entry 5）
 - [x] 4c. B4c 真入口：导出→导入 revision 一致（webview 命令级；原生对话框未自动点） | deps: 4b（entry 6）
 - [x] 5a. B5a 恢复后端：清理崩溃临时文件 + 清单/正文保留测试 | deps: 4（entry 7）
-- [ ] 5b. B5b 启动恢复命令/UI/杀进程真入口 | deps: 5a
+- [x] 5b. B5b 启动恢复命令：book_recover + 开书调用；真窗口临时文件被清 | deps: 5a（entry 8）
+- [ ] 5c. B5c 回滚新版本/杀进程真入口 | deps: 5b
 - [ ] 6. B6a 工具网关：权限矩阵/白名单/actor/拒绝审计 + 测试 | deps: 2
 - [ ] 7. B6b 物理隔离：worker/scratch/只读快照 + 探针 | deps: 6
 - [ ] 8. B7 编排：3 次被拒升级/切书取消 + 测试 | deps: 7
 
 ## Entries
+
+## 8. B5b 启动恢复
+
+- Saw: cleanup 函数有测试但应用启动不调用；崩溃残留不会被清。
+- Decided: 加 `book_recover` 命令，在 `openBook` 切书后调用；只清临时文件。
+- Did: AppState::recover、命令、API；App 开书后调用。真窗口：示例书正文目录放 `.noval-tmp-crash`，开书后文件消失。
+- Evidence: `TEMP_EXISTS=False`；build/gate 19 命令全绿；cargo 40、Vitest 31。
+- Outcome: done（B5b 启动清理）。B5c 回滚/杀进程仍 open，B5 未全完。
 
 ## 7. B5a 恢复清理
 

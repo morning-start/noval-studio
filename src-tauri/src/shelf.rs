@@ -238,6 +238,13 @@ impl AppState {
         crate::state::overview(&active.root)
     }
 
+    /// 启动/开书恢复：只清崩溃临时文件，返回删除数。
+    pub fn recover(&self) -> BookResult<usize> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        let active = inner.active.as_ref().ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        crate::recovery::cleanup_temp(&active.root)
+    }
+
     pub fn pack_export(&self, path: &str) -> BookResult<crate::pack::PackInfo> {
         let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
         let active = inner.active.as_ref().ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;

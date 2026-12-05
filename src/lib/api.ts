@@ -52,6 +52,10 @@ export function bookCreate(title: string): Promise<ActiveInfo> {
   return invoke<ActiveInfo>("book_create", { title });
 }
 
+export function bookRecover(): Promise<number> {
+  return invoke<number>("book_recover");
+}
+
 export type PackInfo = { title: string; chapters: number; files: number };
 
 export function packExport(path: string): Promise<PackInfo> {

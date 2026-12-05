@@ -11,6 +11,7 @@ import { useOverviewStore } from "./stores/overview";
 import {
   appBoot,
   bookCreate,
+  bookRecover,
   bookSwitch,
   packExport,
   packImport,
@@ -82,6 +83,7 @@ async function openBook(id: string): Promise<void> {
   state.value = "switching";
   try {
     active.value = await bookSwitch(id);
+    await bookRecover();
     selectedId.value = id;
     state.value = "default";
     view.value = "overview";

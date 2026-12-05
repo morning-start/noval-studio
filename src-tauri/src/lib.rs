@@ -24,6 +24,7 @@ pub fn run() {
             commands::book_switch,
             commands::book_create,
             commands::book_search,
+            commands::book_recover,
             commands::pack_export,
             commands::pack_import,
             commands::pack_inspect,

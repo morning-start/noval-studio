@@ -44,6 +44,11 @@ pub fn book_search(
 }
 
 #[tauri::command]
+pub fn book_recover(state: State<'_, AppState>) -> Result<usize, BookError> {
+    state.recover()
+}
+
+#[tauri::command]
 pub fn pack_export(state: State<'_, AppState>, path: String) -> Result<PackInfo, BookError> {
     state.pack_export(&path)
 }
