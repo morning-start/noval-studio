@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { appendAudit, phaseState, phaseSubmit, readManaged, toBookError, type BookError, type PhaseLayer } from "../lib/api";
+import { appendAudit, gateSave, phaseState, phaseSubmit, readManaged, toBookError, type BookError, type PhaseLayer } from "../lib/api";
 import {
   chapterReadiness,
   finalizeChapter,
@@ -8,7 +8,7 @@ import {
   type ReadinessInput,
   type ReviewReport,
 } from "../kernel/readiness";
-import type { GateReport } from "../kernel/gates";
+import { computeGateReport, type GateReport } from "../kernel/gates";
 
 const props = defineProps<{
   bookId: string;
@@ -24,6 +24,7 @@ const loading = ref(true);
 const saving = ref(false);
 const error = ref<BookError | null>(null);
 const revision = ref<string | null>(null);
+const content = ref("");
 const gate = ref<GateReport | null>(null);
 const report = ref<ReviewReport | null>(null);
 const result = ref<string>("");
@@ -79,6 +80,7 @@ async function load(): Promise<void> {
   try {
     const prose = await readManaged(props.bookId, rel.value);
     revision.value = prose.revision;
+    content.value = prose.content;
     layers.value = await phaseState(props.bookId);
     gate.value = await readJson<GateReport>(gateRel.value);
     report.value = await readJson<ReviewReport>("审读/报告.json");
@@ -86,6 +88,30 @@ async function load(): Promise<void> {
     error.value = toBookError(e);
   } finally {
     loading.value = false;
+  }
+}
+
+async function runGate(): Promise<void> {
+  if (!revision.value) return;
+  saving.value = true;
+  result.value = "";
+  try {
+    const report = {
+      ...computeGateReport({
+        chapter: props.chapter,
+        outline: null,
+        proseText: content.value,
+        env: {},
+      }),
+      proseRevision: revision.value,
+    };
+    await gateSave(props.bookId, props.epoch, report);
+    gate.value = report;
+    result.value = "门禁报告已落盘：0/4 主门，12 条 pending（没有冒充通过）";
+  } catch (e) {
+    error.value = toBookError(e);
+  } finally {
+    saving.value = false;
   }
 }
 
@@ -130,6 +156,7 @@ async function finalize(): Promise<void> {
           <span class="sub">readiness 十项 · 只读判据</span>
           <span class="spacer"></span>
           <button class="btn" type="button" @click="load">刷新</button>
+          <button class="btn" type="button" :disabled="saving || !revision" @click="runGate">跑门禁</button>
           <button v-if="canSubmit" class="btn" type="button" :disabled="saving" @click="submitReview">送审</button>
           <button class="btn" type="button" @click="emit('back')">回概览</button>
           <button class="btn primary" type="button" :disabled="!readiness.ok || saving" :title="finalizeTitle" @click="finalize">
@@ -158,7 +185,7 @@ async function finalize(): Promise<void> {
       </div>
 
       <div class="notice" v-if="!readiness.ok">
-        定稿保持禁用：L4 审批、门禁报告、审读报告版本还没接全；这里先把「缺什么」摆出来，不用 0 项通过冒充完成。
+        定稿保持禁用：L4 审批、审读报告版本还没接全；这里先把「缺什么」摆出来，不用 0 项通过冒充完成。
       </div>
 
       <footer class="statusbar">

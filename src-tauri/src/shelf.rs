@@ -258,6 +258,30 @@ impl AppState {
         crate::phase::state(&active.root)
     }
 
+    /// 门禁报告落盘；只校验结构与 proseRevision，不重算。
+    pub fn gate_save(
+        &self,
+        book_id: &str,
+        epoch: u64,
+        report: &serde_json::Value,
+    ) -> BookResult<crate::gate::GateOutcome> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        if inner.switching {
+            return Err(BookError::new("E_SWITCHING", "正在切书，门禁报告未写入"));
+        }
+        let active = inner
+            .active
+            .as_ref()
+            .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        if active.id != book_id {
+            return Err(BookError::new("E_NOT_ACTIVE_BOOK", "不是当前活动书"));
+        }
+        if epoch != inner.epoch {
+            return Err(BookError::new("E_SWITCHING", "门禁报告来自旧 epoch"));
+        }
+        crate::gate::save_report(&active.root, report)
+    }
+
     /// 审读报告落盘；只校验结构，不做 pass/fail 的额外判断。
     pub fn review_save(
         &self,

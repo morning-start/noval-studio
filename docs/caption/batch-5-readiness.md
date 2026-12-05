@@ -22,8 +22,18 @@
 - [x] 8. 审读报告存储 `review_save` + 测试 `deps: —`（entry 6）
 - [x] 9. 单章页接阶段/送审（只读报告）`deps: 7`（entry 6）
 - [x] 10. 批 5.3 文档回填 `deps: 9`（entry 7）
+- [x] 11. 门禁报告落盘 `gate_save` + 单章页「跑门禁」`deps: —`（entry 8）
+- [ ] 12. 批 5.4 文档回填 `deps: 11`
 
 ## Entries
+
+## 8. 门禁报告落盘
+
+- Saw: 单章页的 gate 始终缺失；门禁报告只在前端算，没落盘，readiness 的 gate-present/blocking/fresh 永远过不了。
+- Decided: 落盘只校验结构（chapter、summary、4 道主门、非空 proseRevision），不重算；报告由前端算完再存，避免第二套判据。
+- Did: 新增 `gate.rs`（原子写 `门禁/第NNN章.json`）、`AppState::gate_save`、命令/API；单章页加「跑门禁」，报告绑当前 revision。
+- Evidence: 真窗口点送审 + 跑门禁后，`门禁/第001章.json` 实写 4 门/12 项、`proseRevision` 为当前正文；页面 7/10，通过项含「门禁报告在 / 无阻塞 / 绑当前正文」，主门 0/4 仍明确标未过；[1280](assets/batch-5/chapter-gate-1280.png)、[863](assets/batch-5/chapter-gate-863.png)。`cargo test` 29、`bun run test` 18、`gate` 12 命令全绿。
+- Outcome: done。边界：主门仍 0/4（校验器未接），L4 审批与审读报告版本未接，定稿仍禁用。
 
 ## 7. 批 5.3 回填
 

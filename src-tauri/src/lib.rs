@@ -4,6 +4,7 @@ mod book;
 #[allow(dead_code)]
 mod store;
 mod commands;
+mod gate;
 mod phase;
 mod review;
 mod shelf;
@@ -20,6 +21,7 @@ pub fn run() {
             commands::book_switch,
             commands::book_active,
             commands::append_audit,
+            commands::gate_save,
             commands::phase_state,
             commands::phase_submit,
             commands::review_save,

@@ -113,6 +113,19 @@ export type ReviewOutcome = {
   bytes: number;
 };
 
+export type GateOutcome = {
+  path: string;
+  bytes: number;
+};
+
+export function gateSave(
+  bookId: string,
+  epoch: number,
+  report: unknown,
+): Promise<GateOutcome> {
+  return invoke<GateOutcome>("gate_save", { bookId, epoch, report });
+}
+
 export function phaseState(bookId: string): Promise<PhaseLayer[]> {
   return invoke<PhaseLayer[]>("phase_state", { bookId });
 }
