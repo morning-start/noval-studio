@@ -44,6 +44,14 @@ pub fn book_search(
 }
 
 #[tauri::command]
+pub fn sandbox_prepare(
+    state: State<'_, AppState>,
+    run_id: String,
+) -> Result<crate::sandbox::AgentSandbox, BookError> {
+    state.prepare_sandbox(&run_id)
+}
+
+#[tauri::command]
 pub fn worker_prepare(
     state: State<'_, AppState>,
     run_id: String,

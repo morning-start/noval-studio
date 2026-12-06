@@ -30,7 +30,8 @@
 - [x] 8b. B7b 切书监听 + 旧 epoch 拒写：watchEpoch/guardEpoch，真窗口探针 E_SWITCHING | deps: 8a（entry 16）
 - [x] 7a. B6c 隔离策略层：路径归区 + Agent 稿件只读/scratch 读写 + 测试 | deps: 6b（entry 12）
 - [x] 7b. B6d 物理隔离：worker 工作区在书外、只读稿件快照 7 文件、写快照被 OS 拒绝 | deps: 7a（entry 17）
-- [~] 7c. B6e OS 账户级 ACL / 独立进程沙箱：当前会话无管理员（`net session` 非 0，Administrators 仅 deny-only），不能建低权账户或 AppContainer | deps: 7b
+- [x] 7c. B6e 运行级沙箱：书架外每次运行独立目录 + 快照按文件拒绝改写、可读可列 + 独立 scratch，真窗口验证 | deps: 7b（entry 22）
+- [~] 7d. OS 账户级隔离：需要管理员建低权账户/AppContainer（`net session` 非 0，Administrators 仅 deny-only） | deps: 7c
 - [x] 6c. 网关运行时接线：dispatchTool 加路径归区、App 接 `__novalAgentTool`、拒绝落审计、wiring todo 0 | deps: 6b,7a（entry 18）
 - [x] 8c. B7c 旧 epoch 拒写探针：真窗口 invoke 旧 epoch 写被 E_SWITCHING 拒绝、正文未变 | deps: 8b（entry 16）
 - [x] 5e. B5e 保存中途杀进程恢复验证：临时崩溃窗口 + 子进程强杀测试，旧正文不变、临时文件被清 | deps: 5d（entry 21）
@@ -38,6 +39,14 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+
+## 22. B6e 运行级沙箱（文件级拒绝改写）
+
+- Saw: 7b 的 worker 只有只读位；同一账户下 Agent 能改回去。上一轮把 7c 记为 OS 账户级阻塞，但账户内还有可做的第二道闸。
+- Decided: 新增 `sandbox.rs`：沙箱根搬出书架（`.agent-sandboxes`，否则书架把它当一本书扫到），快照逐文件 `icacls /deny (WD,AD,X,DC)`——拒绝改写但**保留读与列目录**；scratch 独立可写。OS 账户级隔离另记 7d。
+- Did: `sandbox_prepare` 命令 + API；3 条 Rust 测试（书外、scratch 可写、拒绝写但可读可列、run id 校验）。踩到的坑逐条记录：目录级 (OI)(CI) deny 会连 list 一起挡掉；含 D 的 deny 会让 `read_to_string` 返回空；书架内沙箱目录被扫描成「缺清单」的坏书。
+- Evidence: 真窗口 `sandbox_prepare` 返回 cwd=`C:\Users\Hanes\NovalStudio\.agent-sandboxes\run-sb1`、files=7、denyAcl=true；PowerShell 实测 `SNAP_WRITE_BLOCKED`、`SNAP_READ_OK`、`SNAP_LIST_OK`、`SCRATCH_WRITE_OK`，书架仍只有「灯下长街」。cargo **48 passed**、Vitest 45、build、gate 23 命令全绿。
+- Outcome: done（7c 运行级）。**未做**：账户级 ACL/AppContainer（7d），同一账户仍可改掉这条 ACL。
 
 ## 21. B5e 保存中途强杀实测
 

@@ -60,6 +60,19 @@ export type WorkerWorkspace = {
   readonly: boolean;
 };
 
+export type AgentSandbox = {
+  runId: string;
+  cwd: string;
+  scratch: string;
+  snapshot: string;
+  files: number;
+  denyAcl: boolean;
+};
+
+export function sandboxPrepare(runId: string): Promise<AgentSandbox> {
+  return invoke<AgentSandbox>("sandbox_prepare", { runId });
+}
+
 export function workerPrepare(runId: string): Promise<WorkerWorkspace> {
   return invoke<WorkerWorkspace>("worker_prepare", { runId });
 }

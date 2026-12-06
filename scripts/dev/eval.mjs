@@ -13,6 +13,7 @@ const actions = {
   "agent-deny": '(async()=>await window.__novalAgentTool("finalize"))()',
   "chip-text": 'document.querySelector(".agent-chip") ? document.querySelector(".agent-chip").textContent : "NO_CHIP"',
   "agent-deny-path": '(async()=>await window.__novalAgentTool("read_chapter","审读/报告.json"))()',
+  "sandbox-prepare": '(async()=>await window.__TAURI_INTERNALS__.invoke("sandbox_prepare",{runId:"run-sb1"}))()',
   "worker-prepare": '(async()=>await window.__TAURI_INTERNALS__.invoke("worker_prepare",{runId:"run-probe"}))()',
   "stale-epoch-write": '(async()=>{const a=await window.__TAURI_INTERNALS__.invoke("book_active");try{await window.__TAURI_INTERNALS__.invoke("write_managed",{bookId:a.id,rel:"章节/正文/第001章.md",content:"旧 epoch 写入",baseRevision:null,epoch:a.epoch-1,force:false});return "WROTE_UNEXPECTEDLY";}catch(e){return "REJECTED:"+JSON.stringify(e);}})()',
   "versions-call": '(async()=>await window.__TAURI_INTERNALS__.invoke("book_versions"))()',

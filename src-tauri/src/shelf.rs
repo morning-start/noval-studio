@@ -238,6 +238,19 @@ impl AppState {
         crate::state::overview(&active.root)
     }
 
+    /// 每次运行一个独立沙箱：书外 cwd、稿件只读快照、独立 scratch、拒绝写 ACL。
+    pub fn prepare_sandbox(&self, run_id: &str) -> BookResult<crate::sandbox::AgentSandbox> {
+        let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
+        let active = inner.active.as_ref().ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        // 沙箱放书架之外的兄弟目录，否则会被书架扫描当成一本书。
+        let roots = inner
+            .shelf_root
+            .parent()
+            .map(|p| p.join(".agent-sandboxes"))
+            .unwrap_or_else(|| inner.shelf_root.join(".agent"));
+        crate::sandbox::prepare(&active.root, &roots, run_id, &["章节/正文", "章节/章纲", "设定", "大纲"])
+    }
+
     /// 为 Agent 准备隔离工作区（书外 cwd + 只读稿件快照）。
     pub fn prepare_worker(&self, run_id: &str) -> BookResult<crate::worker::WorkerWorkspace> {
         let inner = self.inner.lock().map_err(|_| BookError::new("E_IO", "状态锁中毒"))?;
