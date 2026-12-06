@@ -33,11 +33,19 @@
 - [~] 7c. B6e OS 账户级 ACL / 独立进程沙箱：当前会话无管理员（`net session` 非 0，Administrators 仅 deny-only），不能建低权账户或 AppContainer | deps: 7b
 - [x] 6c. 网关运行时接线：dispatchTool 加路径归区、App 接 `__novalAgentTool`、拒绝落审计、wiring todo 0 | deps: 6b,7a（entry 18）
 - [x] 8c. B7c 旧 epoch 拒写探针：真窗口 invoke 旧 epoch 写被 E_SWITCHING 拒绝、正文未变 | deps: 8b（entry 16）
-- [~] 5e. B5e 保存中途杀进程恢复验证：CDP 无法在写事务中途 SIGKILL，且无外部审计可证；需人工或用可注入延时的测试钩子 | deps: 5d
+- [x] 5e. B5e 保存中途杀进程恢复验证：临时崩溃窗口 + 子进程强杀测试，旧正文不变、临时文件被清 | deps: 5d（entry 21）
 - [x] 8d. B7d 编排状态标签：连续被拒 3 次顶栏显示「已升级」，真窗口 + 截图 | deps: 8c（entry 19）
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+
+## 21. B5e 保存中途强杀实测
+
+- Saw: 上一轮把 5e 记成 blocked，理由是缺注入 `SIGKILL` 的窗口；但 `write_managed` 自身就有 tmp+sync+rename 三段，可以在测试环境里把进程停在 rename 前。
+- Decided: 加仅由环境变量启用的测试窗口 `NOVAL_TEST_WRITE_DELAY_MS`；父测试 spawn 同一 test binary 的 `crash_child_writes` 子测试，800ms 后强杀，再验证旧正文与临时文件清理。
+- Did: 发现两个真 bug：① 临时文件命名是 `.<file>.tmp-*`，原 `cleanup_temp` 只认 `.noval-tmp-*`，实际清不到；② `write_managed` 用未 canonicalize 的 root 比 canonical parent，Windows 下误报 `E_BOUNDARY`。两处都修了。
+- Evidence: `cargo test` **45 passed**；`kill_before_rename_keeps_old_and_cleanup_temp` 通过（旧正文=旧版内容、临时文件存在→清理后仍在）；Vitest 45、build、gate todo=0。
+- Outcome: done（5e 实测；崩溃发生在 rename 前，旧版本保留、temp 被清）。**未覆盖**：rename 后断电/磁盘刷写失败；测试窗口由环境变量控制，生产不设置即关闭。
 
 ## 20. 剩余两项：7c / 8e 阻塞记录
 

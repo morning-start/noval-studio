@@ -12,7 +12,10 @@ fn walk(dir: &Path, removed: &mut usize) -> std::io::Result<()> {
             continue;
         }
         let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with(".noval-tmp-") || name.ends_with(".noval-tmp") {
+        if name.starts_with(".noval-tmp-")
+            || name.ends_with(".noval-tmp")
+            || (name.starts_with('.') && name.contains(".tmp-"))
+        {
             fs::remove_file(&path)?;
             *removed += 1;
         }

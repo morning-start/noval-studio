@@ -7,7 +7,7 @@ use crate::book::{resolve_in_book, revision_of, BookError, BookResult};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 fn io_error(e: io::Error) -> BookError {
     BookError::new("E_IO", e.to_string())
@@ -55,7 +55,8 @@ pub fn write_managed(
     let parent = path.parent().ok_or_else(|| BookError::new("E_BOUNDARY", "没有父目录"))?;
     fs::create_dir_all(parent).map_err(io_error)?;
     let canonical_parent = parent.canonicalize().map_err(io_error)?;
-    if !canonical_parent.starts_with(root) {
+    let canonical_root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    if !canonical_parent.starts_with(&canonical_root) {
         return Err(BookError::new("E_BOUNDARY", "写入目录解析后越界"));
     }
 
@@ -77,6 +78,12 @@ pub fn write_managed(
         file.write_all(content.as_bytes())?;
         file.sync_all()?;
         drop(file);
+        // 仅测试用的崩溃窗口：把进程停在 rename 前，给集成测试强杀的机会。
+        if let Ok(raw) = std::env::var("NOVAL_TEST_WRITE_DELAY_MS") {
+            if let Ok(ms) = raw.parse::<u64>() {
+                std::thread::sleep(Duration::from_millis(ms));
+            }
+        }
         fs::rename(&tmp, &path)?;
         Ok(())
     })();
@@ -165,6 +172,44 @@ mod tests {
         let err = write_managed(&root, "../逃逸.md", "x", None).unwrap_err();
         assert_eq!(err.code, "E_BOUNDARY");
         assert!(!dir.parent().unwrap().join("逃逸.md").exists());
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn crash_child_writes() {
+        let Ok(root) = std::env::var("NOVAL_CRASH_ROOT") else { return; };
+        let rel = std::env::var("NOVAL_CRASH_REL").unwrap();
+        let base = std::env::var("NOVAL_CRASH_BASE").unwrap();
+        // 这个测试只作为被强杀的子进程运行；delay 让它停在 rename 前。
+        let _ = write_managed(Path::new(&root), &rel, "崩溃版内容", Some(&base));
+    }
+
+    #[test]
+    fn kill_before_rename_keeps_old_and_cleanup_temp() {
+        let dir = temp_book();
+        let rel = "章节/正文/第001章.md";
+        let old = "旧版内容";
+        let first = write_managed(&dir, rel, old, None).unwrap();
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "store::tests::crash_child_writes", "--nocapture"])
+            .env("NOVAL_CRASH_ROOT", &dir)
+            .env("NOVAL_CRASH_REL", rel)
+            .env("NOVAL_CRASH_BASE", &first)
+            .env("NOVAL_TEST_WRITE_DELAY_MS", "10000")
+            .spawn()
+            .expect("spawn child");
+        std::thread::sleep(Duration::from_millis(800));
+        let mut child = child;
+        let _ = child.kill();
+        let _ = child.wait();
+        assert_eq!(fs::read_to_string(dir.join(rel)).unwrap(), old, "rename 前被杀，旧正文必须不变");
+        let temp = fs::read_dir(dir.join("章节/正文"))
+            .unwrap()
+            .flatten()
+            .any(|entry| entry.file_name().to_string_lossy().contains(".tmp-"));
+        assert!(temp, "应留下临时文件");
+        assert_eq!(crate::recovery::cleanup_temp(&dir).unwrap(), 1);
+        assert_eq!(fs::read_to_string(dir.join(rel)).unwrap(), old);
         fs::remove_dir_all(dir).ok();
     }
 
