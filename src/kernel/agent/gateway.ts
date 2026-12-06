@@ -28,8 +28,10 @@ export function dispatchTool(
   handlers: Partial<Record<Tool, ToolHandler>>,
   audit: GatewayAudit = () => {},
 ): GatewayResult {
+  // 路径归区按「读」判定：Agent 对稿件区只读，但经 write_prose/write_outline 写回是允许的
+  // （写权限由工具矩阵决定，且必须带 revision）。证据/配置/暂存区任何情况都不可达。
   if (request.path !== undefined) {
-    const zoneCheck = canAgentAccess(request.path, request.write ? "write" : "read");
+    const zoneCheck = canAgentAccess(request.path, "read");
     if (!zoneCheck) {
       audit({ actor, tool: request.tool, action: "rejected", reason: "路径不在该角色的可访问区" });
       return { ok: false, code: "E_PERM", message: "路径不可访问：" + request.path };

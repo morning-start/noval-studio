@@ -17,14 +17,20 @@ describe("gateway path zones", () => {
     expect(audit).toEqual(["allowed", "rejected"]);
   });
 
-  it("Agent 写稿件即使工具允许也被路径区拒绝", () => {
+  it("经 write_prose 写稿件放行；写证据区仍被路径区拒绝", () => {
     const called: string[] = [];
-    const result = dispatchTool(
+    const ok = dispatchTool(
       "agent",
       { tool: "write_prose", path: "章节/正文/第001章.md", write: true },
       { write_prose: () => called.push("hit") },
     );
-    expect(result.ok).toBe(false);
-    expect(called).toEqual([]);
+    expect(ok.ok).toBe(true);
+    const denied = dispatchTool(
+      "agent",
+      { tool: "write_prose", path: "追踪/audit.jsonl", write: true },
+      { write_prose: () => called.push("bad") },
+    );
+    expect(denied.ok).toBe(false);
+    expect(called).toEqual(["hit"]);
   });
 });

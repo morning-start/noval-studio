@@ -36,9 +36,19 @@
 - [x] 8c. B7c 旧 epoch 拒写探针：真窗口 invoke 旧 epoch 写被 E_SWITCHING 拒绝、正文未变 | deps: 8b（entry 16）
 - [x] 5e. B5e 保存中途杀进程恢复验证：临时崩溃窗口 + 子进程强杀测试，旧正文不变、临时文件被清 | deps: 5d（entry 21）
 - [x] 8d. B7d 编排状态标签：连续被拒 3 次顶栏显示「已升级」，真窗口 + 截图 | deps: 8c（entry 19）
+- [x] 9a. 模型层三 Provider：OpenAI Chat / OpenAI Responses / Anthropic Messages 统一抽象 + 6 条测试（fetch 打桩）+ 真实探针脚本 | deps: 无（entry 23）
+- [~] 9b. 真连通验证：机器上没有 `NOVAL_OPENAI_KEY` / `NOVAL_ANTHROPIC_KEY`，三家实测均为 SKIP | deps: 9a
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+
+## 23. 模型层：三家 Provider
+
+- Saw: 全仓 `llm/openai/anthropic/prompt/stream` 关键词命中 0，`package.json` 无任何模型 SDK；`useAgentLoop` 要外部喂步骤。
+- Decided: 只依赖 `fetch`，不引 SDK（三者都是 HTTP+JSON，SDK 会让打包变重、版本互打架）；先统一成「一次请求 → 文本 + 用量」的最小形状；密钥只留在内存或环境变量。
+- Did: `providers.ts`（OpenAI `/v1/chat/completions`、Responses `/v1/responses`、Anthropic `/v1/messages`，含 system 抽顶层、output_text 过滤、用量映射、脱敏、缺钥匙直接拒且不发请求）；`stores/llm.ts`（会话密钥只存内存，界面只显示末四位）；`scripts/dev/llm-probe.mjs` 真打探针。
+- Evidence: Vitest **58 passed**（Provider 6 条 + 设置 2 条）；build 通过；`node scripts/dev/llm-probe.mjs` 三家均 `SKIP 未配置密钥`。
+- Outcome: done（9a 代码与单测）。**未验证**：真实网络连通——本机没有 API 密钥，探针如实返回 SKIP，没有伪造成功（9b）。
 
 ## 22. B6e 运行级沙箱（文件级拒绝改写）
 
