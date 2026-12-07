@@ -108,4 +108,64 @@ mod tests {
         fs::remove_dir_all(&small).ok();
         fs::remove_dir_all(&big).ok();
     }
+    #[test]
+    fn snapshot_growth_does_not_slow_down_open_or_overview() {
+        let root = temp_shelf("snap");
+        seed_book(&root, 20, 300);
+        let state = AppState::new();
+        state.boot(Some(root.to_string_lossy().into_owned())).expect("boot");
+        state.switch("性能书").expect("开书");
+        let epoch = state.active().map(|a| a.epoch).unwrap_or(1);
+
+        // 造大量版本快照：同一章反复写。
+        for i in 0..200 {
+            let body = format!("第 {i} 版正文。");
+            let base = state
+                .read_active("性能书", "章节/正文/第001章.md")
+                .ok()
+                .map(|r| r.revision);
+            state
+                .write_active("性能书", "章节/正文/第001章.md", &body, base.as_deref(), epoch, false)
+                .expect("写");
+        }
+        let versions_root = root.join("性能书").join("versions");
+        let snapshot_files = count_files(&versions_root);
+        assert!(snapshot_files >= 100, "应产生大量快照，实际 {snapshot_files}");
+
+        let t0 = Instant::now();
+        let overview = state.overview().expect("概览");
+        let overview_ms = t0.elapsed().as_millis();
+        assert_eq!(overview.progress.chapters, 20);
+
+        let t1 = Instant::now();
+        let books = state.scan().expect("扫描");
+        let scan_ms = t1.elapsed().as_millis();
+        assert_eq!(books.len(), 1);
+
+        println!("快照 {snapshot_files} 个：overview={overview_ms}ms scan={scan_ms}ms");
+        assert!(overview_ms < 3000, "快照膨胀后概览应仍 < 3s，实际 {overview_ms}ms");
+        assert!(scan_ms < 1500, "快照膨胀后扫描应仍 < 1.5s，实际 {scan_ms}ms");
+        fs::remove_dir_all(&root).ok();
+    }
+
+    fn count_files(dir: &std::path::Path) -> usize {
+        if !dir.exists() {
+            return 0;
+        }
+        let mut total = 0;
+        let mut stack = vec![dir.to_path_buf()];
+        while let Some(current) = stack.pop() {
+            if let Ok(entries) = fs::read_dir(&current) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.is_dir() {
+                        stack.push(path);
+                    } else {
+                        total += 1;
+                    }
+                }
+            }
+        }
+        total
+    }
 }

@@ -41,6 +41,13 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 36. 快照膨胀后的性能（补上一轮的缺口）
+
+- Saw: 上一轮性能测试只测了纯正文；我明确记了「版本快照增长后的成本没测」。同一章改 200 次会生成 200 个快照文件，这才是真实书稿的样子。
+- Decided: 用 `write_active` 真写 200 次造出快照，再测概览与扫描是否被拖慢——这是最容易出现「越用越慢」的地方。
+- Did: `perf.rs` 新增 `snapshot_growth_does_not_slow_down_open_or_overview` + `count_files` 辅助；断言 200 快照下概览 < 3s、扫描 < 1.5s。
+- Evidence: 实测 **快照 200 个：overview=2ms，scan=0ms**；1000 章那组复跑为 scan=0ms / search=98ms / open+overview=84ms（比上轮更快，机器负载差异）。cargo **121 passed**、Vitest 16、build、gate 35 命令 todo=0。
+- Outcome: done。**结论**：快照目录不在概览与扫描的遍历路径上，所以增长不影响它们；真正会受影响的是 `book_versions` 列目录，未单独设门槛。
 ## 35. 1000 章性能基准（可执行门槛）
 
 - Saw: 前几轮都只在几章的小书上验证；「长篇 1000 章不能卡死」一直停留在说法，没有测量。
