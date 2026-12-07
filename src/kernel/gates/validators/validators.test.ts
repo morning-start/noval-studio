@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { computeGateReport } from "../index";
-import { parseOutlineMarkdown } from "../../outline";
 import { capacityEnvelope, citationEnvelope, cognitionEnvelope, continuityEnvelope, coverageEnvelope, scanBanned, styleEnvelope, worldEnvelope } from "./index";
 
-const fence = String.fromCharCode(96).repeat(3);
 
 describe("gate validators", () => {
   it("禁词命中是阻塞，疲劳/AI 腔给密度", () => {
@@ -49,66 +46,5 @@ describe("gate validators", () => {
     expect(capacityEnvelope({ beats: ["一"], wordTarget: { min: 100, max: 100 } }).data?.passed).toBe(false);
     expect(styleEnvelope("众所周知，我来了。", { pov: "third", forbiddenPatterns: ["众所周知"] }).data?.violations).toHaveLength(2);
     expect(styleEnvelope("他来了。", { pov: "third", forbiddenPatterns: ["众所周知"] }).data?.passed).toBe(true);
-  });
-
-  it("全输入时 12 项通过、主门 4/4", () => {
-    const md = "# 章纲\n" + fence + "json\n" + JSON.stringify({
-      title: "灯灭之前",
-      wordTarget: { min: 80, max: 300 },
-      hook: { question: "钟楼为什么停了？" },
-      beats: ["林砚收摊"],
-      foreshadowActions: [],
-      links: ["上一章"],
-    }) + "\n" + fence;
-    const outline = parseOutlineMarkdown(md);
-    const prose = "林砚把旧钟放在灯下。" + "字".repeat(100);
-    const report = computeGateReport({
-      chapter: 1,
-      outline,
-      proseText: prose,
-      env: {
-        banned: scanBanned(prose, { banned: [], fatigue: [], aiTone: [] }),
-        citation: citationEnvelope([{ ok: true }]),
-        coverage: coverageEnvelope(["林砚收摊"], prose),
-        worldCheck: worldEnvelope({ lastCheckedChapter: 1 }, 1),
-        continuity: continuityEnvelope(1, false, []),
-        cognition: cognitionEnvelope(true),
-        capacity: capacityEnvelope(outline),
-        style: styleEnvelope(prose, { pov: "third", forbiddenPatterns: [] }),
-      },
-    });
-    expect(report.summary.mainGatesPassed).toBe(4);
-    expect(report.summary.blocking).toBe(0);
-    expect(report.summary.itemsPassed).toBe(12);
-  });
-
-  it("全输入时 8 项通过，7/9/11/12 仍 pending，主门只过 A", () => {
-    const md = "# 章纲\n" + fence + "json\n" + JSON.stringify({
-      title: "灯灭之前",
-      wordTarget: { min: 80, max: 300 },
-      hook: { question: "钟楼为什么停了？" },
-      beats: ["林砚收摊"],
-      foreshadowActions: [],
-    }) + "\n" + fence;
-    const outline = parseOutlineMarkdown(md);
-    const prose = "林砚把旧钟放在灯下。" + "字".repeat(100);
-    const report = computeGateReport({
-      chapter: 1,
-      outline,
-      proseText: prose,
-      env: {
-        banned: scanBanned(prose, { banned: [], fatigue: [], aiTone: [] }),
-        citation: citationEnvelope([{ ok: true }]),
-        coverage: coverageEnvelope(["林砚收摊"], prose),
-        worldCheck: worldEnvelope({ lastCheckedChapter: 1 }, 1),
-      },
-    });
-    const verdicts = Object.fromEntries(
-      report.gates.flatMap((gate) => gate.items).map((item) => [item.id, item.verdict]),
-    );
-    for (const id of [1, 2, 3, 4, 5, 6, 8, 10]) expect(verdicts[id]).toBe("pass");
-    for (const id of [7, 9, 11, 12]) expect(verdicts[id]).toBe("pending");
-    expect(report.summary.mainGatesPassed).toBe(1);
-    expect(report.gates.find((gate) => gate.id === "A")?.pass).toBe(true);
   });
 });

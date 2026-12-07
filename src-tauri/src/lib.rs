@@ -5,6 +5,8 @@ mod book;
 mod store;
 mod commands;
 mod gate;
+mod gate_engine;
+mod readiness;
 mod phase;
 mod review;
 mod shelf;
@@ -45,6 +47,9 @@ pub fn run() {
             commands::read_managed,
             commands::write_managed,
             commands::overview_load,
+            commands::gate_compute,
+            commands::readiness_check,
+            commands::readiness_finalize,
             commands::llm_chat
         ])
         .run(tauri::generate_context!())

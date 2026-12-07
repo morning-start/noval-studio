@@ -1,14 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { appendAudit, gateSave, phaseApprove, phaseState, phaseSubmit, readManaged, reviewSave, toBookError, type BookError, type PhaseLayer } from "../lib/api";
-import {
-  chapterReadiness,
-  finalizeChapter,
-  reportFreshness,
-  type ReadinessInput,
-  type ReviewReport,
-} from "../kernel/readiness";
-import { computeGateReport, type GateEnv, type GateReport, type Outline } from "../kernel/gates";
+import { reportFreshness, type ReadinessInput, type ReviewReport } from "../kernel/readiness";
+import { gateCompute, readinessCheck, readinessFinalize, type ReadinessResult } from "../lib/api";
+import type { GateEnv, GateReport, Outline } from "../kernel/gates";
 import { parseOutlineMarkdown } from "../kernel/outline";
 import { capacityEnvelope, citationEnvelope, cognitionEnvelope, continuityEnvelope, coverageEnvelope, scanBanned, styleEnvelope, worldEnvelope, type BannedTable, type Citation, type StyleBaseline, type WorldGraph } from "../kernel/gates/validators";
 import { parseReviewReport } from "../kernel/review/import";
@@ -83,12 +78,20 @@ const inputs = computed<ReadinessInput>(() => ({
         reason: "L4：" + l4.value.status,
       }
     : null,
-  gate: gate.value,
+  gate: gate.value as GateReport | null,
   report: report.value,
   currentRevision: revision.value,
 }));
 
-const readiness = computed(() => chapterReadiness(inputs.value));
+// readiness 判定在后端：本地只保留上一次后端返回的结果。
+const readiness = ref<ReadinessResult>({ ok: false, code: "E_NOT_READY", items: [], failed: [], auditReason: "" });
+watch(inputs, async (next) => {
+  try {
+    readiness.value = await readinessCheck(next);
+  } catch {
+    readiness.value = { ok: false, code: "E_NOT_READY", items: [], failed: [], auditReason: "readiness 判定失败" };
+  }
+}, { immediate: true, deep: true });
 const passed = computed(() => readiness.value.items.filter((item) => item.ok).length);
 const reportState = computed(() => reportFreshness(report.value, revision.value));
 const finalizeTitle = computed(() => {
@@ -152,15 +155,14 @@ async function runGate(): Promise<void> {
   saving.value = true;
   result.value = "";
   try {
-    const report = {
-      ...computeGateReport({
-        chapter: props.chapter,
-        outline: outline.value,
-        proseText: content.value,
-        env: gateEnv.value,
-      }),
-      proseRevision: revision.value,
-    };
+    // 判定在后端：前端只提交输入、展示结果。
+    const computed = await gateCompute({
+      chapter: props.chapter,
+      outline: outline.value,
+      proseText: content.value,
+      env: gateEnv.value,
+    });
+    const report = { ...computed, proseRevision: revision.value };
     await gateSave(props.bookId, props.epoch, report);
     gate.value = report;
     const pending = report.gates.flatMap((item) => item.items).filter((item) => item.verdict === "pending").length;
@@ -243,7 +245,8 @@ async function finalize(): Promise<void> {
   saving.value = true;
   result.value = "";
   try {
-    const outcome = finalizeChapter(inputs.value, "author");
+    // 定稿判定也在后端；前端只负责把审计行写进账本。
+    const outcome = await readinessFinalize(inputs.value, "author");
     if (!outcome.ok || !outcome.audit) {
       result.value = (outcome.code || "E_NOT_READY") + "：还有未过项";
       return;

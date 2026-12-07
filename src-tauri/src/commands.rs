@@ -195,6 +195,27 @@ pub fn overview_load(state: State<'_, AppState>) -> Result<Overview, BookError> 
 }
 
 /// 模型调用放在 Rust 侧：webview 打局域网网关会被 CORS 拦，密钥也不必交给页面。
+/// 门禁判定：输入是章纲 + 正文 + 校验器信封，输出 4×12 报告。判定在后端，前端只展示。
+#[tauri::command]
+pub fn gate_compute(input: crate::gate_engine::GateInput) -> crate::gate_engine::GateReport {
+    crate::gate_engine::compute(&input)
+}
+
+/// readiness：五处输入聚合；成败都在这里算。
+#[tauri::command]
+pub fn readiness_check(input: crate::readiness::ReadinessInput) -> crate::readiness::ReadinessResult {
+    crate::readiness::chapter_readiness(&input)
+}
+
+/// 定稿：只有作者能过；Agent/审读方一律 E_PERM。
+#[tauri::command]
+pub fn readiness_finalize(
+    input: crate::readiness::ReadinessInput,
+    actor: String,
+) -> crate::readiness::FinalizeResult {
+    crate::readiness::finalize_chapter(&input, &actor)
+}
+
 #[tauri::command]
 pub async fn llm_chat(args: crate::llm::ChatArgs) -> Result<crate::llm::ChatResult, BookError> {
     crate::llm::chat(args).await

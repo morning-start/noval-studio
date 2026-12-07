@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { bookRollback, bookVersions, readManaged, writeManaged, toBookError, type BookError } from "../lib/api";
-import { computeGateReport, gateFreshness, type GateReport } from "../kernel/gates";
+import { gateCompute } from "../lib/api";
+import { gateFreshness, type GateReport } from "../kernel/gates";
 
 const props = defineProps<{
   bookId: string;
@@ -112,15 +113,14 @@ async function save(force = false): Promise<void> {
     revision.value = result.revision;
     dirty.value = false;
     conflict.value = false;
-    gate.value = {
-      ...computeGateReport({
-        chapter: props.chapter,
-        outline: null,
-        proseText: content.value,
-        env: {},
-      }),
-      proseRevision: result.revision,
-    };
+    // 门禁判定在后端：前端只提交正文与版本。
+    const computed = await gateCompute({
+      chapter: props.chapter,
+      outline: null,
+      proseText: content.value,
+      env: {},
+    });
+    gate.value = { ...computed, proseRevision: result.revision };
     gateStale.value = false;
     void loadVersions();
     emit("saved");

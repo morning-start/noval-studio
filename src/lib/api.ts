@@ -60,6 +60,62 @@ export type WorkerWorkspace = {
   readonly: boolean;
 };
 
+export type GateVerdict = "pass" | "fail" | "pending";
+export type GateItemOut = {
+  id: number;
+  name: string;
+  severity: "hard" | "soft";
+  verdict: GateVerdict;
+  evidence?: string;
+  metrics?: Record<string, number | null>;
+};
+export type GateMainOut = { id: string; name: string; pass: boolean; items: GateItemOut[] };
+export type GateReport = {
+  chapter: number;
+  summary: {
+    mainGatesPassed: number;
+    mainGatesTotal: number;
+    itemsPassed: number;
+    itemsTotal: number;
+    blocking: number;
+  };
+  gates: GateMainOut[];
+  proseRevision?: string;
+  generatedAt: number;
+};
+export type ReadinessItemOut = { id: string; ok: boolean; label: string; evidence?: string };
+export type ReadinessResult = {
+  ok: boolean;
+  code: string;
+  items: ReadinessItemOut[];
+  failed: ReadinessItemOut[];
+  auditReason: string;
+};
+export type FinalizeResult = {
+  ok: boolean;
+  code: string;
+  msg?: string;
+  readiness?: ReadinessResult;
+  audit?: Record<string, unknown>;
+};
+
+export function gateCompute(input: {
+  chapter: number;
+  outline: unknown;
+  proseText: string;
+  env: unknown;
+}): Promise<GateReport> {
+  return invoke<GateReport>("gate_compute", { input });
+}
+
+export function readinessCheck(input: unknown): Promise<ReadinessResult> {
+  return invoke<ReadinessResult>("readiness_check", { input });
+}
+
+export function readinessFinalize(input: unknown, actor: string): Promise<FinalizeResult> {
+  return invoke<FinalizeResult>("readiness_finalize", { input, actor });
+}
+
 export type LlmChatArgs = {
   provider: "openai" | "response" | "anthropic";
   baseUrl?: string;

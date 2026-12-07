@@ -43,6 +43,14 @@
 ## Entries
 ## Entries
 
+## 25. 判定层下沉：门禁与 readiness 迁到 Rust
+
+- Saw: 用户要求「前端只做 UI 与少量简单逻辑」。而门禁 4×12 聚合与 readiness 判定都在前端，属判据。
+- Decided: 判定归后端。gate_engine.rs 保留全部 12 项规则与 pending 语义；readiness.rs 保留五项输入聚合与「只有作者能定稿」；前端只提交输入、展示结果。
+- Did: 两个 Rust 模块 + 10 条测试；命令 gate_compute/readiness_check/readiness_finalize 与前端 API；ChapterView/WritingView 改 await 后端；删除前端 computeGateReport/chapterReadiness/finalizeChapter 及其已迁测试。踩坑：PowerShell 按 GBK 读 UTF-8 源码导致文件损坏，已从 git 恢复并改用 Node 以 UTF-8 改文件。
+- Evidence: 真窗口 gate_compute 返回 {main:0, blocking:0, pending:9}；readiness_finalize(actor:"agent") 返回 {ok:false, code:"E_PERM"}。cargo 65 passed、Vitest 36、build、gate 27 命令 todo=0。
+- Outcome: done。未迁：8 个校验器仍在前端 TS；网关/权限矩阵也在前端。「前端只做 UI」目标尚未达成。
+
 ## 24. 网关真连通：CORS 拦截与 Rust 侧改道
 
 - Saw: 给了局域网网关，Node 侧三家直打全部 200；但真 Tauri webview 里 fetch 报 Failed to fetch——网关 OPTIONS 预检返回 404，没有 CORS 头。

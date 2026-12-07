@@ -11,6 +11,8 @@ const actions = {
   "open-second": 'document.querySelectorAll(".sh-row")[1]?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))',
   "open-button": '[...document.querySelectorAll("button")].find((b) => b.textContent.includes("打开这本书"))?.click()',
   "agent-deny": '(async()=>await window.__novalAgentTool("finalize"))()',
+  "gate-compute": '(async()=>{const r=await window.__TAURI_INTERNALS__.invoke("gate_compute",{input:{chapter:1,outline:{wordTarget:{min:10,max:9999},hook:{question:"他会回头吗"}},proseText:"正文正文正文正文正文",env:{}}});return JSON.stringify({main:r.summary.mainGatesPassed,blocking:r.summary.blocking,pending:r.gates.flatMap(g=>g.items).filter(i=>i.verdict==="pending").length});})()',
+  "readiness-agent": '(async()=>{const r=await window.__TAURI_INTERNALS__.invoke("readiness_finalize",{input:{chapter:1,phase:null,prereq:null,gate:null,report:null,currentRevision:null},actor:"agent"});return JSON.stringify({ok:r.ok,code:r.code});})()',
   "chip-text": 'document.querySelector(".agent-chip") ? document.querySelector(".agent-chip").textContent : "NO_CHIP"',
   "agent-deny-path": '(async()=>await window.__novalAgentTool("read_chapter","审读/报告.json"))()',
   "sandbox-prepare": '(async()=>await window.__TAURI_INTERNALS__.invoke("sandbox_prepare",{runId:"run-sb1"}))()',
