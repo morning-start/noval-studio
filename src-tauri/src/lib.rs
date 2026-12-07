@@ -14,6 +14,7 @@ mod context;
 mod agent_loop;
 mod agent_env;
 mod validators;
+mod orchestration;
 mod phase;
 mod review;
 mod shelf;
@@ -54,6 +55,8 @@ pub fn run() {
             commands::read_managed,
             commands::write_managed,
             commands::overview_load,
+            commands::orchestration_step,
+            commands::review_parse,
             commands::validators_run,
             commands::gate_compute,
             commands::readiness_check,

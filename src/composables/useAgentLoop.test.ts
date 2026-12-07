@@ -7,6 +7,12 @@ function makeDeps(overrides: Partial<LoopDeps> = {}): LoopDeps & { writes: strin
   const writes: string[] = [];
   const deps = {
     writes,
+    step: async (state: any, ok: boolean, epoch: number) => {
+      if (epoch !== state.bookEpoch) return { ...state, cancelled: true };
+      if (ok) return { ...state, rejections: 0 };
+      const rejections = state.rejections + 1;
+      return { ...state, rejections, escalated: rejections >= 3 };
+    },
     decide: async (_actor: string, tool: string, path?: string) => {
       // 与后端同规则的最小替身：finalize/审读报告永远拒，证据区与追踪区拒。
       if (tool === "finalize" || tool === "write_review") {

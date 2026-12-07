@@ -10,7 +10,7 @@ import {
   type BookError,
   toBookError,
 } from "../lib/api";
-import { afterToolCall, initialOrchestration, type OrchestrationState } from "../kernel/agent/orchestration";
+import { orchestrationStep, type OrchestrationState } from "../lib/api";
 
 /**
  * Agent 循环的最小外壳：把「模型给出的工具调用」变成被网关裁决的落盘动作。
@@ -39,6 +39,7 @@ export type Step = { tool: AgentTool; path?: string; content?: string };
 export type LoopDeps = {
   decide: (actor: "agent" | "author" | "reviewer", tool: AgentTool, path?: string) => Promise<{ allowed: boolean; code?: string; message?: string }>;
   bookActive: () => Promise<{ epoch: number } | null>;
+  step: (state: OrchestrationState, ok: boolean, epoch: number) => Promise<OrchestrationState>;
   sandboxPrepare: (runId: string) => Promise<unknown>;
   readManaged: (bookId: string, rel: string) => Promise<{ revision: string }>;
   writeManaged: (
@@ -52,6 +53,7 @@ export type LoopDeps = {
 };
 
 const realDeps: LoopDeps = {
+  step: orchestrationStep,
   decide: (actor, tool, path) => agentDecide({ actor, tool, path }),
   bookActive,
   sandboxPrepare,
@@ -64,7 +66,7 @@ export function useAgentLoop(deps: LoopDeps = realDeps) {
   const steps = shallowRef<StepRecord[]>([]);
   const sandbox = ref<AgentSandbox | null>(null);
   const error = ref<BookError | null>(null);
-  const orchestration = ref<OrchestrationState>(initialOrchestration(0));
+  const orchestration = ref<OrchestrationState>({ rejections: 0, escalated: false, bookEpoch: 0, cancelled: false });
   let epoch = 0;
   let runId = "";
 
@@ -99,7 +101,7 @@ export function useAgentLoop(deps: LoopDeps = realDeps) {
     try {
       const active = await deps.bookActive();
       epoch = active?.epoch ?? 0;
-      orchestration.value = initialOrchestration(epoch);
+      orchestration.value = { rejections: 0, escalated: false, bookEpoch: epoch, cancelled: false };
       sandbox.value = (await deps.sandboxPrepare(runId)) as AgentSandbox;
 
       for (const step of plan) {
@@ -113,7 +115,8 @@ export function useAgentLoop(deps: LoopDeps = realDeps) {
         // 裁决在后端：前端只传「谁、什么工具、哪条路径」。
         const decision = await deps.decide("agent", step.tool, step.path);
         pushStep(step.tool, decision.allowed, decision.code, decision.message, step.path);
-        orchestration.value = afterToolCall(orchestration.value, decision.allowed ? { ok: true } : { ok: false, code: "E_PERM" }, current);
+        // 推进规则在后端；这里只缓存结果。
+        orchestration.value = await deps.step(orchestration.value, decision.allowed, current);
         if (!decision.allowed) {
           finish(orchestration.value.escalated ? "escalated" : "rejected");
           return;

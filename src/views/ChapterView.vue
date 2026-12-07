@@ -7,7 +7,7 @@ import type { GateEnv, GateReport, Outline } from "../kernel/gates";
 import { parseOutlineMarkdown } from "../kernel/outline";
 import { validatorsRun } from "../lib/api";
 import type { BannedTable, Citation, StyleBaseline, WorldGraph } from "../kernel/gates/validators";
-import { parseReviewReport } from "../kernel/review/import";
+import { reviewParse, type ReviewImportOut } from "../lib/api";
 
 const props = defineProps<{
   bookId: string;
@@ -39,12 +39,30 @@ const layers = ref<PhaseLayer[]>([]);
 const importOpen = ref(false);
 const importText = ref("");
 const importError = ref("");
-const importPreview = computed(() => parseReviewReport(importText.value, revision.value));
+// 审读报告解析在后端：这里只保留最近一次解析结果。
+const importPreview = ref<{ ok: true; value: ReviewImportOut } | { ok: false; error: string } | null>(null);
+watch(importText, async (text) => {
+  if (!text.trim()) {
+    importPreview.value = null;
+    return;
+  }
+  try {
+    const value = await reviewParse(text, revision.value);
+    importPreview.value = { ok: true, value };
+  } catch (e) {
+    importPreview.value = { ok: false, error: (e as { message?: string })?.message ?? "解析失败" };
+  }
+});
+// 这些计算属性只读后端给的解析结果，不做任何再判断。
 const importWarning = computed(() => {
   const parsed = importPreview.value;
-  return parsed.ok ? (parsed.value.warning ?? "报告绑的是当前正文") : "";
+  if (!parsed || !parsed.ok) return "";
+  return parsed.value.warning ?? "报告绑的是当前正文";
 });
-const importCurrent = computed(() => importPreview.value.ok && importPreview.value.value.current);
+const importCurrent = computed(() => {
+  const parsed = importPreview.value;
+  return !!parsed && parsed.ok && parsed.value.current;
+});
 const l5 = computed(() => layers.value.find((layer) => layer.layer === "L5") ?? null);
 const l4 = computed(() => layers.value.find((layer) => layer.layer === "L4") ?? null);
 const canSubmit = computed(() => l5.value?.status === "in_progress" && l5.value.hasArtifact && !saving.value);
@@ -185,14 +203,15 @@ function openImport(): void {
 }
 
 async function saveImport(): Promise<void> {
-  if (!importPreview.value.ok) {
-    importError.value = importPreview.value.error;
+  const preview = importPreview.value;
+  if (!preview || !preview.ok) {
+    importError.value = preview ? preview.error : "还没粘贴报告";
     return;
   }
   saving.value = true;
   importError.value = "";
   try {
-    const parsed = importPreview.value.value;
+    const parsed = preview.value;
     await reviewSave(props.bookId, props.epoch, parsed.report as unknown as Record<string, unknown>);
     report.value = parsed.report;
     importOpen.value = false;
@@ -329,11 +348,11 @@ async function finalize(): Promise<void> {
             placeholder='{"conclusion":"pass","scope":{"from":1,"to":3},"revisions":["当前 revision"]}'
           ></textarea>
           <p v-if="importError" class="notice bad">{{ importError }}</p>
-          <p v-else-if="importPreview.ok" class="notice" :class="{ bad: !importCurrent }">{{ importWarning }}</p>
+          <p v-else-if="importPreview && importPreview.ok" class="notice" :class="{ bad: !importCurrent }">{{ importWarning }}</p>
           <p v-else class="modal-note">粘贴 JSON 后这里显示校验结果；保存前不会写盘。</p>
           <div class="modal-acts">
             <button class="btn" type="button" @click="importOpen = false">取消</button>
-            <button class="btn primary" type="button" :disabled="!importPreview.ok || saving" @click="saveImport">保存报告</button>
+            <button class="btn primary" type="button" :disabled="!(importPreview && importPreview.ok) || saving" @click="saveImport">保存报告</button>
           </div>
         </div>
       </div>

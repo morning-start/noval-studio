@@ -101,6 +101,31 @@ export type FinalizeResult = {
 
 import type { GateEnv } from "../kernel/gates";
 
+export type OrchestrationState = {
+  rejections: number;
+  escalated: boolean;
+  bookEpoch: number;
+  cancelled: boolean;
+};
+
+export function orchestrationStep(
+  state: OrchestrationState,
+  ok: boolean,
+  currentEpoch: number,
+): Promise<OrchestrationState> {
+  return invoke<OrchestrationState>("orchestration_step", { state, ok, currentEpoch });
+}
+
+export type ReviewImportOut = {
+  report: { conclusion: string; scope?: { from: number; to: number }; revisions?: string[] };
+  current: boolean;
+  warning: string | null;
+};
+
+export function reviewParse(text: string, currentRevision: string | null): Promise<ReviewImportOut> {
+  return invoke<ReviewImportOut>("review_parse", { text, currentRevision });
+}
+
 export function validatorsRun(input: {
   chapter: number;
   prose: string;

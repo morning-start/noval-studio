@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { agentDecide, agentRun, appendAudit, bookActive, contextAssemble, llmChat, llmStream, type AgentTool, type LlmChatArgs, type LlmChatResult, type ToolDecision } from "./lib/api";
 import { agentLabel, recordOutcome, resetAgentRuntime } from "./stores/agentRuntime";
-import { canFinalize } from "./kernel/agent/orchestration";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import ShelfView from "./views/ShelfView.vue";
 import OverviewView from "./views/OverviewView.vue";
@@ -79,8 +78,6 @@ onMounted(async () => {
     });
     return { chunks, summary };
   };
-  // 定稿按钮的判据：pending 永不当通过。
-  (window as unknown as Record<string, unknown>).__novalCanFinalize = canFinalize;
   // 连通探针：只在调试台用；真实密钥由调用方传入，不落盘。
   (window as unknown as Record<string, unknown>).__novalChat = (
     id: LlmChatArgs["provider"],
@@ -161,11 +158,7 @@ async function runAgentTool(tool: AgentTool, path?: string, write = false): Prom
   // 裁决在后端：前端只提交「谁、什么工具、哪条路径」。
   const decision = await agentDecide({ actor: "agent", tool, path });
   if (activeBook) {
-    recordOutcome(
-      decision.allowed ? { ok: true } : { ok: false, code: "E_PERM" },
-      current,
-      tool,
-    );
+    await recordOutcome(decision.allowed, current, tool);
   }
   if (!decision.allowed && activeBook) {
     try {

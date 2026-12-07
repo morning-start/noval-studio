@@ -41,6 +41,13 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 34. 编排规则与审读解析迁到 Rust；前端判据清空
+
+- Saw: 上一轮迁完校验器后，前端还剩两块真逻辑：`orchestration.ts`（升级/取消/pending）与 `review/import.ts`（审读报告结构校验）。
+- Decided: 两块都迁 Rust。编排做成纯函数 `orchestration_step`；审读做成 `review_parse`，坚持「只校验结构，不替人判 pass」。前端 store 与 composable 改为 await 后端，测试改为打桩。
+- Did: `orchestration.rs`（7 条测试：3 次升级与成功清零、epoch 变更即取消、pending 永不通过、报告良构/版本不符/各种畸形）；命令 `orchestration_step` / `review_parse`；`agentRuntime.ts` 与 `useAgentLoop.ts` 改为调后端；删除 `orchestration.ts`、`review/import.ts` 及其测试。
+- Evidence: 真窗口 → 编排 `{escalated:true, afterSuccess:0, cancelled:true}`；审读 `{current:false, warning:true, bad:"不是合法 JSON"}`（revision 不符给警告，坏 JSON 报错且错误码走封闭集）。cargo **118 passed**、Vitest 16、build、gate 35 命令 todo=0。
+- Outcome: done。前端 `src/kernel/` 现在只剩 `closed-set.ts`（封闭集目录）、`outline.ts`（章纲解析）、`manifest.ts` 与三处类型定义——不再有判定逻辑。
 ## 33. 8 个校验器下沉到 Rust
 
 - Saw: 上一轮把门禁聚合与 readiness 迁走了，但 8 个校验器（禁词/引证/覆盖率/世界图/衔接/认知/承载力/风格）还留在前端 TS，仍是判据。

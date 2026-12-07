@@ -197,6 +197,26 @@ pub fn overview_load(state: State<'_, AppState>) -> Result<Overview, BookError> 
 /// 模型调用放在 Rust 侧：webview 打局域网网关会被 CORS 拦，密钥也不必交给页面。
 /// 门禁判定：输入是章纲 + 正文 + 校验器信封，输出 4×12 报告。判定在后端，前端只展示。
 /// 一次跑齐 8 个校验器，返回门禁要的信封集合。
+/// 编排推进：给定上一次状态与这次工具结果，返回新状态。纯函数，无副作用。
+#[tauri::command]
+pub fn orchestration_step(
+    state: crate::orchestration::OrchestrationState,
+    ok: bool,
+    current_epoch: u64,
+) -> crate::orchestration::OrchestrationState {
+    crate::orchestration::after_tool_call(state, ok, current_epoch)
+}
+
+/// 审读报告解析：只校验结构，不替人判断结论。
+#[tauri::command]
+pub fn review_parse(
+    text: String,
+    current_revision: Option<String>,
+) -> Result<crate::orchestration::ReviewImport, BookError> {
+    crate::orchestration::parse_review_report(&text, current_revision.as_deref())
+        .map_err(|e| BookError::new("E_ARGS", e))
+}
+
 #[tauri::command]
 pub fn validators_run(input: crate::validators::ValidatorInput) -> crate::gate_engine::GateEnv {
     crate::validators::run_all(&input)
