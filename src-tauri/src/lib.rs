@@ -14,6 +14,7 @@ mod pack;
 mod recovery;
 mod worker;
 mod sandbox;
+mod llm;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -43,7 +44,8 @@ pub fn run() {
             commands::review_save,
             commands::read_managed,
             commands::write_managed,
-            commands::overview_load
+            commands::overview_load,
+            commands::llm_chat
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

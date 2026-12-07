@@ -60,6 +60,29 @@ export type WorkerWorkspace = {
   readonly: boolean;
 };
 
+export type LlmChatArgs = {
+  provider: "openai" | "response" | "anthropic";
+  baseUrl?: string;
+  apiKey: string;
+  model: string;
+  messages: { role: "system" | "user" | "assistant"; content: string }[];
+  maxTokens?: number;
+  temperature?: number;
+  allowInsecure?: boolean;
+};
+
+export type LlmChatResult = {
+  text: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  requestId: string | null;
+};
+
+export function llmChat(args: LlmChatArgs): Promise<LlmChatResult> {
+  return invoke<LlmChatResult>("llm_chat", { args });
+}
+
 export type AgentSandbox = {
   runId: string;
   cwd: string;

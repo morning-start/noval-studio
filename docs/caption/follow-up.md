@@ -37,10 +37,19 @@
 - [x] 5e. B5e 保存中途杀进程恢复验证：临时崩溃窗口 + 子进程强杀测试，旧正文不变、临时文件被清 | deps: 5d（entry 21）
 - [x] 8d. B7d 编排状态标签：连续被拒 3 次顶栏显示「已升级」，真窗口 + 截图 | deps: 8c（entry 19）
 - [x] 9a. 模型层三 Provider：OpenAI Chat / OpenAI Responses / Anthropic Messages 统一抽象 + 6 条测试（fetch 打桩）+ 真实探针脚本 | deps: 无（entry 23）
-- [~] 9b. 真连通验证：机器上没有 `NOVAL_OPENAI_KEY` / `NOVAL_ANTHROPIC_KEY`，三家实测均为 SKIP | deps: 9a
+- [x] 9b. 真连通验证：局域网网关 `group/free`，三家均回 `OK`，真 Tauri webview 经 Rust 命令打通 | deps: 9a（entry 24）
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## Entries
+
+## 24. 网关真连通：CORS 拦截与 Rust 侧改道
+
+- Saw: 给了局域网网关，Node 侧三家直打全部 200；但真 Tauri webview 里 fetch 报 Failed to fetch——网关 OPTIONS 预检返回 404，没有 CORS 头。
+- Decided: 不要求网关改配置，把模型调用搬到 Rust 侧（reqwest），webview 只调 llm_chat 命令；前端 providers.ts 随之删除，避免两套实现漂移。
+- Did: src-tauri/src/llm.rs（三家请求体/端点/头/取文本/用量映射 + 7 条 Rust 测试）；llm_chat 命令；前端 llmChat API；llm-probe 改参数化；网络错误归入封闭集 E_IO。
+- Evidence: 真窗口 __novalChat 连打三家：openai OK / response OK / anthropic OK（均 inputTokens=8 outputTokens=1）。cargo 55 passed、Vitest 52、build、gate 24 命令 todo=0。
+- Outcome: done（9b）。代价：前端那份 TS Provider 与 6 条测试被删除，三家差异只在 llm.rs 维护。未做：流式输出、工具调用、多轮上下文。
 
 ## 23. 模型层：三家 Provider
 

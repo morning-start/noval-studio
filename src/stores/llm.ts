@@ -1,10 +1,16 @@
 import { reactive } from "vue";
-import type { ProviderId } from "../kernel/agent/providers";
+export type ProviderId = "openai" | "response" | "anthropic";
 
 /**
  * 模型配置：密钥只存在内存里，或由环境变量注入。
  * 不做「存进 localStorage / 配置明文文件」——写进磁盘就等于交给任何进程。
  */
+/** 默认指向局域网网关；换官方端点时把 baseUrl 清空即可。 */
+export const llmEndpoint = reactive({
+  baseUrl: "",
+  allowInsecure: false,
+});
+
 const ENV_KEYS: Record<ProviderId, string> = {
   openai: "NOVAL_OPENAI_KEY",
   response: "NOVAL_OPENAI_KEY",

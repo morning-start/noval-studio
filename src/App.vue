@@ -6,6 +6,7 @@ import { canFinalize } from "./kernel/agent/orchestration";
 import { appendAudit, bookActive } from "./lib/api";
 import type { Tool } from "./kernel/agent/permissions";
 import { agentLabel, recordOutcome, resetAgentRuntime } from "./stores/agentRuntime";
+import { llmChat, type LlmChatArgs, type LlmChatResult } from "./lib/api";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import ShelfView from "./views/ShelfView.vue";
 import OverviewView from "./views/OverviewView.vue";
@@ -71,6 +72,22 @@ onMounted(async () => {
   (window as unknown as Record<string, unknown>).__novalAgentTool = runAgentTool;
   // 定稿按钮的运行时判据也来自编排层：pending 永不当通过。
   (window as unknown as Record<string, unknown>).__novalCanFinalize = canFinalize;
+  // 连通探针：只在调试台用；真实密钥由调用方传入，不落盘。
+  (window as unknown as Record<string, unknown>).__novalChat = (
+    id: LlmChatArgs["provider"],
+    baseUrl: string,
+    apiKey: string,
+    model: string,
+  ): Promise<LlmChatResult> =>
+    llmChat({
+      provider: id,
+      baseUrl,
+      apiKey,
+      model,
+      messages: [{ role: "user", content: "Reply exactly: OK" }],
+      maxTokens: 32,
+      allowInsecure: true,
+    });
   try {
     const boot: BootInfo = await appBoot();
     books.value = boot.books;

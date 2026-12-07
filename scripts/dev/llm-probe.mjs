@@ -1,52 +1,85 @@
 #!/usr/bin/env node
 /**
- * 真实连通探针：用环境变量里的密钥真打一次三家接口。
- * 没有密钥时只报告「未配置」，绝不伪造成功。
- *   NOVAL_OPENAI_KEY=... NOVAL_ANTHROPIC_KEY=... node scripts/dev/llm-probe.mjs
+ * 真实连通探针：打一次三家接口，打印 HTTP 状态与解析后的首段文本。
+ *
+ *   node scripts/dev/llm-probe.mjs <baseUrl> <apiKey> [model]
+ *
+ * 例：node scripts/dev/llm-probe.mjs http://192.168.30.34:3425/v1 sk-xxx group/free
  */
+const [baseArg, keyArg, modelArg] = process.argv.slice(2);
+const base = (baseArg || process.env.NOVAL_LLM_BASE_URL || "").replace(/\/$/, "");
+const key = keyArg || process.env.NOVAL_LLM_KEY || "";
+const model = modelArg || process.env.NOVAL_LLM_MODEL || "group/free";
+
+if (!base || !key) {
+  console.log("用法：node scripts/dev/llm-probe.mjs <baseUrl> <apiKey> [model]");
+  process.exit(2);
+}
+
+const prompt = "Reply exactly: OK";
+
 const cases = [
-  { id: "openai", key: process.env.NOVAL_OPENAI_KEY, model: "gpt-4o-mini" },
-  { id: "response", key: process.env.NOVAL_OPENAI_KEY, model: "gpt-4o-mini" },
-  { id: "anthropic", key: process.env.NOVAL_ANTHROPIC_KEY, model: "claude-3-5-haiku-latest" },
+  {
+    id: "openai",
+    path: "/chat/completions",
+    headers: { authorization: "Bearer " + key },
+    body: { model, max_tokens: 32, messages: [{ role: "user", content: prompt }] },
+    pick: (j) => j?.choices?.[0]?.message?.content,
+    usage: (j) => [j?.usage?.prompt_tokens, j?.usage?.completion_tokens],
+  },
+  {
+    id: "response",
+    path: "/responses",
+    headers: { authorization: "Bearer " + key },
+    body: { model, max_output_tokens: 32, input: [{ role: "user", content: prompt }] },
+    pick: (j) =>
+      (j?.output || [])
+        .filter((o) => o.type === "message")
+        .flatMap((o) => o.content || [])
+        .filter((c) => c.type === "output_text")
+        .map((c) => c.text)
+        .join(""),
+    usage: (j) => [j?.usage?.input_tokens, j?.usage?.output_tokens],
+  },
+  {
+    id: "anthropic",
+    path: "/messages",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: { model, max_tokens: 32, messages: [{ role: "user", content: prompt }] },
+    pick: (j) => (j?.content || []).filter((c) => c.type === "text").map((c) => c.text).join(""),
+    usage: (j) => [j?.usage?.input_tokens, j?.usage?.output_tokens],
+  },
 ];
 
-const endpoints = {
-  openai: "https://api.openai.com/v1/chat/completions",
-  response: "https://api.openai.com/v1/responses",
-  anthropic: "https://api.anthropic.com/v1/messages",
-};
-
-function body(id, model) {
-  if (id === "anthropic") {
-    return { model, max_tokens: 16, messages: [{ role: "user", content: "回复两个字：收到" }] };
-  }
-  if (id === "response") {
-    return { model, max_output_tokens: 16, input: [{ role: "user", content: "回复两个字：收到" }] };
-  }
-  return { model, max_tokens: 16, messages: [{ role: "user", content: "回复两个字：收到" }] };
-}
-
-function headers(id, key) {
-  if (id === "anthropic") return { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" };
-  return { "content-type": "application/json", authorization: "Bearer " + key };
-}
+const redact = (s) => String(s ?? "").split(key).join("sk-***");
 
 for (const c of cases) {
-  if (!c.key) {
-    console.log(c.id.padEnd(10), "SKIP   未配置密钥");
-    continue;
-  }
   try {
-    const res = await fetch(endpoints[c.id], {
+    const res = await fetch(base + c.path, {
       method: "POST",
-      headers: headers(c.id, c.key),
-      body: JSON.stringify(body(c.id, c.model)),
+      headers: { "content-type": "application/json", ...c.headers },
+      body: JSON.stringify(c.body),
     });
-    const text = await res.text();
-    const ok = res.ok;
-    const preview = text.slice(0, 120).replaceAll(c.key, "sk-***");
-    console.log(c.id.padEnd(10), (ok ? "OK" : "FAIL") + "   " + res.status + "  " + preview);
+    const raw = await res.text();
+    let json = null;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      console.log(c.id.padEnd(10), "SHAPE   HTTP " + res.status + "  " + redact(raw.slice(0, 200)));
+      continue;
+    }
+    if (!res.ok) {
+      console.log(c.id.padEnd(10), "FAIL    HTTP " + res.status + "  " + redact(json?.error?.message ?? json?.error?.code ?? ""));
+      continue;
+    }
+    const text = c.pick(json);
+    const [input, output] = c.usage(json);
+    const ok = typeof text === "string" && text.trim().length > 0;
+    console.log(
+      c.id.padEnd(10),
+      (ok ? "OK" : "EMPTY") + "    model=" + (json.model ?? model) + "  tokens=" + input + "/" + output + "  text=" + JSON.stringify(text),
+    );
   } catch (e) {
-    console.log(c.id.padEnd(10), "NETERR " + String(e.message ?? e).replaceAll(c.key, "sk-***"));
+    console.log(c.id.padEnd(10), "NETERR  " + redact(e?.message ?? e));
   }
 }

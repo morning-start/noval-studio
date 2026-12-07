@@ -193,3 +193,9 @@ pub fn write_managed(
 pub fn overview_load(state: State<'_, AppState>) -> Result<Overview, BookError> {
     state.overview()
 }
+
+/// 模型调用放在 Rust 侧：webview 打局域网网关会被 CORS 拦，密钥也不必交给页面。
+#[tauri::command]
+pub async fn llm_chat(args: crate::llm::ChatArgs) -> Result<crate::llm::ChatResult, BookError> {
+    crate::llm::chat(args).await
+}
