@@ -11,6 +11,16 @@ export const llmEndpoint = reactive({
   allowInsecure: false,
 });
 
+/** 面板读写的字段，与 endpoint 保持同一份真值。 */
+export function baseUrl(): string {
+  return llmEndpoint.baseUrl;
+}
+
+export function setBaseUrl(url: string): void {
+  llmEndpoint.baseUrl = url.trim();
+  llmEndpoint.allowInsecure = llmEndpoint.baseUrl.startsWith("http://");
+}
+
 const ENV_KEYS: Record<ProviderId, string> = {
   openai: "NOVAL_OPENAI_KEY",
   response: "NOVAL_OPENAI_KEY",

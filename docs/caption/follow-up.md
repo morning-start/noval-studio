@@ -41,6 +41,13 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 30. Agent 面板：输入、增量、中断
+
+- Saw: Agent 循环在测试里跑通了，但界面上没有任何入口——用户没法给它下指令，也看不到流式输出。
+- Decided: 加一个侧栏面板，职责只有三件：把指令发出去、把增量显示出来、允许中断。密钥与网关地址在面板里填，只存内存；**所有判定仍在后端**，面板不做任何拦截。
+- Did: `views/AgentPanel.vue`（网关地址、会话密钥、指令、Ctrl+Enter 发送、中断按钮、增量段数、错误行、输出区）；App 加 Agent 磁贴与 `is-agent-open` 布局类；`stores/llm.ts` 补 `baseUrl/setBaseUrl`。
+- Evidence: 真窗口点 Agent 磁贴 → `PANEL_OPEN`；面板状态 `{state:待命, hint:未配置，无法发送, sendDisabled:true, output:还没有输出}`——未配密钥时发送按钮确实是禁用的。截图 [panel-1280.png](assets/agent/panel-1280.png)。cargo 101、Vitest 27、build、gate 31 命令 todo=0。
+- Outcome: done（面板可用）。**未验证**：点发送后的真实流式（网关仍不可用，`llm_stream` 一次没真跑过）；面板只发单轮，没接 Agent 循环（`agent_run` 仍是脚本化）。踩到的坑：面板最初被 grid 压成 100px 且右边缘被裁；`<style>` 写进模板触发 Vite 编译错误——都已修正。
 ## 29. 模型驱动段的最后一格：BookEnv 接真实模型
 
 - Saw: 上一轮 `BookEnv::call` 只会回放脚本；网关连不上，没法用真模型验证。「模型说调什么工具」这一段始终是空的。

@@ -10,6 +10,7 @@ import OverviewView from "./views/OverviewView.vue";
 import WritingView from "./views/WritingView.vue";
 import ChapterView from "./views/ChapterView.vue";
 import SearchPalette from "./views/SearchPalette.vue";
+import AgentPanel from "./views/AgentPanel.vue";
 import { useOverviewStore } from "./stores/overview";
 import {
   appBoot,
@@ -37,6 +38,7 @@ const error = ref<BookError | null>(null);
 const appWindow = getCurrentWindow();
 const store = useOverviewStore();
 const view = ref<"shelf" | "overview" | "writing" | "chapter">("shelf");
+const agentOpen = ref(false);
 const creating = ref(false);
 const createError = ref<BookError | null>(null);
 const searchOpen = ref(false);
@@ -291,7 +293,7 @@ function toggleTheme(): void {
 </script>
 
 <template>
-  <div class="app">
+  <div class="app" :class="{ 'is-agent-open': agentOpen }">
     <header class="titlebar" data-tauri-drag-region>
       <div class="brand">
         <svg class="i"><use href="/icons.svg#i-logo" /></svg>
@@ -338,6 +340,18 @@ function toggleTheme(): void {
         <svg class="i"><use href="/icons.svg#i-flow" /></svg>
       </button>
       <div class="rail-sep"></div>
+      <button
+        class="rail-item"
+        :class="{ 'is-on': agentOpen }"
+        type="button"
+        :aria-current="agentOpen ? 'page' : undefined"
+        aria-label="Agent"
+        title="Agent 面板"
+        :disabled="!active"
+        @click="agentOpen = !agentOpen"
+      >
+        <svg class="i"><use href="/icons.svg#i-flow" /></svg>
+      </button>
       <div class="rail-spacer"></div>
       <button class="rail-item" type="button" aria-label="设置" title="设置（批 8 接入）" disabled>
         <svg class="i"><use href="/icons.svg#i-settings" /></svg>
@@ -380,6 +394,7 @@ function toggleTheme(): void {
       @back="backToOverview"
       @saved="store.load()"
     />
+    <AgentPanel v-if="agentOpen && active" class="agent-slot" />
     <ChapterView
       v-else-if="view === 'chapter' && active"
       :book-id="active.id"
@@ -408,6 +423,11 @@ function toggleTheme(): void {
 /* 网格的 1fr 默认 min-width:auto，主区内容会把整行撑出窗口；
    这里把主列改成 minmax(0,1fr)，窄窗口才真正收得住。 */
 .app { grid-template-columns: var(--w-rail) auto minmax(0, 1fr) auto; }
+
+.agent-slot { min-width: 0; }
+
+/* 面板打开时给主区留出位置，避免被浮层盖住内容。 */
+.app.is-agent-open .main { padding-right: 360px; }
 .main { min-width: 0; }
 
 /* 标题栏右侧固定：窄窗口时路径先让位，按钮不跟着被挤出视口。 */
