@@ -183,7 +183,8 @@ pub fn headers(args: &ChatArgs) -> Vec<(String, String)> {
     out
 }
 
-pub async fn chat(args: ChatArgs) -> BookResult<ChatResult> {
+/// 发一次请求，返回原始 JSON。工具调用需要它，`chat` 只是在其上取文本。
+pub async fn chat_raw(args: ChatArgs) -> BookResult<serde_json::Value> {
     if args.api_key.trim().is_empty() {
         return Err(BookError::new("E_ARGS", "缺少 API 密钥"));
     }
@@ -210,15 +211,22 @@ pub async fn chat(args: ChatArgs) -> BookResult<ChatResult> {
             .unwrap_or("HTTP 错误");
         return Err(BookError::new("E_IO", format!("{} {}", status.as_u16(), msg)));
     }
-    let text = extract_text(&args.provider, &json)
+    Ok(json)
+}
+
+pub async fn chat(args: ChatArgs) -> BookResult<ChatResult> {
+    let provider = args.provider.clone();
+    let model_hint = args.model.clone();
+    let json = chat_raw(args).await?;
+    let text = extract_text(&provider, &json)
         .ok_or_else(|| BookError::new("E_IO", "响应里没有正文"))?;
-    let (input_tokens, output_tokens) = usage_of(&args.provider, &json);
+    let (input_tokens, output_tokens) = usage_of(&provider, &json);
     Ok(ChatResult {
         text,
         model: json
             .get("model")
             .and_then(|m| m.as_str())
-            .unwrap_or(&args.model)
+            .unwrap_or(&model_hint)
             .to_string(),
         input_tokens,
         output_tokens,

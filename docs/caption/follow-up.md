@@ -41,6 +41,13 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 29. 模型驱动段的最后一格：BookEnv 接真实模型
+
+- Saw: 上一轮 `BookEnv::call` 只会回放脚本；网关连不上，没法用真模型验证。「模型说调什么工具」这一段始终是空的。
+- Decided: 不把整段押在网关可用上——把模型调用做成可注入的闭包 `caller`，生产路径走 `llm::chat_raw`，单测注入假模型。这样「模型回 tool_calls → 网关裁决 → 真落盘」在测试里就是**真链路**，只差真网关那一次。
+- Did: `llm.rs` 抽出 `chat_raw`（返回原始 JSON，工具调用需要）；`BookEnv` 加 `chat` / `caller` 字段与 `with_chat`，`call()` 先脚本后模型，并把此前的观察拼成一条 user 消息回灌；补 2 条测试（假模型给 `write_prose` → 真的写进第002章；假模型要 `finalize` → 网关拦下）。踩坑：插入测试块时破坏了花括号平衡，文件两次损坏，最终从 git 恢复后逐段 edit 才稳定——记进死路。
+- Evidence: cargo **101 passed**（agent_env 5 条，含 `model_tool_call_is_executed_and_written` 与 `model_asking_for_finalize_is_stopped_by_gateway`）；Vitest 27；build；gate 31 命令 todo=0。
+- Outcome: done（模型驱动段在测试链路里跑通）。**未验证**：真网关上的同一段——`192.168.30.34:3425` 本轮三次探测全部失败，`llm::chat_raw` 的实网回包仍未经证实。
 ## 28. Agent 循环接上真实书稿（BookEnv）
 
 - Saw: 上一轮的 `agent_loop` 只有测试替身，`AgentEnv` 没有生产实现；「Agent 会写」还差最后一段——放行后真的落盘。网关仍不可用。

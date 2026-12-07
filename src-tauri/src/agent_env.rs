@@ -42,13 +42,23 @@ pub struct BookEnv<'a> {
     /// 运行开始时记下的 epoch；变了写入会被后端拒。
     pub epoch: u64,
     pub history: Vec<serde_json::Value>,
-    /// 待回放的模型轮次；耗尽即收尾（真实模型由 llm 层产生）。
+    /// 待回放的模型轮次；为空时走真实模型（chat 配置齐全的话）。
     pub pending: Vec<ToolTurn>,
+    /// 真实模型配置；None 表示只能回放脚本。
+    pub chat: Option<crate::llm::ChatArgs>,
+    /// 可注入的模型调用器，便于单测；None 时用 crate::llm::chat_raw。
+    pub caller: Option<Box<dyn FnMut(&crate::llm::ChatArgs) -> Result<serde_json::Value, String>>>,
 }
 
 impl<'a> BookEnv<'a> {
     pub fn new(state: &'a AppState, book_id: String, epoch: u64, pending: Vec<ToolTurn>) -> Self {
-        BookEnv { state, book_id, epoch, history: Vec::new(), pending }
+        BookEnv { state, book_id, epoch, history: Vec::new(), pending, chat: None, caller: None }
+    }
+
+    /// 接真实模型：塞进 chat 配置后，脚本不再参与。
+    pub fn with_chat(mut self, chat: crate::llm::ChatArgs) -> Self {
+        self.chat = Some(chat);
+        self
     }
 
     fn arg_str(call: &ToolCall, key: &str) -> Result<String, String> {
@@ -68,12 +78,32 @@ impl<'a> AgentEnv for BookEnv<'a> {
     fn call(
         &mut self,
         _history: &mut Vec<serde_json::Value>,
-        _tools: &[ToolSpec],
+        tools: &[ToolSpec],
     ) -> Result<ToolTurn, String> {
-        if self.pending.is_empty() {
-            return Ok(ToolTurn { text: String::new(), calls: Vec::new(), finished: true });
+        // 脚本优先：单测与回放走这条。
+        if !self.pending.is_empty() {
+            return Ok(self.pending.remove(0));
         }
-        Ok(self.pending.remove(0))
+        let mut chat = match self.chat.clone() {
+            Some(c) => c,
+            None => return Ok(ToolTurn { text: String::new(), calls: Vec::new(), finished: true }),
+        };
+        chat.tools = tools.to_vec();
+        if !self.history.is_empty() {
+            let digest = self.history.iter().map(|h| h.to_string()).collect::<Vec<_>>().join("\n");
+            chat.messages.push(crate::llm::ChatTurn {
+                role: "user".into(),
+                content: format!("到目前为止的执行结果：\n{digest}"),
+            });
+        }
+        let provider = chat.provider.clone();
+        let raw = match &mut self.caller {
+            Some(f) => f(&chat)?,
+            None => tauri::async_runtime::block_on(crate::llm::chat_raw(chat))
+                .map_err(|e| format!("{}：{}", e.code, e.message))?,
+        };
+        crate::tools::parse_tool_calls(&provider, &raw)
+            .map_err(|e| format!("{}：{}", e.code, e.message))
     }
 
     fn apply(&mut self, call: &ToolCall) -> Result<Applied, String> {
@@ -184,6 +214,54 @@ pub mod test_support {
         fs::remove_dir_all(shelf).ok();
     }
 
+    fn chat_args() -> crate::llm::ChatArgs {
+        crate::llm::ChatArgs {
+            provider: "openai".into(),
+            base_url: String::new(),
+            api_key: "k".into(),
+            model: "m".into(),
+            messages: Vec::new(),
+            max_tokens: Some(64),
+            temperature: None,
+            allow_insecure: false,
+            tools: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn model_tool_call_is_executed_and_written() {
+        let (state, shelf, book_id) = temp_state();
+        let epoch = state.active().map(|a| a.epoch).unwrap_or(1);
+        let mut env = BookEnv::new(&state, book_id.clone(), epoch, Vec::new());
+        env.chat = Some(chat_args());
+        env.caller = Some(Box::new(|_: &crate::llm::ChatArgs| {
+            Ok(json!({ "choices": [{ "message": { "tool_calls": [{
+                "id": "call_1",
+                "type": "function",
+                "function": { "name": "write_prose", "arguments": "{\"rel\":\"章节/正文/第002章.md\",\"content\":\"模型写的第二章。\"}" }
+            }] } }] }))
+        }));
+        let out = run(&mut env, Limits { max_rounds: 1, max_tool_calls: 4 }).unwrap();
+        assert_eq!(out.tool_calls, 1);
+        assert!(out.steps[0].allowed);
+        let disk = state.read_active(&book_id, "章节/正文/第002章.md").unwrap();
+        assert_eq!(disk.content, "模型写的第二章。", "模型给的参数必须真的落到盘上");
+        fs::remove_dir_all(shelf).ok();
+    }
+
+    #[test]
+    fn model_asking_for_finalize_is_stopped_by_gateway() {
+        let (state, shelf, book_id) = temp_state();
+        let epoch = state.active().map(|a| a.epoch).unwrap_or(1);
+        let mut env = BookEnv::new(&state, book_id.clone(), epoch, Vec::new());
+        env.chat = Some(chat_args());
+        env.caller = Some(Box::new(|_: &crate::llm::ChatArgs| {
+            Ok(json!({ "choices": [{ "message": { "tool_calls": [{ "id": "c", "function": { "name": "finalize", "arguments": "{}" } }] } }] }))
+        }));
+        let out = run(&mut env, Limits::default()).unwrap();
+        assert_eq!(out.stop, StopReason::Rejected, "模型要定稿必须被网关拦下");
+        fs::remove_dir_all(shelf).ok();
+    }
     #[test]
     fn reading_a_missing_file_reports_error_not_panic() {
         let (state, shelf, book_id) = temp_state();
