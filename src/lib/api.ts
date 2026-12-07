@@ -99,6 +99,23 @@ export type FinalizeResult = {
   audit?: Record<string, unknown>;
 };
 
+import type { GateEnv } from "../kernel/gates";
+
+export function validatorsRun(input: {
+  chapter: number;
+  prose: string;
+  outline?: unknown;
+  banned?: unknown;
+  citations?: unknown;
+  world?: unknown;
+  style?: unknown;
+  cognitionConfirmed?: boolean;
+  hasPrevious?: boolean;
+  links?: string[];
+}): Promise<GateEnv> {
+  return invoke<GateEnv>("validators_run", { input });
+}
+
 export function gateCompute(input: {
   chapter: number;
   outline: unknown;

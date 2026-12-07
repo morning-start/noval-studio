@@ -5,7 +5,8 @@ import { reportFreshness, type ReadinessInput, type ReviewReport } from "../kern
 import { gateCompute, readinessCheck, readinessFinalize, type ReadinessResult } from "../lib/api";
 import type { GateEnv, GateReport, Outline } from "../kernel/gates";
 import { parseOutlineMarkdown } from "../kernel/outline";
-import { capacityEnvelope, citationEnvelope, cognitionEnvelope, continuityEnvelope, coverageEnvelope, scanBanned, styleEnvelope, worldEnvelope, type BannedTable, type Citation, type StyleBaseline, type WorldGraph } from "../kernel/gates/validators";
+import { validatorsRun } from "../lib/api";
+import type { BannedTable, Citation, StyleBaseline, WorldGraph } from "../kernel/gates/validators";
 import { parseReviewReport } from "../kernel/review/import";
 
 const props = defineProps<{
@@ -47,18 +48,21 @@ const importCurrent = computed(() => importPreview.value.ok && importPreview.val
 const l5 = computed(() => layers.value.find((layer) => layer.layer === "L5") ?? null);
 const l4 = computed(() => layers.value.find((layer) => layer.layer === "L4") ?? null);
 const canSubmit = computed(() => l5.value?.status === "in_progress" && l5.value.hasArtifact && !saving.value);
-const gateEnv = computed<GateEnv>(() => {
-  const env: GateEnv = {};
-  if (banned.value) env.banned = scanBanned(content.value, banned.value);
-  if (citations.value) env.citation = citationEnvelope(citations.value);
-  if (outline.value) env.coverage = coverageEnvelope(outline.value.beats ?? [], content.value);
-  if (world.value) env.worldCheck = worldEnvelope(world.value, props.chapter);
-  env.continuity = continuityEnvelope(props.chapter, prevExists.value, outline.value?.links ?? []);
-  env.cognition = cognitionEnvelope(cognitionConfirmed.value);
-  env.capacity = capacityEnvelope(outline.value);
-  if (styleBaseline.value) env.style = styleEnvelope(content.value, styleBaseline.value);
-  return env;
-});
+// 8 个校验器都在后端跑；这里只把书里的材料递过去。
+async function runValidators(): Promise<GateEnv> {
+  return validatorsRun({
+    chapter: props.chapter,
+    prose: content.value,
+    outline: outline.value,
+    banned: banned.value,
+    citations: citations.value,
+    world: world.value,
+    style: styleBaseline.value,
+    cognitionConfirmed: cognitionConfirmed.value,
+    hasPrevious: prevExists.value,
+    links: outline.value?.links ?? [],
+  });
+}
 const canSubmitL4 = computed(() => l4.value?.status === "in_progress" && l4.value.hasArtifact && !saving.value);
 const canApproveL4 = computed(() => l4.value?.status === "review" && !saving.value);
 
@@ -160,7 +164,7 @@ async function runGate(): Promise<void> {
       chapter: props.chapter,
       outline: outline.value,
       proseText: content.value,
-      env: gateEnv.value,
+      env: await runValidators(),
     });
     const report = { ...computed, proseRevision: revision.value };
     await gateSave(props.bookId, props.epoch, report);

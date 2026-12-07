@@ -41,6 +41,13 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 33. 8 个校验器下沉到 Rust
+
+- Saw: 上一轮把门禁聚合与 readiness 迁走了，但 8 个校验器（禁词/引证/覆盖率/世界图/衔接/认知/承载力/风格）还留在前端 TS，仍是判据。
+- Decided: 全部迁 Rust，保持原语义不改进：命中禁词 → `E_BANNED`（blocking），缺世界图 → `error: E_NO_GRAPH`（让门禁记 pending，不是 pass），覆盖率用中文 bigram 粗匹配。前端只留类型。
+- Did: `validators.rs`（8 个校验器 + `run_all` + 9 条测试）；命令 `validators_run`；ChapterView 改为 `await runValidators()` 提交材料给后端；删除 TS 实现与其 6 条测试（改由 Rust 覆盖）。
+- Evidence: 真窗口 `validators_run`（第2章、正文含禁词、world 空、links 空）→ `{bannedBlocking:1, density:90.9, worldError:"E_NO_GRAPH", continuity:false, cognition:false, styleViolations:1, citations:null}`——禁词进 blocking、缺世界图是「跑不了」而不是通过、第三人称里的「我」被风格基线抓到。cargo **111 passed**、Vitest 21、build、gate 33 命令 todo=0。
+- Outcome: done。前端判据只剩 `orchestration.ts`（编排纯函数）与 `review/import.ts`（报告解析）。**未验证**：真实书稿上的完整门禁（需要真审读报告与闸门数据，本轮用构造输入）。
 ## 32. 循环成功路径的界面证据（不靠网关）
 
 - Saw: 前两轮都在证明「失败路径」，成功路径一直缺界面证据。但网关只是其中一环——`agent_run` 的脚本路径同样会经过循环、网关、真实落盘，只是模型那一轮由脚本给。

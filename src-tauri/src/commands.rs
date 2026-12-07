@@ -196,6 +196,12 @@ pub fn overview_load(state: State<'_, AppState>) -> Result<Overview, BookError> 
 
 /// 模型调用放在 Rust 侧：webview 打局域网网关会被 CORS 拦，密钥也不必交给页面。
 /// 门禁判定：输入是章纲 + 正文 + 校验器信封，输出 4×12 报告。判定在后端，前端只展示。
+/// 一次跑齐 8 个校验器，返回门禁要的信封集合。
+#[tauri::command]
+pub fn validators_run(input: crate::validators::ValidatorInput) -> crate::gate_engine::GateEnv {
+    crate::validators::run_all(&input)
+}
+
 #[tauri::command]
 pub fn gate_compute(input: crate::gate_engine::GateInput) -> crate::gate_engine::GateReport {
     crate::gate_engine::compute(&input)
