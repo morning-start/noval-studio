@@ -16,6 +16,14 @@ const outcome = ref<AgentRunOutcome | null>(null);
 let controller: AbortController | null = null;
 
 const hasKey = computed(() => keyFor(llmSettings.provider).trim().length > 0);
+
+/** 面板只展示「本轮运行是否成功」；判定与结果都来自后端返回。 */
+const verdict = computed(() => {
+  if (!outcome.value) return "";
+  if (outcome.value.stop === "finished") return "循环完成";
+  if (outcome.value.stop === "rejected") return "被网关拒绝";
+  return "到达上限";
+});
 const keyHint = computed(() => maskedKey(llmSettings.provider));
 const canSend = computed(() => !running.value && hasKey.value && prompt.value.trim().length > 0);
 
@@ -71,7 +79,7 @@ defineExpose({ send, stop });
   <section class="agent">
     <header class="agent-head">
       <h2>Agent</h2>
-      <span class="agent-state">{{ running ? "生成中…" : output ? "已完成" : "待命" }}</span>
+      <span class="agent-state">{{ running ? "运行中…" : verdict || "待命" }}</span>
     </header>
 
     <div class="agent-key">
