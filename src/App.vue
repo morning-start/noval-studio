@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { agentDecide, appendAudit, bookActive, contextAssemble, llmChat, llmStream, type AgentTool, type LlmChatArgs, type LlmChatResult, type ToolDecision } from "./lib/api";
+import { agentDecide, agentRun, appendAudit, bookActive, contextAssemble, llmChat, llmStream, type AgentTool, type LlmChatArgs, type LlmChatResult, type ToolDecision } from "./lib/api";
 import { agentLabel, recordOutcome, resetAgentRuntime } from "./stores/agentRuntime";
 import { canFinalize } from "./kernel/agent/orchestration";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -68,6 +68,7 @@ onMounted(async () => {
   // Agent 网关的唯一运行时入口：调试台与后续 worker 都从这里进来。
   (window as unknown as Record<string, unknown>).__novalAgentTool = runAgentTool;
   (window as unknown as Record<string, unknown>).__novalContext = contextAssemble;
+  (window as unknown as Record<string, unknown>).__novalAgentRun = agentRun;
   // 流式探针：把增量打成数组交给调试台。
   (window as unknown as Record<string, unknown>).__novalStream = async (args: LlmChatArgs) => {
     const chunks: string[] = [];

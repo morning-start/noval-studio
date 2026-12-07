@@ -128,6 +128,35 @@ export function contextAssemble(
   return invoke<Assembled>("context_assemble", { blocks, budget, separator });
 }
 
+export type AgentToolTurn = {
+  text: string;
+  calls: { id: string; name: string; arguments: Record<string, unknown> }[];
+  finished: boolean;
+};
+export type AgentRunOutcome = {
+  stop: "finished" | "rejected" | "limit";
+  rounds: number;
+  toolCalls: number;
+  finalText: string;
+  steps: {
+    round: number;
+    tool: string;
+    path?: string;
+    allowed: boolean;
+    code?: string;
+    message?: string;
+    revision?: string;
+  }[];
+};
+
+export function agentRun(
+  bookId: string,
+  script: AgentToolTurn[],
+  maxRounds?: number,
+): Promise<AgentRunOutcome> {
+  return invoke<AgentRunOutcome>("agent_run", { bookId, script, maxRounds });
+}
+
 export type AgentActor = "agent" | "author" | "reviewer";
 export type AgentTool =
   | "read_overview" | "read_chapter" | "read_outline" | "read_world" | "read_ledger"

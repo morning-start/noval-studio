@@ -41,6 +41,14 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 28. Agent 循环接上真实书稿（BookEnv）
+
+- Saw: 上一轮的 `agent_loop` 只有测试替身，`AgentEnv` 没有生产实现；「Agent 会写」还差最后一段——放行后真的落盘。网关仍不可用。
+- Decided: 写 `BookEnv`：读工具走 `AppState::read_active`，写工具走 `write_active`（带 baseRevision 做 CAS），epoch 由调用时取的活动书决定。不新增裁决逻辑，裁决仍在循环里过网关。
+- Did: `agent_env.rs`（工具声明 5 个、真实读写、历史回灌）+ 3 条测试（真落盘、旧 epoch 被后端拒、读缺失文件报错不 panic）；命令 `agent_run`（脚本化轮次 + 轮次上限）；前端 `agentRun` 与调试入口。
+- Evidence: 真窗口 `open-button` 后连打三条：`agent_run` → `{stop:finished, rounds:2, calls:1, steps:["write_prose:放"]}`；随后 `read_managed 章节/正文/第009章.md` 读回 `"Agent 写的第九章正文。"`（revision 8d4d425e）——**真的落盘了**；再打 `agent_run` 写 `审读/报告.json` → `{stop:rejected, steps:["write_prose:拒:E_PERM"]}`，零写入。cargo **99 passed**、Vitest 27、build、gate 31 命令 todo=0。
+- Outcome: done（循环接上真实 IO）。**未验证**：`BookEnv::call` 仍是脚本回放，没接 `llm.rs` 的真实模型调用——因为网关 `192.168.30.34:3425` 至今不可用；因此「模型自己决定调什么工具」这一段仍未跑通。
+
 ## Entries
 
 ## 27. 上下文组装与多轮 Agent 循环

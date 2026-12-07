@@ -12,6 +12,7 @@ mod agent_gateway;
 mod stream;
 mod context;
 mod agent_loop;
+mod agent_env;
 mod phase;
 mod review;
 mod shelf;
@@ -55,6 +56,7 @@ pub fn run() {
             commands::gate_compute,
             commands::readiness_check,
             commands::readiness_finalize,
+            commands::agent_run,
             commands::context_assemble,
             commands::agent_decide,
             commands::llm_stream,

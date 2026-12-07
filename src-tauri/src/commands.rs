@@ -218,6 +218,27 @@ pub fn readiness_finalize(
 
 /// 纯裁决：给定角色/工具/路径，返回是否放行与对应审计行。不执行任何 IO。
 /// 上下文组装：按预算与优先级挑选块，返回拼接结果与每块的取舍记录。
+/// 跑一次 Agent 循环：脚本化轮次（真实模型接线由 llm 层负责）。
+/// 返回每一步的裁决与落盘结果，便于界面与复盘。
+#[tauri::command]
+pub fn agent_run(
+    state: State<'_, AppState>,
+    book_id: String,
+    script: Vec<crate::tools::ToolTurn>,
+    max_rounds: Option<u32>,
+) -> Result<crate::agent_loop::RunOutcome, BookError> {
+    let active = state
+        .active()
+        .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+    let mut env = crate::agent_env::BookEnv::new(&state, book_id, active.epoch, script);
+    let limits = crate::agent_loop::Limits {
+        max_rounds: max_rounds.unwrap_or(8),
+        max_tool_calls: 16,
+    };
+    crate::agent_loop::run(&mut env, limits)
+        .map_err(|e| BookError::new("E_IO", e))
+}
+
 #[tauri::command]
 pub fn context_assemble(
     blocks: Vec<crate::context::Block>,
