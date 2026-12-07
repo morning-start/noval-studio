@@ -217,6 +217,16 @@ pub fn readiness_finalize(
 }
 
 /// 纯裁决：给定角色/工具/路径，返回是否放行与对应审计行。不执行任何 IO。
+/// 上下文组装：按预算与优先级挑选块，返回拼接结果与每块的取舍记录。
+#[tauri::command]
+pub fn context_assemble(
+    blocks: Vec<crate::context::Block>,
+    budget: usize,
+    separator: Option<String>,
+) -> crate::context::Assembled {
+    crate::context::assemble(&blocks, budget, separator.as_deref().unwrap_or("\n\n"))
+}
+
 #[tauri::command]
 pub fn agent_decide(request: crate::agent_gateway::ToolRequest) -> crate::agent_gateway::ToolDecision {
     crate::agent_gateway::decide(&request)

@@ -116,6 +116,18 @@ export function readinessFinalize(input: unknown, actor: string): Promise<Finali
   return invoke<FinalizeResult>("readiness_finalize", { input, actor });
 }
 
+export type ContextBlock = { id: string; priority: number; text: string; truncatable: boolean };
+export type ContextDecision = { id: string; taken: boolean; chars: number; reason: string };
+export type Assembled = { text: string; decisions: ContextDecision[]; usedChars: number; budget: number };
+
+export function contextAssemble(
+  blocks: ContextBlock[],
+  budget: number,
+  separator?: string,
+): Promise<Assembled> {
+  return invoke<Assembled>("context_assemble", { blocks, budget, separator });
+}
+
 export type AgentActor = "agent" | "author" | "reviewer";
 export type AgentTool =
   | "read_overview" | "read_chapter" | "read_outline" | "read_world" | "read_ledger"

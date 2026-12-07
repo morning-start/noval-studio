@@ -12,6 +12,7 @@ const actions = {
   "open-button": '[...document.querySelectorAll("button")].find((b) => b.textContent.includes("打开这本书"))?.click()',
   "agent-deny": '(async()=>await window.__novalAgentTool("finalize"))()',
   "stream-probe": '(async()=>{const {Channel}=await import("http://localhost:1420/node_modules/.vite/deps/@tauri-apps_api_core.js").catch(()=>({}));return "skip";})()',
+  "context-assemble": '(async()=>{const r=await window.__novalContext([{id:"history",priority:6,text:"很长很长的历史".repeat(20),truncatable:false},{id:"instruction",priority:0,text:"你是编辑",truncatable:false},{id:"prev-tail",priority:2,text:("前文内容。"+"中".repeat(200)),truncatable:true}],80,"|");return JSON.stringify({used:r.usedChars,budget:r.budget,decisions:r.decisions.map(d=>d.id+":"+(d.taken?"取":"跳")+":"+d.chars)});})()',
   "decide-agent-finalize": '(async()=>{const r=await window.__TAURI_INTERNALS__.invoke("agent_decide",{request:{actor:"agent",tool:"finalize"}});return JSON.stringify({allowed:r.allowed,code:r.code,zone:r.audit.zone});})()',
   "decide-agent-write": '(async()=>{const r=await window.__TAURI_INTERNALS__.invoke("agent_decide",{request:{actor:"agent",tool:"write_prose",path:"章节/正文/第001章.md"}});return JSON.stringify({allowed:r.allowed,zone:r.audit.zone});})()',
   "decide-agent-evidence": '(async()=>{const r=await window.__TAURI_INTERNALS__.invoke("agent_decide",{request:{actor:"agent",tool:"write_prose",path:"审读/报告.json"}});return JSON.stringify({allowed:r.allowed,code:r.code});})()',
