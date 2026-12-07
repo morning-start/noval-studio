@@ -43,6 +43,14 @@
 ## Entries
 ## Entries
 
+## 26. 工具调用 / 流式 / 网关下沉到 Rust
+
+- Saw: 网关 `192.168.30.34:3425` 在探测中途不可用（`/v1/models` 连续超时、TCP 可连但连接被关），所以这轮不能靠真机验证协议。
+- Decided: 先把三块协议层在 Rust 做对并用打桩测试锁住：工具调用归一化、SSE 流式解析、Agent 网关裁决；前端删掉重复实现，只留薄封装。真机联调单独记未验证。
+- Did: `tools.rs`（10 条测试：三家工具声明形状、arguments 字符串解析与坏 JSON 报错、Anthropic tool_use、tool_result/assistant 消息回填、SSE 增量、分片累积）；`stream.rs`（reqwest 逐行读 SSE，回调发事件，支持中止）；`agent_gateway.rs`（8 条测试：路径归区不猜、写正文不能落别的区、Agent 永不定稿、force 不能绕权、审读方边界、每条决策都留审计行）；命令 `agent_decide` / `llm_stream`（Channel 推增量）；前端 `agentDecide`/`llmStream`，`useAgentLoop` 与 App 改为 await 后端裁决，删除 `gateway.ts`/`permissions.ts`/`isolation.ts` 及其 4 条测试。
+- Evidence: cargo **83 passed**；Vitest 27；build 通过；gate 29 命令 todo=0。真窗口 `agent_decide` 三条：`finalize` → `allowed:false E_PERM`、`write_prose 章节/正文/…` → `allowed:true zone:Prose`、`write_prose 审读/报告.json` → `allowed:false E_PERM`。
+- Outcome: done（协议层与网关）。**未验证**：真实网关上的 function calling 回包、真实 SSE 流（网关不可用，`llm_stream` 只在打桩下验证过解析）；多轮上下文组装未做。
+
 ## 25. 判定层下沉：门禁与 readiness 迁到 Rust
 
 - Saw: 用户要求「前端只做 UI 与少量简单逻辑」。而门禁 4×12 聚合与 readiness 判定都在前端，属判据。

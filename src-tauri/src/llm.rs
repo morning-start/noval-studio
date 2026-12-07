@@ -31,6 +31,9 @@ pub struct ChatArgs {
     /// 允许明文 http（局域网网关）。
     #[serde(default)]
     pub allow_insecure: bool,
+    /// 声明给模型的工具；空表示不启用工具调用。
+    #[serde(default)]
+    pub tools: Vec<crate::tools::ToolSpec>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -70,6 +73,7 @@ pub fn build_body(args: &ChatArgs) -> serde_json::Value {
             "messages": args.messages.iter().map(|m| serde_json::json!({"role": m.role, "content": m.content})).collect::<Vec<_>>(),
             "max_tokens": max,
             "temperature": temp,
+            "tools": if args.tools.is_empty() { serde_json::Value::Null } else { crate::tools::openai_tools(&args.tools) },
         }),
         "response" => serde_json::json!({
             "model": args.model,
@@ -90,6 +94,9 @@ pub fn build_body(args: &ChatArgs) -> serde_json::Value {
                 "temperature": temp,
                 "messages": args.messages.iter().filter(|m| m.role != "system").map(|m| serde_json::json!({"role": m.role, "content": m.content})).collect::<Vec<_>>(),
             });
+            if !args.tools.is_empty() {
+                body["tools"] = crate::tools::anthropic_tools(&args.tools);
+            }
             if !system.is_empty() {
                 body["system"] = serde_json::Value::String(system.join("\n\n"));
             }
@@ -237,6 +244,7 @@ mod tests {
             max_tokens: Some(32),
             temperature: Some(0.5),
             allow_insecure: false,
+            tools: Vec::new(),
         }
     }
 

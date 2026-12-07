@@ -216,6 +216,31 @@ pub fn readiness_finalize(
     crate::readiness::finalize_chapter(&input, &actor)
 }
 
+/// 纯裁决：给定角色/工具/路径，返回是否放行与对应审计行。不执行任何 IO。
+#[tauri::command]
+pub fn agent_decide(request: crate::agent_gateway::ToolRequest) -> crate::agent_gateway::ToolDecision {
+    crate::agent_gateway::decide(&request)
+}
+
+/// 流式补全：把增量通过 Channel 推给前端，返回最终统计。
+#[tauri::command]
+pub async fn llm_stream(
+    args: crate::llm::ChatArgs,
+    on_event: tauri::ipc::Channel<serde_json::Value>,
+) -> Result<crate::stream::StreamSummary, BookError> {
+    let summary = crate::stream::stream_chat(&args, |event| {
+        let payload = match &event {
+            crate::tools::StreamEvent::Text(t) => serde_json::json!({ "kind": "text", "text": t }),
+            crate::tools::StreamEvent::ToolCall(c) => serde_json::json!({ "kind": "tool", "call": c }),
+            crate::tools::StreamEvent::Done => serde_json::json!({ "kind": "done" }),
+            crate::tools::StreamEvent::Other => serde_json::json!({ "kind": "other" }),
+        };
+        on_event.send(payload).is_ok()
+    })
+    .await?;
+    Ok(summary)
+}
+
 #[tauri::command]
 pub async fn llm_chat(args: crate::llm::ChatArgs) -> Result<crate::llm::ChatResult, BookError> {
     crate::llm::chat(args).await

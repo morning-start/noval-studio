@@ -7,6 +7,9 @@ mod commands;
 mod gate;
 mod gate_engine;
 mod readiness;
+mod tools;
+mod agent_gateway;
+mod stream;
 mod phase;
 mod review;
 mod shelf;
@@ -50,6 +53,8 @@ pub fn run() {
             commands::gate_compute,
             commands::readiness_check,
             commands::readiness_finalize,
+            commands::agent_decide,
+            commands::llm_stream,
             commands::llm_chat
         ])
         .run(tauri::generate_context!())

@@ -7,6 +7,16 @@ function makeDeps(overrides: Partial<LoopDeps> = {}): LoopDeps & { writes: strin
   const writes: string[] = [];
   const deps = {
     writes,
+    decide: async (_actor: string, tool: string, path?: string) => {
+      // 与后端同规则的最小替身：finalize/审读报告永远拒，证据区与追踪区拒。
+      if (tool === "finalize" || tool === "write_review") {
+        return { allowed: false, code: "E_PERM", message: "Agent 不能调用 " + tool };
+      }
+      if (path && (path.startsWith("审读/") || path.startsWith("追踪/"))) {
+        return { allowed: false, code: "E_PERM", message: "路径不可访问" };
+      }
+      return { allowed: true };
+    },
     bookActive: async () => ({ epoch: 1 }),
     sandboxPrepare: async () => ({ runId: "r", cwd: "c", scratch: "s", snapshot: "n", files: 0, denyAcl: true }),
     readManaged: async () => ({ revision: "rev-1" }),

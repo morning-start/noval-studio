@@ -116,6 +116,34 @@ export function readinessFinalize(input: unknown, actor: string): Promise<Finali
   return invoke<FinalizeResult>("readiness_finalize", { input, actor });
 }
 
+export type AgentActor = "agent" | "author" | "reviewer";
+export type AgentTool =
+  | "read_overview" | "read_chapter" | "read_outline" | "read_world" | "read_ledger"
+  | "read_readiness" | "write_prose" | "write_outline" | "write_world" | "write_volume"
+  | "write_event_chain" | "write_summary" | "finalize" | "write_review" | "read_audit";
+
+export type ToolDecision = {
+  allowed: boolean;
+  code?: string;
+  message?: string;
+  audit: { action: string; actor: string; tool: string; path?: string; reason?: string; zone: string };
+};
+
+export function agentDecide(request: {
+  actor: AgentActor;
+  tool: AgentTool;
+  path?: string;
+  force?: boolean;
+}): Promise<ToolDecision> {
+  return invoke<ToolDecision>("agent_decide", { request });
+}
+
+export type StreamEventPayload =
+  | { kind: "text"; text: string }
+  | { kind: "tool"; call: { id: string; name: string; arguments: Record<string, unknown> } }
+  | { kind: "done" }
+  | { kind: "other" };
+
 export type LlmChatArgs = {
   provider: "openai" | "response" | "anthropic";
   baseUrl?: string;
@@ -125,6 +153,7 @@ export type LlmChatArgs = {
   maxTokens?: number;
   temperature?: number;
   allowInsecure?: boolean;
+  tools?: { name: string; description: string; parameters: Record<string, unknown> }[];
 };
 
 export type LlmChatResult = {
@@ -134,6 +163,16 @@ export type LlmChatResult = {
   outputTokens: number;
   requestId: string | null;
 };
+
+export async function llmStream(
+  args: LlmChatArgs,
+  onEvent: (event: StreamEventPayload) => void,
+): Promise<{ text: string; lines: number; toolCallsSeen: number }> {
+  const { Channel } = await import("@tauri-apps/api/core");
+  const channel = new Channel<StreamEventPayload>();
+  channel.onmessage = onEvent;
+  return invoke("llm_stream", { args, onEvent: channel });
+}
 
 export function llmChat(args: LlmChatArgs): Promise<LlmChatResult> {
   return invoke<LlmChatResult>("llm_chat", { args });

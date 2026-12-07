@@ -1,12 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { dispatchTool, type GatewayResult } from "./kernel/agent/gateway";
-import { canFinalize } from "./kernel/agent/orchestration";
-import { appendAudit, bookActive } from "./lib/api";
-import type { Tool } from "./kernel/agent/permissions";
+import { agentDecide, appendAudit, bookActive, llmChat, llmStream, type AgentTool, type LlmChatArgs, type LlmChatResult, type ToolDecision } from "./lib/api";
 import { agentLabel, recordOutcome, resetAgentRuntime } from "./stores/agentRuntime";
-import { llmChat, type LlmChatArgs, type LlmChatResult } from "./lib/api";
+import { canFinalize } from "./kernel/agent/orchestration";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import ShelfView from "./views/ShelfView.vue";
 import OverviewView from "./views/OverviewView.vue";
@@ -70,7 +67,15 @@ onMounted(async () => {
   window.addEventListener("keydown", onGlobalKey);
   // Agent 网关的唯一运行时入口：调试台与后续 worker 都从这里进来。
   (window as unknown as Record<string, unknown>).__novalAgentTool = runAgentTool;
-  // 定稿按钮的运行时判据也来自编排层：pending 永不当通过。
+  // 流式探针：把增量打成数组交给调试台。
+  (window as unknown as Record<string, unknown>).__novalStream = async (args: LlmChatArgs) => {
+    const chunks: string[] = [];
+    const summary = await llmStream(args, (e) => {
+      if (e.kind === "text") chunks.push(e.text);
+    });
+    return { chunks, summary };
+  };
+  // 定稿按钮的判据：pending 永不当通过。
   (window as unknown as Record<string, unknown>).__novalCanFinalize = canFinalize;
   // 连通探针：只在调试台用；真实密钥由调用方传入，不落盘。
   (window as unknown as Record<string, unknown>).__novalChat = (
@@ -146,28 +151,34 @@ function clearCreateError(): void {
 
 
 /** Agent 的唯一入口：网关判权 → 编排判定 → 拒绝也留审计。 */
-async function runAgentTool(tool: Tool, path?: string, write = false): Promise<GatewayResult> {
+async function runAgentTool(tool: AgentTool, path?: string, write = false): Promise<ToolDecision> {
   const activeBook = active.value;
   const current = activeBook ? (await bookActive())?.epoch ?? 0 : 0;
-  const result = dispatchTool("agent", { tool, path, write }, {});
+  // 裁决在后端：前端只提交「谁、什么工具、哪条路径」。
+  const decision = await agentDecide({ actor: "agent", tool, path });
   if (activeBook) {
-    recordOutcome(result, current, tool);
+    recordOutcome(
+      decision.allowed ? { ok: true } : { ok: false, code: "E_PERM" },
+      current,
+      tool,
+    );
   }
-  if (!result.ok) {
+  if (!decision.allowed && activeBook) {
     try {
-      await appendAudit(activeBook?.id ?? "", activeBook?.epoch ?? 0, {
+      await appendAudit(activeBook.id, activeBook.epoch, {
         action: "reject",
         actor: "agent",
         kind: "tool",
         layer: tool,
-        reason: result.message,
+        reason: decision.message ?? "被拒",
         at: Date.now(),
       });
     } catch {
       // 没有活动书时无法落审计：不吞掉原错误，只放弃这条记录。
     }
   }
-  return result;
+  void write;
+  return decision;
 }
 
 async function importPack(): Promise<void> {
