@@ -41,6 +41,13 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 35. 1000 章性能基准（可执行门槛）
+
+- Saw: 前几轮都只在几章的小书上验证；「长篇 1000 章不能卡死」一直停留在说法，没有测量。
+- Decided: 把性能写成会变红的测试，而不是写进文档：合成 1000 章 × 500 字，测书架扫描、全文搜索、开书+概览，各自带毫秒门槛；再测一次「100 章 vs 1000 章」看搜索是否线性。
+- Did: `perf.rs` 2 条测试。踩坑：`scan` 需要先 boot + switch 才有书架根；`search/overview` 要求有活动书；`scan_dir` 本身不填 `chapter_count/words`（那是概览的职责），断言随之改为「识别为 ok」而非章数。
+- Evidence: 1000 章实测 **scan=0ms，search=133ms，open+overview=131ms**；线性检查 100 章 14.3ms vs 1000 章 162.8ms（约 11 倍，接近线性）。cargo **120 passed**、Vitest 16、build、gate 35 命令 todo=0。
+- Outcome: done。**未验证**：真实书稿（含章纲/设定/账本/版本快照）下的性能——本轮是纯正文的合成数据，快照目录增长后的扫描成本没测。
 ## 34. 编排规则与审读解析迁到 Rust；前端判据清空
 
 - Saw: 上一轮迁完校验器后，前端还剩两块真逻辑：`orchestration.ts`（升级/取消/pending）与 `review/import.ts`（审读报告结构校验）。

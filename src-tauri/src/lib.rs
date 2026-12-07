@@ -15,6 +15,7 @@ mod agent_loop;
 mod agent_env;
 mod validators;
 mod orchestration;
+mod perf;
 mod phase;
 mod review;
 mod shelf;
