@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { llmStream, toBookError, type BookError, type LlmChatArgs } from "../lib/api";
+import { agentRunChat, toBookError, type AgentRunOutcome, type BookError, type LlmChatArgs } from "../lib/api";
 import { baseUrl, keyFor, llmSettings, maskedKey, setBaseUrl, setSessionKey } from "../stores/llm";
 
 /**
  * Agent 面板：唯一的界面职责是「把指令发出去、把增量显示出来、允许中断」。
  * 所有判定（能不能写、能写哪）都在后端；这里不做任何拦截。
  */
+const props = defineProps<{ bookId: string }>();
 const prompt = ref("");
 const output = ref("");
 const running = ref(false);
 const error = ref<BookError | null>(null);
-const chunks = ref(0);
+const outcome = ref<AgentRunOutcome | null>(null);
 let controller: AbortController | null = null;
 
 const hasKey = computed(() => keyFor(llmSettings.provider).trim().length > 0);
@@ -36,15 +37,13 @@ async function send(): Promise<void> {
   running.value = true;
   error.value = null;
   output.value = "";
-  chunks.value = 0;
+  outcome.value = null;
   controller = new AbortController();
   try {
-    await llmStream(args(), (event) => {
-      if (event.kind === "text") {
-        output.value += event.text;
-        chunks.value += 1;
-      }
-    });
+    // 进循环：模型决定调什么工具，网关裁决，落盘写回。面板只显示结果。
+    const result = await agentRunChat(props.bookId, args(), 6);
+    outcome.value = result;
+    output.value = result.finalText || "（模型没有给出最终答复）";
   } catch (e) {
     error.value = toBookError(e);
   } finally {
@@ -114,12 +113,23 @@ defineExpose({ send, stop });
         {{ running ? "生成中" : "发送" }}
       </button>
       <button class="btn btn-ghost" type="button" :disabled="!running" @click="stop">中断</button>
-      <span v-if="chunks" class="agent-meta">{{ chunks }} 段增量</span>
+      <span v-if="outcome" class="agent-meta">
+        {{ outcome.stop === "finished" ? "完成" : outcome.stop === "rejected" ? "被拒" : "到达上限" }} ·
+        {{ outcome.rounds }} 轮 · {{ outcome.toolCalls }} 次调用
+      </span>
     </div>
 
     <p v-if="error" class="agent-error">{{ error.code }} · {{ error.message }}</p>
 
-    <pre class="agent-output">{{ output || (running ? "等待首个增量…" : "还没有输出") }}</pre>
+    <ol v-if="outcome && outcome.steps.length" class="agent-steps">
+      <li v-for="(step, i) in outcome.steps" :key="i" :class="{ 'is-deny': !step.allowed }">
+        <span class="agent-step-tool">{{ step.tool }}</span>
+        <span class="agent-step-path">{{ step.path || "—" }}</span>
+        <span class="agent-step-verdict">{{ step.allowed ? "放行" : step.code }}</span>
+      </li>
+    </ol>
+
+    <pre class="agent-output">{{ output || (running ? "运行中…" : "还没有输出") }}</pre>
   </section>
 </template>
 
@@ -206,6 +216,44 @@ defineExpose({ send, stop });
   margin: 0;
   color: var(--danger, #d9534f);
   font-size: var(--fs-10);
+}
+
+.agent-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.agent-steps li {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 6px;
+  border-radius: var(--r-1);
+  background: var(--bg-1);
+  font-size: var(--fs-10);
+}
+
+.agent-steps li.is-deny {
+  border-left: 2px solid var(--danger, #d9534f);
+}
+
+.agent-step-path {
+  color: var(--fg-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-step-verdict {
+  color: var(--fg-2);
+}
+
+.agent-steps li.is-deny .agent-step-verdict {
+  color: var(--danger, #d9534f);
 }
 
 .agent-output {

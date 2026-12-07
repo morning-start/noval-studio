@@ -262,6 +262,22 @@ pub mod test_support {
         assert_eq!(out.stop, StopReason::Rejected, "模型要定稿必须被网关拦下");
         fs::remove_dir_all(shelf).ok();
     }
+
+    #[test]
+    fn unreachable_gateway_reports_error_not_silent_finish() {
+        let (state, shelf, book_id) = temp_state();
+        let epoch = state.active().map(|a| a.epoch).unwrap_or(1);
+        let mut env = BookEnv::new(&state, book_id.clone(), epoch, Vec::new());
+        let mut cfg = chat_args();
+        cfg.base_url = "http://127.0.0.1:1/v1".into();
+        cfg.allow_insecure = true;
+        env.chat = Some(cfg);
+        let out = run(&mut env, Limits::default());
+        assert!(out.is_err(), "网关不可达必须报错，不能假装完成");
+        let msg = out.unwrap_err();
+        assert!(msg.contains("E_IO") || msg.contains("请求失败"), "错误要带原因：{msg}");
+        fs::remove_dir_all(shelf).ok();
+    }
     #[test]
     fn reading_a_missing_file_reports_error_not_panic() {
         let (state, shelf, book_id) = temp_state();

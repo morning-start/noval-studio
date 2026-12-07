@@ -394,7 +394,7 @@ function toggleTheme(): void {
       @back="backToOverview"
       @saved="store.load()"
     />
-    <AgentPanel v-if="agentOpen && active" class="agent-slot" />
+    <AgentPanel v-if="agentOpen && active" :book-id="active.id" class="agent-slot" />
     <ChapterView
       v-else-if="view === 'chapter' && active"
       :book-id="active.id"

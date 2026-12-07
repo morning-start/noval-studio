@@ -56,6 +56,7 @@ pub fn run() {
             commands::gate_compute,
             commands::readiness_check,
             commands::readiness_finalize,
+            commands::agent_run_chat,
             commands::agent_run,
             commands::context_assemble,
             commands::agent_decide,

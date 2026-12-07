@@ -41,6 +41,13 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 31. 面板接上 Agent 循环（agent_run_chat）
+
+- Saw: 面板上一轮只发单轮 `llm_stream`——绕过循环，也就绕过了「模型要调工具才写盘」这条主路径；用户按下发送看到的只是一段文本。
+- Decided: 面板改走 `agent_run_chat`（真实模型驱动的完整循环）。顺带补一条诚实性测试：网关不可达时循环必须报错，不能假装完成。
+- Did: 命令 `agent_run_chat`（带 chat 配置 + 轮次上限）；面板 `send()` 改为 `await agentRunChat(bookId, args(), 6)`，并展示 `stop / rounds / toolCalls` 与逐步裁决列表（拒绝对应行标红）；`agent_env` 补 `unreachable_gateway_reports_error_not_silent_finish`。
+- Evidence: 真窗口填 `http://127.0.0.1:1/v1` + 假密钥 + 一句指令，点发送 → 面板显示 `E_IO · 请求失败：error sending request for url (http://127.0…`，状态回到「待命」。证明面板确实进了循环而非单轮文本。cargo **102 passed**、Vitest 27、build、gate 32 命令 todo=0。
+- Outcome: done（面板与循环打通）。**未验证**：成功路径——真网关 `192.168.30.34:3425` 本轮三次探测全失败，所以「模型真的决定调 write_prose 并写成」在界面上一次没跑过；那条链路目前只在 Rust 单测（注入假模型）里成立。
 ## 30. Agent 面板：输入、增量、中断
 
 - Saw: Agent 循环在测试里跑通了，但界面上没有任何入口——用户没法给它下指令，也看不到流式输出。

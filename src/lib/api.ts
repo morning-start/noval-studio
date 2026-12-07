@@ -149,6 +149,14 @@ export type AgentRunOutcome = {
   }[];
 };
 
+
+export function agentRunChat(
+  bookId: string,
+  chat: LlmChatArgs,
+  maxRounds?: number,
+): Promise<AgentRunOutcome> {
+  return invoke<AgentRunOutcome>("agent_run_chat", { bookId, chat, maxRounds });
+}
 export function agentRun(
   bookId: string,
   script: AgentToolTurn[],
