@@ -176,7 +176,7 @@ export type AgentToolTurn = {
   finished: boolean;
 };
 export type AgentRunOutcome = {
-  stop: "finished" | "rejected" | "limit";
+  stop: "finished" | "rejected" | "limit" | "cancelled";
   rounds: number;
   toolCalls: number;
   finalText: string;

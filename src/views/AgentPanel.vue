@@ -58,7 +58,9 @@ const verdict = computed(() => {
       ? "循环完成"
       : outcome.value.stop === "rejected"
         ? "被网关拒绝"
-        : "到达上限";
+        : outcome.value.stop === "cancelled"
+          ? "切书已取消"
+          : "到达上限";
   // 模型说完话不等于写成功：有失败步骤必须并排说出来。
   return failed > 0 ? base + " · " + failed + " 步失败" : base;
 });

@@ -207,7 +207,8 @@ pub mod test_support {
         // 故意用过期的 epoch
         let mut env = BookEnv::new(&state, book_id.clone(), epoch + 99, pending);
         let out = run(&mut env, Limits::default()).unwrap();
-        assert_eq!(out.stop, StopReason::Finished, "落盘失败不算越权，回到 Finished");
+        // 切书导致的写入失败不是越权，而是「这次运行作废」：循环应立刻取消。
+        assert_eq!(out.stop, StopReason::Cancelled, "旧 epoch 应取消本次运行");
         let step = &out.steps[0];
         assert_eq!(step.code.as_deref(), Some("E_SWITCHING"), "旧 epoch 的错误码要原样保留，界面才分得清是切书");
         assert!(state.read_active(&book_id, "章节/正文/第001章.md").is_err(), "旧 epoch 不得写盘");

@@ -41,6 +41,13 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 42. 切书即取消：不再对着用户已经离开的书继续说话
+
+- Saw: 写到一半切书时，`write_active` 会拒绝（`E_SWITCHING`），但循环只把它记成一次失败、继续问模型——模型还在为一本用户已经关掉的书生成内容。
+- Decided: 这类失败不是「重试」而是「作废」。新增 `StopReason::Cancelled`，遇到 `E_SWITCHING` 立即返回，不再发下一次模型请求；前端状态栏显示「切书已取消」。
+- Did: `agent_loop` 加 `Cancelled` 分支 + 单测 `switching_book_mid_run_cancels_immediately`（假环境连写两次，断言只问了一次模型）；`agent_env` 的旧 epoch 用例改判 `Cancelled`；`AgentRunOutcome.stop` 联合类型加 `cancelled`；面板文案跟进。
+- Evidence: cargo **126 passed**；Vitest 16；build；gate 35 命令 todo=0。单测断言 `calls == 1`，即切书后没有再去问模型。
+- Outcome: done（逻辑）。**未验证**：界面上的「切书已取消」——两次尝试用 3 秒延迟的假网关制造运行中切书，结果都显示「放行」，说明那次运行在切换前就写完了（假网关延迟虽经 3153ms 实测确认有效，但触发时机仍被我算错）。UI 侧这一格如实记为未完成，不再用「应该会显示」搪塞。
 ## 41. 执行失败保留真实错误码，并在状态栏说清「几步失败」
 
 - Saw: 上一轮修了「放行但失败」的标签，但所有执行失败都被压成同一个 `E_IO`——界面分不清是版本冲突、切书还是文件不存在。状态栏还只说「循环完成」，模型嘴上说写完了就更容易被当真。

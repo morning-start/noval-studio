@@ -51,6 +51,8 @@ pub enum StopReason {
     Rejected,
     /// 到达轮次或调用次数上限
     Limit,
+    /// 写到一半书被切走（epoch 变了）：立刻停，不再问模型
+    Cancelled,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -202,7 +204,26 @@ pub fn run<E: AgentEnv>(env: &mut E, limits: Limits) -> Result<RunOutcome, Strin
                     env.push_tool_result(call, &applied.observation);
                 }
                 Err(err) => {
-                    // 落盘失败不是越权：把错误回灌，让模型决定下一步。
+                    // 书被切走：继续跑只会对一本用户已经离开的书说话，立刻停。
+                    if error_code_of(&err) == "E_SWITCHING" {
+                        steps.push(StepLog {
+                            round: rounds,
+                            tool: call.name.clone(),
+                            path,
+                            allowed: true,
+                            code: Some("E_SWITCHING".into()),
+                            message: Some(err.clone()),
+                            revision: None,
+                        });
+                        return Ok(RunOutcome {
+                            stop: StopReason::Cancelled,
+                            rounds,
+                            tool_calls: calls_done,
+                            final_text,
+                            steps,
+                        });
+                    }
+                    // 其它落盘失败不是越权：把错误回灌，让模型决定下一步。
                     // 尽量保留原始错误码（BookEnv 以「错误码：原因」的形式给出），
                     // 否则界面只能看到笼统的 E_IO，分不清是冲突还是切书。
                     steps.push(StepLog {
@@ -345,6 +366,42 @@ mod tests {
         let out = run(&mut env, Limits { max_rounds: 10, max_tool_calls: 6 }).unwrap();
         assert_eq!(out.stop, StopReason::Limit);
         assert_eq!(out.tool_calls, 6);
+    }
+
+    #[test]
+    fn switching_book_mid_run_cancels_immediately() {
+        // 假模型想连写两次；第二次的写入会遇到切书（E_SWITCHING）。
+        struct SwitchingEnv {
+            calls: u32,
+        }
+        impl AgentEnv for SwitchingEnv {
+            fn specs(&self) -> Vec<ToolSpec> {
+                Vec::new()
+            }
+            fn call(&mut self, _h: &mut Vec<serde_json::Value>, _t: &[ToolSpec]) -> Result<ToolTurn, String> {
+                self.calls += 1;
+                Ok(ToolTurn {
+                    text: String::new(),
+                    calls: vec![ToolCall {
+                        id: format!("c{}", self.calls),
+                        name: "write_prose".into(),
+                        arguments: json!({ "rel": "章节/正文/第001章.md" }),
+                    }],
+                    finished: true,
+                })
+            }
+            fn apply(&mut self, _call: &ToolCall) -> Result<Applied, String> {
+                Err("E_SWITCHING：写请求来自旧 epoch".into())
+            }
+            fn push_assistant(&mut self, _turn: &ToolTurn) {}
+            fn push_tool_result(&mut self, _call: &ToolCall, _obs: &str) {}
+        }
+
+        let mut env = SwitchingEnv { calls: 0 };
+        let out = run(&mut env, Limits::default()).unwrap();
+        assert_eq!(out.stop, StopReason::Cancelled);
+        assert_eq!(out.steps[0].code.as_deref(), Some("E_SWITCHING"));
+        assert_eq!(env.calls, 1, "切书后不得再向模型发请求");
     }
 
     #[test]
