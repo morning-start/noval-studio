@@ -15,6 +15,8 @@ const port = Number(process.argv[2] || 18080);
 const WRITE_REL = process.env.REL || "章节/正文/第011章.md";
 const WRITE_BASE = process.env.BASE || "";
 let callCount = 0;
+// 用 MOCK_DELAY 毫秒延迟响应，便于制造「运行中切书」的时间窗。
+const DELAY = Number(process.env.MOCK_DELAY || 0);
 
 const PROSE = "灯下长街的第一句：他把旧钟放在灯下，听见齿轮里有风。";
 
@@ -113,8 +115,12 @@ const server = http.createServer((req, res) => {
 
     // 带工具且是奇数次调用：给一个 tool_call；否则给收尾文本。
     const round = hasTools && callCount % 2 === 1 ? toolCallRound() : textRound();
-    if (streaming) return sse(res, round);
-    return json(res, 200, round);
+    const finish = () => {
+      if (streaming) return sse(res, round);
+      return json(res, 200, round);
+    };
+    if (DELAY > 0) return setTimeout(finish, DELAY);
+    return finish();
   });
 });
 

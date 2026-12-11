@@ -52,9 +52,15 @@ const hasKey = computed(() => keyFor(llmSettings.provider).trim().length > 0);
 /** 面板只展示「本轮运行是否成功」；判定与结果都来自后端返回。 */
 const verdict = computed(() => {
   if (!outcome.value) return "";
-  if (outcome.value.stop === "finished") return "循环完成";
-  if (outcome.value.stop === "rejected") return "被网关拒绝";
-  return "到达上限";
+  const failed = outcome.value.steps.filter((step) => step.code).length;
+  const base =
+    outcome.value.stop === "finished"
+      ? "循环完成"
+      : outcome.value.stop === "rejected"
+        ? "被网关拒绝"
+        : "到达上限";
+  // 模型说完话不等于写成功：有失败步骤必须并排说出来。
+  return failed > 0 ? base + " · " + failed + " 步失败" : base;
 });
 const keyHint = computed(() => maskedKey(llmSettings.provider));
 const canSend = computed(() => !running.value && hasKey.value && prompt.value.trim().length > 0);
@@ -186,7 +192,7 @@ defineExpose({ send, stop });
     </ul>
 
     <ol v-if="outcome && outcome.steps.length" class="agent-steps">
-      <li v-for="(step, i) in outcome.steps" :key="i" :class="{ 'is-deny': !step.allowed }">
+      <li v-for="(step, i) in outcome.steps" :key="i" :class="{ 'is-deny': !step.allowed || step.code }">
         <span class="agent-step-tool">{{ step.tool }}</span>
         <span class="agent-step-path">{{ step.path || "—" }}</span>
         <span class="agent-step-verdict">{{ stepLabel(step) }}</span>

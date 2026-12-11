@@ -104,6 +104,20 @@ pub fn tool_of(name: &str) -> Option<Tool> {
     })
 }
 
+/// 从「错误码：原因」里取出错误码；认不出来就归为 E_IO。
+pub fn error_code_of(message: &str) -> String {
+    let head = message.split(['：', ':']).next().unwrap_or("").trim();
+    let looks_like_code = head.len() >= 3
+        && head.len() <= 24
+        && head.starts_with("E_")
+        && head.chars().all(|c| c.is_ascii_uppercase() || c == '_' || c.is_ascii_digit());
+    if looks_like_code {
+        head.to_string()
+    } else {
+        "E_IO".to_string()
+    }
+}
+
 /// 从工具参数里取路径（约定的字段名 rel）。
 pub fn path_of(call: &ToolCall) -> Option<String> {
     call.arguments.get("rel").and_then(|v| v.as_str()).map(str::to_string)
@@ -189,12 +203,14 @@ pub fn run<E: AgentEnv>(env: &mut E, limits: Limits) -> Result<RunOutcome, Strin
                 }
                 Err(err) => {
                     // 落盘失败不是越权：把错误回灌，让模型决定下一步。
+                    // 尽量保留原始错误码（BookEnv 以「错误码：原因」的形式给出），
+                    // 否则界面只能看到笼统的 E_IO，分不清是冲突还是切书。
                     steps.push(StepLog {
                         round: rounds,
                         tool: call.name.clone(),
                         path,
                         allowed: true,
-                        code: Some("E_IO".into()),
+                        code: Some(error_code_of(&err)),
                         message: Some(err.clone()),
                         revision: None,
                     });
@@ -329,6 +345,14 @@ mod tests {
         let out = run(&mut env, Limits { max_rounds: 10, max_tool_calls: 6 }).unwrap();
         assert_eq!(out.stop, StopReason::Limit);
         assert_eq!(out.tool_calls, 6);
+    }
+
+    #[test]
+    fn execution_errors_keep_their_original_code() {
+        assert_eq!(error_code_of("E_SWITCHING：写请求来自旧 epoch"), "E_SWITCHING");
+        assert_eq!(error_code_of("E_CONFLICT: 版本冲突"), "E_CONFLICT");
+        assert_eq!(error_code_of("写入磁盘失败"), "E_IO");
+        assert_eq!(error_code_of("E_：太短"), "E_IO");
     }
 
     #[test]

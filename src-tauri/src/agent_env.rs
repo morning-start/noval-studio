@@ -209,7 +209,7 @@ pub mod test_support {
         let out = run(&mut env, Limits::default()).unwrap();
         assert_eq!(out.stop, StopReason::Finished, "落盘失败不算越权，回到 Finished");
         let step = &out.steps[0];
-        assert_eq!(step.code.as_deref(), Some("E_IO"));
+        assert_eq!(step.code.as_deref(), Some("E_SWITCHING"), "旧 epoch 的错误码要原样保留，界面才分得清是切书");
         assert!(state.read_active(&book_id, "章节/正文/第001章.md").is_err(), "旧 epoch 不得写盘");
         fs::remove_dir_all(shelf).ok();
     }
@@ -289,7 +289,8 @@ pub mod test_support {
         }];
         let mut env = BookEnv::new(&state, book_id.clone(), epoch, pending);
         let out = run(&mut env, Limits::default()).unwrap();
-        assert_eq!(out.steps[0].code.as_deref(), Some("E_IO"));
+        // 读不到文件应保留真实错误码（E_NOT_FOUND），而不是被压成笼统的 E_IO。
+        assert_eq!(out.steps[0].code.as_deref(), Some("E_NOT_FOUND"));
         assert!(env.history.iter().any(|h| h["observation"].as_str().unwrap_or("").contains("E_")));
         fs::remove_dir_all(shelf).ok();
     }
