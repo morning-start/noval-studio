@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { appendAudit, gateSave, phaseApprove, phaseState, phaseSubmit, readManaged, reviewSave, toBookError, type BookError, type PhaseLayer } from "../lib/api";
 import { reportFreshness, type ReadinessInput, type ReviewReport } from "../kernel/readiness";
 import { gateCompute, readinessCheck, readinessFinalize, type ReadinessResult } from "../lib/api";
@@ -39,6 +39,25 @@ const layers = ref<PhaseLayer[]>([]);
 const importOpen = ref(false);
 const importText = ref("");
 const importError = ref("");
+// 结构化输入：字段只是 JSON 的另一种写法，判定仍在后端（review_parse）。
+// 「高级」开关保留直接编辑 JSON 的能力，两种模式共用同一条校验路径。
+const importRaw = ref(false);
+const importForm = reactive({
+  conclusion: "pass" as "pass" | "fail",
+  from: 1,
+  to: 1,
+  revisionsText: "",
+});
+const formJson = computed(() =>
+  JSON.stringify({
+    conclusion: importForm.conclusion,
+    scope: { from: Number(importForm.from) || 0, to: Number(importForm.to) || 0 },
+    revisions: importForm.revisionsText
+      .split(/[,，\s]+/)
+      .map((item) => item.trim())
+      .filter(Boolean),
+  }),
+);
 // 审读报告解析在后端：这里只保留最近一次解析结果。
 const importPreview = ref<{ ok: true; value: ReviewImportOut } | { ok: false; error: string } | null>(null);
 watch(importText, async (text) => {
@@ -53,6 +72,11 @@ watch(importText, async (text) => {
     importPreview.value = { ok: false, error: (e as { message?: string })?.message ?? "解析失败" };
   }
 });
+// 表单模式把字段拼成 JSON 喂给同一条解析路径；原始模式由用户直接写。
+watch([importRaw, formJson], () => {
+  if (!importRaw.value) importText.value = formJson.value;
+});
+
 // 这些计算属性只读后端给的解析结果，不做任何再判断。
 const importWarning = computed(() => {
   const parsed = importPreview.value;
@@ -198,8 +222,18 @@ async function runGate(): Promise<void> {
 
 function openImport(): void {
   importOpen.value = true;
-  importText.value = "";
   importError.value = "";
+  importRaw.value = false;
+  // 默认值就是最常见的情况：结论 pass、只审本章、绑当前正文。
+  importForm.conclusion = "pass";
+  importForm.from = 1;
+  importForm.to = props.chapter;
+  importForm.revisionsText = revision.value ?? "";
+}
+
+/** 把当前正文 revision 填进去；正文改过之后旧报告会失效，这里只是省打字。 */
+function useCurrentRevision(): void {
+  importForm.revisionsText = revision.value ?? "";
 }
 
 async function saveImport(): Promise<void> {
@@ -331,7 +365,7 @@ async function finalize(): Promise<void> {
       </div>
 
       <div class="notice" v-if="!readiness.ok">
-        定稿保持禁用：主门还不到 4/4（7/9/11/12 四项未接）；这里先把「缺什么」摆出来，不用 0 项通过冒充完成。
+        定稿保持禁用：下面逐项列出缺什么。pending 永不算通过——不用 0 项通过冒充完成。
       </div>
 
       <div v-if="importOpen" class="modal-mask" @click.self="importOpen = false">
@@ -341,15 +375,48 @@ async function finalize(): Promise<void> {
             <button class="icon-btn" type="button" aria-label="关闭" @click="importOpen = false">×</button>
           </div>
           <p class="modal-note">当前正文 revision：<code>{{ revision }}</code></p>
+
+          <div v-if="!importRaw" class="review-form">
+            <label class="review-row">
+              <span>结论</span>
+              <select v-model="importForm.conclusion">
+                <option value="pass">pass · 通过</option>
+                <option value="fail">fail · 不通过</option>
+              </select>
+            </label>
+            <label class="review-row">
+              <span>范围</span>
+              <span class="review-range">
+                第 <input v-model.number="importForm.from" type="number" min="1" /> 章
+                至
+                第 <input v-model.number="importForm.to" type="number" :min="importForm.from" /> 章
+              </span>
+            </label>
+            <label class="review-row review-row-top">
+              <span>revisions</span>
+              <span class="review-revs">
+                <input v-model="importForm.revisionsText" type="text" spellcheck="false" placeholder="用逗号分隔；一般就是当前 revision" />
+                <button class="btn btn-ghost" type="button" @click="useCurrentRevision">用当前版本</button>
+              </span>
+            </label>
+            <p class="modal-note">结论由你给；工具只校验结构与版本是否对得上，不替你判 pass。</p>
+          </div>
+
           <textarea
+            v-else
             v-model="importText"
             class="modal-text"
             spellcheck="false"
             placeholder='{"conclusion":"pass","scope":{"from":1,"to":3},"revisions":["当前 revision"]}'
           ></textarea>
+
+          <button class="review-toggle" type="button" @click="importRaw = !importRaw">
+            {{ importRaw ? "回到表单" : "高级：直接编辑 JSON" }}
+          </button>
+
           <p v-if="importError" class="notice bad">{{ importError }}</p>
           <p v-else-if="importPreview && importPreview.ok" class="notice" :class="{ bad: !importCurrent }">{{ importWarning }}</p>
-          <p v-else class="modal-note">粘贴 JSON 后这里显示校验结果；保存前不会写盘。</p>
+          <p v-else class="modal-note">填完这里显示校验结果；保存前不会写盘。</p>
           <div class="modal-acts">
             <button class="btn" type="button" @click="importOpen = false">取消</button>
             <button class="btn primary" type="button" :disabled="!(importPreview && importPreview.ok) || saving" @click="saveImport">保存报告</button>
@@ -404,6 +471,62 @@ async function finalize(): Promise<void> {
   font-size: var(--fs-11);
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+.review-form {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg-deep);
+}
+.review-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  font-size: var(--fs-12);
+}
+.review-row-top {
+  align-items: flex-start;
+}
+.review-row select,
+.review-row input {
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.review-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.review-range input {
+  width: 64px;
+}
+.review-revs {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex: 1;
+}
+.review-revs input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+}
+.review-toggle {
+  justify-self: start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--fs-11);
+  text-decoration: underline;
+  cursor: pointer;
 }
 .modal-text {
   min-height: 170px;

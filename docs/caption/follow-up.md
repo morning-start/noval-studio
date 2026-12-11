@@ -1,46 +1,34 @@
-# Caption: 按 07 规划完成后续批次
+# Caption: 按设计 03 的批次表继续（A → B → C → D）
 
-- Task: 按 docs/design/07 的批次表完成 B2 5.6b、B3 搜索、B4 书包、B5 恢复、B6a/B6b Agent、B7 编排。
+- Task: 执行 [03-修复方案](../design/03-修复方案.md) 的批次 A（审读报告表单）、B1（配置读写）、B2（设置页）、C（Agent 端到端验收）、D（批注声明清理）；沿用未完成的 7d（OS 账户级隔离）。
 - Criteria:
-  - B2：全输入 mainGates 4/4、blocking 0、items 12；缺输入仍 pending；作者定稿一次成功且审计恰一条 approve。
-  - B3：1000 章搜索 p95<300ms；空结果有原因；搜索不改书文件。
-  - B4：导出→导入 revision 一致；空壳拒绝；中途失败不留半本。
-  - B5：保存中杀进程回最后一致；回滚产生新版本，不覆盖旧版本。
-  - B6a/B6b：Agent 工具集=权限键集；E_PERM 零字节；worker cwd 在 scratch，live 书路径不可达。
-  - B7：3 次被拒升级；pending 不当通过；切书取消。
-- Gate: cargo test；bun run test；bun run build；bun run gate；每批真实入口（CDP/文件树）。
+  - A：单章页不写 JSON 也能提交审读结论；提交仍经 review_parse 校验、review_save 落盘；非法输入不落盘。
+  - B1：用户级配置（provider/gateway/model/温度/上限）可读写，重启后仍在；密钥不落盘；坏 JSON 与缺文件都不 panic。
+  - B2：设置页可打开；改网关后重启仍在；未配密钥时面板发送禁用并指路。
+  - C：真网关可用则跑通一次写章；不可用则如实记未验证；切书取消在界面上被观察到。
+  - D：封闭集里「批注状态」不再声明无实现的条目（或补最小实现）。
+- Gate: cargo test；bun run test；bun run build；bun run gate（todo=0）；每批真实入口（CDP 截图或文件树）。
 - Flow: changing code.
+- Approved: 2026-12-11 用户「继续做」（在 03 计划交付、弹出「批准或修改」之后）。
 - Approved: 2026-12-05 用户「按照规划都把这些完成」（对话批准 07 批次表）。
 
 ## Plan
 
-- [x] 1. B2 5.6b：7/9/11/12 校验器 + 单章页作者确认/风格/衔接输入 + 单测 | deps: 5.6a（entry 1）
-- [x] 2. B2 真入口：全输入 4/4→作者定稿写 1 条 approve；1280/863 截图；文档 | deps: 1（entry 2）
-- [x] 3. B3 搜索：1000 章线性搜索 + Ctrl+K + 空结果说明 + 不改盘测试 | deps: 2（entry 3）
-- [x] 4a. B4a 书包后端：zip 导出/inspect/暂存原子导入/空壳拒绝 + 测试 | deps: 3（entry 4）
-- [x] 4b. B4b 书包命令/UI：pack_export/import/inspect、ShelfView 按钮、文件对话框 | deps: 4a（entry 5）
-- [x] 4c. B4c 真入口：导出→导入 revision 一致（webview 命令级；原生对话框未自动点） | deps: 4b（entry 6）
-- [x] 5a. B5a 恢复后端：清理崩溃临时文件 + 清单/正文保留测试 | deps: 4（entry 7）
-- [x] 5b. B5b 启动恢复命令：book_recover + 开书调用；真窗口临时文件被清 | deps: 5a（entry 8）
-- [x] 5c. B5c 回滚后端：写入前快照 + rollback + 旧快照保留测试 | deps: 5b（entry 11）
-- [x] 5d. B5d 回滚命令/UI：book_versions/book_rollback、写作页回滚按钮、真窗口回滚到上一版 | deps: 5c（entry 13）
-- [x] 6a. 权限矩阵/工具表：Agent 允许/拒绝、force 拒绝、审读方/作者边界 + 测试 | deps: 2（entry 9）
-- [x] 6b. 工具网关核心：actor 固定、权限拒绝、rejected 审计、未注册工具 | deps: 6a（entry 10）
-- [x] 8a. B7a 编排规则：3 次被拒升级、切书取消、pending 永不当通过 + 测试 | deps: 6b（entry 15）
-- [x] 8b. B7b 切书监听 + 旧 epoch 拒写：watchEpoch/guardEpoch，真窗口探针 E_SWITCHING | deps: 8a（entry 16）
-- [x] 7a. B6c 隔离策略层：路径归区 + Agent 稿件只读/scratch 读写 + 测试 | deps: 6b（entry 12）
-- [x] 7b. B6d 物理隔离：worker 工作区在书外、只读稿件快照 7 文件、写快照被 OS 拒绝 | deps: 7a（entry 17）
-- [x] 7c. B6e 运行级沙箱：书架外每次运行独立目录 + 快照按文件拒绝改写、可读可列 + 独立 scratch，真窗口验证 | deps: 7b（entry 22）
-- [~] 7d. OS 账户级隔离：需要管理员建低权账户/AppContainer（`net session` 非 0，Administrators 仅 deny-only） | deps: 7c
-- [x] 6c. 网关运行时接线：dispatchTool 加路径归区、App 接 `__novalAgentTool`、拒绝落审计、wiring todo 0 | deps: 6b,7a（entry 18）
-- [x] 8c. B7c 旧 epoch 拒写探针：真窗口 invoke 旧 epoch 写被 E_SWITCHING 拒绝、正文未变 | deps: 8b（entry 16）
-- [x] 5e. B5e 保存中途杀进程恢复验证：临时崩溃窗口 + 子进程强杀测试，旧正文不变、临时文件被清 | deps: 5d（entry 21）
-- [x] 8d. B7d 编排状态标签：连续被拒 3 次顶栏显示「已升级」，真窗口 + 截图 | deps: 8c（entry 19）
-- [x] 9a. 模型层三 Provider：OpenAI Chat / OpenAI Responses / Anthropic Messages 统一抽象 + 6 条测试（fetch 打桩）+ 真实探针脚本 | deps: 无（entry 23）
-- [x] 9b. 真连通验证：局域网网关 `group/free`，三家均回 `OK`，真 Tauri webview 经 Rust 命令打通 | deps: 9a（entry 24）
-- [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
+- [x] 1. 批 A：单章页审读报告表单（结论 / 范围 / revisions 默认当前版本），提交仍走 review_parse + review_save | 验收：真窗口提交后报告落盘且绑当前 revision；非法输入不落盘、不改正文
+- [ ] 2. 批 B1：用户级配置读写（config_load / config_save，非密钥字段）+ 测试 | 验收：cargo 新增用例；重启后仍在（真窗口）；密钥不落盘
+- [ ] 3. 批 B2：设置页接线 + 顶栏入口解除 disabled | deps: 2 | 验收：真窗口改网关→重启仍在；未配密钥时面板发送禁用
+- [ ] 4. 批 C：Agent 端到端验收 + 切书取消界面观察 | deps: 3 | 验收：真网关可用则写章成功可读回；不可用则记 unverified；取消被界面观察到
+- [ ] 5. 批 D：封闭集「批注状态」不再声明无实现条目 | 验收：bun run gate 绿 + 封闭集测试断言
+- [~] 6. 7d OS 账户级隔离：需管理员建低权账户/AppContainer（`net session` 非 0）
 
 ## Entries
+## 43. 批 A：审读报告表单（不再手写 JSON）
+
+- Saw: 审读报告的校验（`orchestration.rs:57`）与落盘（`review.rs:14`）都已有，入口却是一段裸 JSON textarea；作者要自己记字段名与 revision。同一文件的提示条还写着「7/9/11/12 四项未接」——这四项早已实现，属于界面在说旧话。
+- Decided: 用表单替代裸文本，但**判定不动**：表单只把字段拼成同一份 JSON，仍经 `review_parse` 校验、`review_save` 落盘；保留「高级：直接编辑 JSON」开关给批量/脚本场景。
+- Did: `ChapterView.vue` 加 `importForm`（结论 / 范围 / revisions）+ `formJson` 派生 + 模式开关 +「用当前版本」；`openImport` 按本章与当前 revision 预填；删掉「7/9/11/12 未接」的旧提示。
+- Evidence: 真窗口（示例书第 2 章）打开表单 → 预填 `pass / 1–2 / 当前 revision`，提示「报告绑的是当前正文」→ 保存 → `审读/报告.json` 落盘，内容 `{conclusion:pass, revisions:[7dd3b7c4…], scope:{from:1,to:2}}`，状态栏「审读：pass」；反向：切到原始模式输入 `{oops` → 保存按钮 **disabled**，强行点也不写，文件哈希 `unchanged=True`。截图 `docs/caption/assets/review/form-1280.png`。门禁：cargo 126、Vitest 16、build、gate todo=0。
+- Outcome: done。**未验证**：表单里的 `fail` 分支没在真窗口走一遍（只验证了 pass）；多 revision 的输入（逗号分隔）只由代码路径覆盖，没有实测。
 ## 42. 切书即取消：不再对着用户已经离开的书继续说话
 
 - Saw: 写到一半切书时，`write_active` 会拒绝（`E_SWITCHING`），但循环只把它记成一次失败、继续问模型——模型还在为一本用户已经关掉的书生成内容。
