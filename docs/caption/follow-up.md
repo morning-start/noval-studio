@@ -41,6 +41,13 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 38. 真实 HTTP 往返：假网关 + 真 webview，跑通「模型自己决定调工具」
+
+- Saw: 之前所有 Agent 测试都用注入闭包替代网络，`llm::chat_raw` 与 `stream.rs` 的真实请求从未被验证——真实网关 192.168.30.34 连续多轮不可用。
+- Decided: 自己起一个说 OpenAI 协议的假网关（Node 脚本 + Rust 进程内 TCP），把 reqwest 那一层真的走一遍。这只替代「模型说什么」，不替代协议与网络栈。
+- Did: `scripts/dev/mock-gateway.mjs`（非流式 tool_calls / 流式 SSE / 存活探针）；`agent_http_tests.rs` 三条进程内 TCP 测试（真实 HTTP 拿 tool_call、真实 SSE 拼文本、回调返回 false 即停）。
+- Evidence: 真窗口对 `127.0.0.1:18080` 跑 `agent_run_chat` → `{stop:finished, rounds:2, calls:1, finalText:"写完了，第011章已落盘。", steps:["write_prose:放"]}`，随后 `read_managed` 读回 `灯下长街的第一句：他把旧钟放在灯下，听见齿轮里有风。`（revision a08c3485）——**模型给的参数真的写到盘上**；流式 `{chunks:13, lines:30, text:"写完了…"}`。cargo **124 passed**（新增 3）、Vitest 16、build、gate 35 命令 todo=0。
+- Outcome: done。**边界说明**：这条链路验证的是协议与网络栈，不是真实模型质量；真实网关仍不可用，所以「真模型决定调工具」依然未验证。
 ## 37. 推送成功：77 个提交上到 origin
 
 - Saw: 从批 1 起 `git push` 一直失败（`github.com:443` 连接超时），本地积压 77 个提交。
