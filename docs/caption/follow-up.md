@@ -41,6 +41,13 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 39. 面板接上上下文组装：指令不再是一句裸话
+
+- Saw: `context.rs` 早就做好（优先级 + 预算 + 每块取舍），但只在命令层被探针调过；Agent 面板发出去的仍然只是一句用户指令，模型看不到章纲与前文。
+- Decided: 面板发送前就地组装上下文：指令（优先级 0）、本章章纲（1）、上一章正文尾部（2，可切）交给后端 `context_assemble`，按 `maxTokens × 3` 给预算。取舍由后端决定，面板只展示。
+- Did: `AgentPanel` 加 `chapter` prop；`buildContext()` 读章纲/上一章并调 `contextAssemble`；请求改为 system（上下文）+ user（指令）；面板新增上下文清单（每块字数与理由、总用量）。
+- Evidence: 真窗口接假网关点发送 → 上下文 `instruction 17 字 / outline 244 字 / prev-tail 180 字`，合计 **441 / 3072 字**；步骤行 `write_prose → 章节/正文/第011章.md → 放行`；输出「写完了，第011章已落盘。」；盘上出现 `第011章.md`。截图 [panel-context-1280.png](assets/agent/panel-context-1280.png)。cargo 124、Vitest 16、build、gate 35 命令 todo=0。
+- Outcome: done。**未验证**：真网关下的同一流程（仍不可用）；上下文里的世界图/风格基线没纳入（面板只递章纲与前文）。
 ## 38. 真实 HTTP 往返：假网关 + 真 webview，跑通「模型自己决定调工具」
 
 - Saw: 之前所有 Agent 测试都用注入闭包替代网络，`llm::chat_raw` 与 `stream.rs` 的真实请求从未被验证——真实网关 192.168.30.34 连续多轮不可用。

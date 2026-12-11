@@ -1,19 +1,51 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { agentRunChat, toBookError, type AgentRunOutcome, type BookError, type LlmChatArgs } from "../lib/api";
+import { agentRunChat, contextAssemble, readManaged, toBookError, type AgentRunOutcome, type Assembled, type BookError, type LlmChatArgs } from "../lib/api";
 import { baseUrl, keyFor, llmSettings, maskedKey, setBaseUrl, setSessionKey } from "../stores/llm";
 
 /**
  * Agent 面板：唯一的界面职责是「把指令发出去、把增量显示出来、允许中断」。
  * 所有判定（能不能写、能写哪）都在后端；这里不做任何拦截。
  */
-const props = defineProps<{ bookId: string }>();
+const props = defineProps<{ bookId: string; chapter: number }>();
 const prompt = ref("");
 const output = ref("");
 const running = ref(false);
 const error = ref<BookError | null>(null);
 const outcome = ref<AgentRunOutcome | null>(null);
+const context = ref<Assembled | null>(null);
 let controller: AbortController | null = null;
+
+/** 章号 → 书内路径。缺文件是常态（新书没写章纲），读不到就跳过。 */
+function chapterRel(n: number): string {
+  return "章节/正文/第" + String(n).padStart(3, "0") + "章.md";
+}
+function outlineRel(n: number): string {
+  return "章节/章纲/第" + String(n).padStart(3, "0") + "章.md";
+}
+
+/**
+ * 组装上下文：优先级与预算都在后端，这里只决定递哪些材料。
+ * 装不下由后端整块跳过，面板不裁剪。
+ */
+async function buildContext(): Promise<string> {
+  const blocks = [
+    { id: "instruction", priority: 0, text: prompt.value.trim(), truncatable: false },
+  ];
+  const outline = await readManaged(props.bookId, outlineRel(props.chapter)).catch(() => null);
+  if (outline?.content.trim()) {
+    blocks.push({ id: "outline", priority: 1, text: outline.content, truncatable: false });
+  }
+  if (props.chapter > 1) {
+    const prev = await readManaged(props.bookId, chapterRel(props.chapter - 1)).catch(() => null);
+    if (prev?.content.trim()) {
+      blocks.push({ id: "prev-tail", priority: 2, text: prev.content, truncatable: true });
+    }
+  }
+  const assembled = await contextAssemble(blocks, llmSettings.maxTokens * 3);
+  context.value = assembled;
+  return assembled.text;
+}
 
 const hasKey = computed(() => keyFor(llmSettings.provider).trim().length > 0);
 
@@ -27,13 +59,17 @@ const verdict = computed(() => {
 const keyHint = computed(() => maskedKey(llmSettings.provider));
 const canSend = computed(() => !running.value && hasKey.value && prompt.value.trim().length > 0);
 
-function args(): LlmChatArgs {
+async function args(): Promise<LlmChatArgs> {
+  const assembled = await buildContext();
   return {
     provider: llmSettings.provider,
     baseUrl: baseUrl() || undefined,
     apiKey: keyFor(llmSettings.provider),
     model: llmSettings.model || "group/free",
-    messages: [{ role: "user", content: prompt.value.trim() }],
+    messages: [
+      { role: "system", content: "以下是这本书的上下文，写的时候以此为准：\n\n" + assembled },
+      { role: "user", content: prompt.value.trim() },
+    ],
     maxTokens: llmSettings.maxTokens,
     temperature: llmSettings.temperature,
     allowInsecure: true,
@@ -49,7 +85,7 @@ async function send(): Promise<void> {
   controller = new AbortController();
   try {
     // 进循环：模型决定调什么工具，网关裁决，落盘写回。面板只显示结果。
-    const result = await agentRunChat(props.bookId, args(), 6);
+    const result = await agentRunChat(props.bookId, await args(), 6);
     outcome.value = result;
     output.value = result.finalText || "（模型没有给出最终答复）";
   } catch (e) {
@@ -128,6 +164,16 @@ defineExpose({ send, stop });
     </div>
 
     <p v-if="error" class="agent-error">{{ error.code }} · {{ error.message }}</p>
+
+    <ul v-if="context" class="agent-context">
+      <li v-for="d in context.decisions" :key="d.id" :class="{ 'is-skip': !d.taken }">
+        <span class="agent-context-id">{{ d.id }}</span>
+        <span class="agent-context-note">{{ d.taken ? d.chars + " 字" : "跳过" }} · {{ d.reason }}</span>
+      </li>
+      <li class="agent-context-total">
+        上下文 {{ context.usedChars }} / {{ context.budget }} 字
+      </li>
+    </ul>
 
     <ol v-if="outcome && outcome.steps.length" class="agent-steps">
       <li v-for="(step, i) in outcome.steps" :key="i" :class="{ 'is-deny': !step.allowed }">
@@ -224,6 +270,36 @@ defineExpose({ send, stop });
   margin: 0;
   color: var(--danger, #d9534f);
   font-size: var(--fs-10);
+}
+
+.agent-context {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-10);
+  color: var(--fg-3);
+}
+
+.agent-context li {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.agent-context li.is-skip {
+  opacity: 0.55;
+}
+
+.agent-context-note {
+  text-align: right;
+}
+
+.agent-context-total {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+  color: var(--fg-2);
 }
 
 .agent-steps {
