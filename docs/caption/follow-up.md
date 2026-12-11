@@ -41,6 +41,13 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 37. 推送成功：77 个提交上到 origin
+
+- Saw: 从批 1 起 `git push` 一直失败（`github.com:443` 连接超时），本地积压 77 个提交。
+- Decided: 再试一次，不再改动历史（此前有过强推初始化的记录，这次只推 `main`）。
+- Did: `git push origin main`。
+- Evidence: `PUSH=0`；随后 `git fetch` 后 `ahead=0 behind=0`，`origin/main` 与本地同为 `c0495fc`，`git status -sb` 显示 `## main...origin/main` 无差异。
+- Outcome: done。**说明**：这是网络恢复，不是代码改动；此前的 77 个提交现在都在 `https://github.com/morning-start/noval-studio`。
 ## 36. 快照膨胀后的性能（补上一轮的缺口）
 
 - Saw: 上一轮性能测试只测了纯正文；我明确记了「版本快照增长后的成本没测」。同一章改 200 次会生成 200 个快照文件，这才是真实书稿的样子。
