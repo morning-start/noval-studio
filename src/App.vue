@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { agentDecide, agentRun, appendAudit, bookActive, contextAssemble, llmChat, llmStream, type AgentTool, type LlmChatArgs, type LlmChatResult, type ToolDecision } from "./lib/api";
+import { hydrateConfig } from "./stores/llm";
 import { agentLabel, recordOutcome, resetAgentRuntime } from "./stores/agentRuntime";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import ShelfView from "./views/ShelfView.vue";
@@ -10,6 +11,7 @@ import WritingView from "./views/WritingView.vue";
 import ChapterView from "./views/ChapterView.vue";
 import SearchPalette from "./views/SearchPalette.vue";
 import AgentPanel from "./views/AgentPanel.vue";
+import SettingsView from "./views/SettingsView.vue";
 import { useOverviewStore } from "./stores/overview";
 import {
   appBoot,
@@ -38,6 +40,8 @@ const appWindow = getCurrentWindow();
 const store = useOverviewStore();
 const view = ref<"shelf" | "overview" | "writing" | "chapter">("shelf");
 const agentOpen = ref(false);
+const settingsOpen = ref(false);
+const configWarning = ref<string | null>(null);
 const creating = ref(false);
 const createError = ref<BookError | null>(null);
 const searchOpen = ref(false);
@@ -66,6 +70,12 @@ onBeforeUnmount(() => {
 
 onMounted(async () => {
   window.addEventListener("keydown", onGlobalKey);
+  // 配置在启动时读一次：读坏了后端会给默认值，这里只把原因留给界面。
+  try {
+    configWarning.value = await hydrateConfig();
+  } catch {
+    configWarning.value = "配置读取失败，暂用默认值";
+  }
   // Agent 网关的唯一运行时入口：调试台与后续 worker 都从这里进来。
   (window as unknown as Record<string, unknown>).__novalAgentTool = runAgentTool;
   (window as unknown as Record<string, unknown>).__novalContext = contextAssemble;
@@ -313,11 +323,13 @@ function toggleTheme(): void {
         <button class="icon-btn" type="button" title="切换主题" @click="toggleTheme">
           <svg class="i"><use href="/icons.svg#i-moon" /></svg>
         </button>
-        <button class="icon-btn" type="button" title="设置（批 8 接入）" disabled>
+        <button class="icon-btn" type="button" title="设置" aria-label="设置" @click="settingsOpen = true">
           <svg class="i"><use href="/icons.svg#i-settings" /></svg>
         </button>
       </div>
     </header>
+
+    <p v-if="configWarning" class="config-warning">{{ configWarning }}（已在设置里用默认值继续）</p>
 
     <nav class="rail" aria-label="模块">
       <button class="rail-item" :class="{ 'is-on': view === 'shelf' }" type="button" :aria-current="view === 'shelf' ? 'page' : undefined" aria-label="书架" title="书架" @click="view = 'shelf'">
@@ -346,7 +358,7 @@ function toggleTheme(): void {
         <svg class="i"><use href="/icons.svg#i-flow" /></svg>
       </button>
       <div class="rail-spacer"></div>
-      <button class="rail-item" type="button" aria-label="设置" title="设置（批 8 接入）" disabled>
+      <button class="rail-item" type="button" aria-label="设置" title="设置" @click="settingsOpen = true">
         <svg class="i"><use href="/icons.svg#i-settings" /></svg>
       </button>
     </nav>
@@ -388,6 +400,7 @@ function toggleTheme(): void {
       @saved="store.load()"
     />
     <AgentPanel v-if="agentOpen && active" :book-id="active.id" :chapter="chapterNo" class="agent-slot" />
+    <SettingsView v-if="settingsOpen" @close="settingsOpen = false" />
     <ChapterView
       v-else-if="view === 'chapter' && active"
       :book-id="active.id"
@@ -418,6 +431,16 @@ function toggleTheme(): void {
 .app { grid-template-columns: var(--w-rail) auto minmax(0, 1fr) auto; }
 
 .agent-slot { min-width: 0; }
+
+.config-warning {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-deep);
+  color: var(--muted);
+  font-size: var(--fs-11);
+}
 
 /* 面板打开时给主区留出位置，避免被浮层盖住内容。 */
 .app.is-agent-open .main { padding-right: 360px; }

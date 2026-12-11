@@ -36,6 +36,22 @@ export function toBookError(error: unknown): BookError {
 }
 
 /** 启动：确定书架根、扫描、返回活动书（重启后为空）。 */
+export type AppConfig = {
+  provider: string;
+  gateway: string;
+  model: string;
+  maxTokens: number;
+  temperature: number;
+};
+
+export function configLoad(): Promise<{ config: AppConfig; warning: string | null }> {
+  return invoke<{ config: AppConfig; warning: string | null }>("config_load");
+}
+
+export function configSave(config: AppConfig): Promise<void> {
+  return invoke<void>("config_save", { config });
+}
+
 export function appBoot(shelfRoot?: string): Promise<BootInfo> {
   return invoke<BootInfo>("app_boot", shelfRoot ? { shelfRoot } : {});
 }

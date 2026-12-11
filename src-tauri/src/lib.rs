@@ -49,6 +49,8 @@ pub fn run() {
             commands::pack_import,
             commands::pack_inspect,
             commands::book_active,
+            commands::config_load,
+            commands::config_save,
             commands::append_audit,
             commands::gate_save,
             commands::phase_state,

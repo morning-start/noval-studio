@@ -24,7 +24,8 @@ pub struct AppConfig {
     pub gateway: String,
     pub model: String,
     pub max_tokens: u32,
-    pub temperature: f32,
+    /// 用 f64：f32 会在 JSON 里漏出 0.699999988 这种尾巴。
+    pub temperature: f64,
 }
 
 impl Default for AppConfig {

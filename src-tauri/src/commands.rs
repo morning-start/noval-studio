@@ -97,6 +97,18 @@ pub fn pack_inspect(path: String) -> Result<PackInfo, BookError> {
     pack::inspect(std::path::Path::new(&path))
 }
 
+/// 读用户配置：永远返回一份可用配置，读不出来时带一句原因。
+#[tauri::command]
+pub fn config_load() -> serde_json::Value {
+    let (config, warning) = crate::config::load(&crate::config::default_path());
+    serde_json::json!({ "config": config, "warning": warning })
+}
+
+/// 存用户配置：只写非密钥字段（模块层面也保证没有 apiKey）。
+#[tauri::command]
+pub fn config_save(config: crate::config::AppConfig) -> Result<(), BookError> {
+    crate::config::save(&crate::config::default_path(), &config)
+}
 #[tauri::command]
 pub fn book_active(state: State<'_, AppState>) -> Option<ActiveInfo> {
     state.active()

@@ -1,4 +1,5 @@
 import { reactive } from "vue";
+import { configLoad, configSave, type AppConfig } from "../lib/api";
 export type ProviderId = "openai" | "response" | "anthropic";
 
 /**
@@ -54,4 +55,37 @@ export function maskedKey(provider: ProviderId): string {
 
 export function setSessionKey(key: string): void {
   llmSettings.sessionKey = key.trim();
+}
+
+/** 落盘字段：只有非密钥项。密钥永远不在这里。 */
+export function collectConfig(): AppConfig {
+  return {
+    provider: llmSettings.provider,
+    gateway: llmEndpoint.baseUrl,
+    model: llmSettings.model,
+    maxTokens: llmSettings.maxTokens,
+    temperature: llmSettings.temperature,
+  };
+}
+
+/** 把读回来的配置灌进内存；返回那句「读不出来」的原因（有就要显示）。 */
+export function applyConfig(config: AppConfig): void {
+  if (config.provider === "openai" || config.provider === "response" || config.provider === "anthropic") {
+    llmSettings.provider = config.provider;
+  }
+  llmSettings.model = config.model;
+  llmSettings.maxTokens = config.maxTokens;
+  llmSettings.temperature = config.temperature;
+  setBaseUrl(config.gateway);
+}
+
+/** 启动时调用：配置坏了也要能用（后端已经给了默认值）。 */
+export async function hydrateConfig(): Promise<string | null> {
+  const { config, warning } = await configLoad();
+  applyConfig(config);
+  return warning;
+}
+
+export async function persistConfig(config: AppConfig = collectConfig()): Promise<void> {
+  await configSave(config);
 }

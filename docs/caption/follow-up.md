@@ -16,12 +16,19 @@
 
 - [x] 1. 批 A：单章页审读报告表单（结论 / 范围 / revisions 默认当前版本），提交仍走 review_parse + review_save | 验收：真窗口提交后报告落盘且绑当前 revision；非法输入不落盘、不改正文
 - [x] 2. 批 B1：用户级配置模块（AppConfig + load/save 原子写，非密钥字段）+ 3 条测试 | 验收：cargo 新增用例；缺文件/坏 JSON/覆盖写三种情况 | 说明：命令与 UI 调用放 B2，否则接线门禁立刻红（命令无 invoke）
-- [ ] 3. 批 B2：设置页接线 + 顶栏入口解除 disabled | deps: 2 | 验收：真窗口改网关→重启仍在；未配密钥时面板发送禁用
+- [x] 3. 批 B2：设置页接线 + 顶栏入口解除 disabled | deps: 2 | 验收：真窗口改网关→重启仍在；未配密钥时面板发送禁用
 - [ ] 4. 批 C：Agent 端到端验收 + 切书取消界面观察 | deps: 3 | 验收：真网关可用则写章成功可读回；不可用则记 unverified；取消被界面观察到
 - [ ] 5. 批 D：封闭集「批注状态」不再声明无实现条目 | 验收：bun run gate 绿 + 封闭集测试断言
 - [~] 6. 7d OS 账户级隔离：需管理员建低权账户/AppContainer（`net session` 非 0）
 
 ## Entries
+## 45. 批 B2：设置页 + 配置读写命令（人真的能改）
+
+- Saw: B1 只有模块；要让配置真的被用上，得加命令和界面。但接线门禁要求每个命令都有 UI 调用，所以命令必须和设置页同批进来。
+- Decided: `config_load` 返回「配置 + 读不出来原因」，`config_save` 只写非密钥字段；设置页只改协议/网关/模型/上限/温度，密钥仍只在内存或环境变量。启动时读一次配置灌进 store。
+- Did: 命令 2 个 + 注册；`SettingsView.vue`（新）；`App.vue` 两处「设置」按钮解除 disabled、挂弹窗、启动 `hydrateConfig`、读配置失败时顶部提示条；`stores/llm.ts` 加 `collectConfig/applyConfig/hydrateConfig/persistConfig`。
+- Evidence: 真窗口改 `gateway=http://127.0.0.1:18080/v1 / model=mock-model / maxTokens=2048 / temperature=0.3` → 保存 → `%APPDATA%\Noval Studio\config.json` 内容就是这四项且**没有 apiKey 字段**；**杀掉进程重启**后打开设置，四项仍是改后的值（持久化成立）。截图 `docs/caption/assets/settings/dialog-1280.png`。门禁：cargo **129**、Vitest 16、build、gate **37 命令/37 调用 todo=0**。
+- Outcome: done。真窗口揪出两个自造 bug：① 保存时 `persistConfig()` 读的是 store 旧值而不是表单 draft，写盘还是默认值——改成传 draft；② `temperature: f32` 在 JSON 里漏出 `0.699999988`，换成 `f64`。另记：改了 `.vue` 后没重载页面时，打开的旧弹窗仍是旧组件代码，第一次「保存没生效」其实是 HMR 假象。
 ## 44. 批 B1：用户级配置模块（不存密钥）
 
 - Saw: 网关地址与模型只在内存（`llm.ts:36`），每次启动重填；旧设计说配置落 `%APPDATA%`，现行代码根本没有这条路。
