@@ -23,6 +23,21 @@
 - [~] 7. 7d OS 账户级隔离：需管理员建低权账户/AppContainer（`net session` 非 0）
 
 ## Entries
+## 49. 关闭本轮目标：逐条对照验收
+
+- Saw: 设计 03 的五个批次与 C 批发现的两个问题都已落地并推送（`ahead=0`），Plan 只剩 7d 一条被外部条件阻塞。
+- Decided: 关闭前重跑全部门禁，按 head 里的五条 Criteria 逐条对证据，而不是看「做过」的印象。
+- Did: 只做验证与回填，不改代码。
+- Evidence:
+  - A：`5e38d79` — 真窗口提交后 `审读/报告.json` 绑当前 revision；贴 `{oops` 保存禁用且文件哈希不变。
+  - B1：`8676a92` — `config::` 3 条（缺文件/坏 JSON/覆盖写，且文件无 apiKey）。
+  - B2：`1a2a9eb` — 保存→杀进程重启→值仍在；命令 37→38 且 todo=0。
+  - C：`57b332c` — 时间线切书 1518ms、8.6s 显示「切书已取消」；**真网关整轮不可用，写章只用假网关（unverified）**。
+  - D：`d465c9c` — 删无实现声明；注入 `ANNOTATION_STATES` 测试立刻红。
+  - 追加：`778a34e` 中断真实生效（1.8s 点击 → 8.9s 已中断、0 步、无新文件）。
+  - 门禁（本轮重跑）：cargo **132 passed**、Vitest 16、build 通过、gate **38 命令/38 调用 todo=0**；`git status` 干净，`ahead=0`。
+- Outcome: done。**保留未验证**：真模型端到端；审读表单 fail 分支与多 revision 输入；真实完整书稿性能。**仍阻塞**：7d OS 账户级隔离（需管理员）。
+- Gate: cargo test；bun run test；bun run build；bun run gate；真窗口 CDP/文件哈希。
 ## 48. 「中断」按钮原来只改前端状态——现在真的停
 
 - Saw: 面板的「中断」只调用 `controller.abort()`，而 Tauri 的 invoke 根本不受 AbortController 影响；后端继续跑完、继续落盘。按钮写着中断，实际什么都没中断。
