@@ -106,6 +106,11 @@ pub fn tool_of(name: &str) -> Option<Tool> {
     })
 }
 
+/// 这两个码都表示「这次运行所属的书已经不是活动书了」。
+fn is_book_switch_error(code: &str) -> bool {
+    code == "E_SWITCHING" || code == "E_NOT_ACTIVE_BOOK"
+}
+
 /// 从「错误码：原因」里取出错误码；认不出来就归为 E_IO。
 pub fn error_code_of(message: &str) -> String {
     let head = message.split(['：', ':']).next().unwrap_or("").trim();
@@ -205,13 +210,15 @@ pub fn run<E: AgentEnv>(env: &mut E, limits: Limits) -> Result<RunOutcome, Strin
                 }
                 Err(err) => {
                     // 书被切走：继续跑只会对一本用户已经离开的书说话，立刻停。
-                    if error_code_of(&err) == "E_SWITCHING" {
+                    // 两种码都算：切到别的书写时 active.id 先不匹配（E_NOT_ACTIVE_BOOK），
+                    // 切回同一本或并发切换时靠 epoch 不匹配（E_SWITCHING）。
+                    if is_book_switch_error(&error_code_of(&err)) {
                         steps.push(StepLog {
                             round: rounds,
                             tool: call.name.clone(),
                             path,
                             allowed: true,
-                            code: Some("E_SWITCHING".into()),
+                            code: Some(error_code_of(&err)),
                             message: Some(err.clone()),
                             revision: None,
                         });
@@ -402,6 +409,43 @@ mod tests {
         assert_eq!(out.stop, StopReason::Cancelled);
         assert_eq!(out.steps[0].code.as_deref(), Some("E_SWITCHING"));
         assert_eq!(env.calls, 1, "切书后不得再向模型发请求");
+    }
+
+    #[test]
+    fn switching_to_another_book_also_cancels() {
+        // 切到别的书时 write_active 先判 active.id，返回 E_NOT_ACTIVE_BOOK——
+        // 这同样是「书被切走」，不能当成普通失败继续跑。
+        struct Env {
+            calls: u32,
+        }
+        impl AgentEnv for Env {
+            fn specs(&self) -> Vec<ToolSpec> {
+                Vec::new()
+            }
+            fn call(&mut self, _h: &mut Vec<serde_json::Value>, _t: &[ToolSpec]) -> Result<ToolTurn, String> {
+                self.calls += 1;
+                Ok(ToolTurn {
+                    text: String::new(),
+                    calls: vec![ToolCall {
+                        id: format!("c{}", self.calls),
+                        name: "write_prose".into(),
+                        arguments: json!({ "rel": "章节/正文/第001章.md" }),
+                    }],
+                    finished: true,
+                })
+            }
+            fn apply(&mut self, _c: &ToolCall) -> Result<Applied, String> {
+                Err("E_NOT_ACTIVE_BOOK：活动书是 B，不是 A".into())
+            }
+            fn push_assistant(&mut self, _t: &ToolTurn) {}
+            fn push_tool_result(&mut self, _c: &ToolCall, _o: &str) {}
+        }
+
+        let mut env = Env { calls: 0 };
+        let out = run(&mut env, Limits::default()).unwrap();
+        assert_eq!(out.stop, StopReason::Cancelled);
+        assert_eq!(out.steps[0].code.as_deref(), Some("E_NOT_ACTIVE_BOOK"));
+        assert_eq!(env.calls, 1, "换书后不得再请求模型");
     }
 
     #[test]

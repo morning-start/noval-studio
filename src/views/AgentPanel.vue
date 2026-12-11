@@ -50,6 +50,21 @@ async function buildContext(): Promise<string> {
 const hasKey = computed(() => keyFor(llmSettings.provider).trim().length > 0);
 
 /** 面板只展示「本轮运行是否成功」；判定与结果都来自后端返回。 */
+/** 一处定义，两处显示：状态栏和摘要都用它，避免一个说取消一个说上限。 */
+const stopLabel = computed(() => {
+  if (!outcome.value) return "";
+  switch (outcome.value.stop) {
+    case "finished":
+      return "完成";
+    case "rejected":
+      return "被拒";
+    case "cancelled":
+      return "已取消";
+    default:
+      return "到达上限";
+  }
+});
+
 const verdict = computed(() => {
   if (!outcome.value) return "";
   const failed = outcome.value.steps.filter((step) => step.code).length;
@@ -176,7 +191,7 @@ defineExpose({ send, stop });
       </button>
       <button class="btn btn-ghost" type="button" :disabled="!running" @click="stop">中断</button>
       <span v-if="outcome" class="agent-meta">
-        {{ outcome.stop === "finished" ? "完成" : outcome.stop === "rejected" ? "被拒" : "到达上限" }} ·
+        {{ stopLabel }} ·
         {{ outcome.rounds }} 轮 · {{ outcome.toolCalls }} 次调用
       </span>
     </div>

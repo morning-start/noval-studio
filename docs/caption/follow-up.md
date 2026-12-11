@@ -17,11 +17,18 @@
 - [x] 1. 批 A：单章页审读报告表单（结论 / 范围 / revisions 默认当前版本），提交仍走 review_parse + review_save | 验收：真窗口提交后报告落盘且绑当前 revision；非法输入不落盘、不改正文
 - [x] 2. 批 B1：用户级配置模块（AppConfig + load/save 原子写，非密钥字段）+ 3 条测试 | 验收：cargo 新增用例；缺文件/坏 JSON/覆盖写三种情况 | 说明：命令与 UI 调用放 B2，否则接线门禁立刻红（命令无 invoke）
 - [x] 3. 批 B2：设置页接线 + 顶栏入口解除 disabled | deps: 2 | 验收：真窗口改网关→重启仍在；未配密钥时面板发送禁用
-- [ ] 4. 批 C：Agent 端到端验收 + 切书取消界面观察 | deps: 3 | 验收：真网关可用则写章成功可读回；不可用则记 unverified；取消被界面观察到
+- [x] 4. 批 C：Agent 端到端验收 + 切书取消界面观察 | deps: 3 | 验收：真网关可用则写章成功可读回；不可用则记 unverified；取消被界面观察到
 - [ ] 5. 批 D：封闭集「批注状态」不再声明无实现条目 | 验收：bun run gate 绿 + 封闭集测试断言
 - [~] 6. 7d OS 账户级隔离：需管理员建低权账户/AppContainer（`net session` 非 0）
 
 ## Entries
+## 46. 批 C：切书取消的界面证据，以及它暴露的「同步命令冻结界面」
+
+- Saw: 之前两次想观察「切书已取消」都失败——界面一直显示「放行」。加上 8 秒延迟的假网关后做时间线采样，发现切书命令在 t=8.0s 才执行，而 Agent 的第一轮响应也是 8s：**整个窗口被同步命令挡住了**。
+- Decided: 根因不是取消逻辑，而是 `agent_run_chat` 是 `pub fn`（同步命令跑在窗口线程）。改成 `async fn` + `spawn_blocking`；同时把「换书」的两种错误码都当取消（切到别的书先返回 `E_NOT_ACTIVE_BOOK`，同书并发才走 `E_SWITCHING`）。
+- Did: `commands.rs` 的 `agent_run_chat` 改 async + `tauri::async_runtime::spawn_blocking` + `Manager::state`；`agent_loop` 加 `is_book_switch_error`（两种码），取消步记录**真实**错误码而非硬编码 `E_SWITCHING`；新增单测 `switching_to_another_book_also_cancels`；面板状态与摘要共用一个 `stopLabel`（之前一个说「已取消」一个说「到达上限」）。
+- Evidence: 时间线采样（8s 延迟假网关）：切书发生在 **t=1518ms**（修复前是 8027ms，界面就是卡住），运行中一直显示「运行中…」，**t=8596ms** 变为 **「切书已取消 · 1 步失败」**，步骤行 `write_prose … 失败:E_NOT_ACTIVE_BOOK`，此后稳定不变。截图 `docs/caption/assets/agent/cancelled-1280.png`。cargo **130 passed**、Vitest 16、build、gate todo=0。
+- Outcome: done（取消 UI 证据 + 堵塞修复）。**未验证**：真网关端到端——`192.168.30.34:3425` 本轮仍不可用，写章只用假网关验过；「运行中点中断」只改前端状态，后端不停（这点也要记下来，别当成已实现）。
 ## 45. 批 B2：设置页 + 配置读写命令（人真的能改）
 
 - Saw: B1 只有模块；要让配置真的被用上，得加命令和界面。但接线门禁要求每个命令都有 UI 调用，所以命令必须和设置页同批进来。

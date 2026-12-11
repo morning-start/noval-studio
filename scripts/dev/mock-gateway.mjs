@@ -113,8 +113,10 @@ const server = http.createServer((req, res) => {
     const streaming = body.stream === true;
     callCount += 1;
 
-    // 带工具且是奇数次调用：给一个 tool_call；否则给收尾文本。
-    const round = hasTools && callCount % 2 === 1 ? toolCallRound() : textRound();
+    // 判定用「请求里有没有我们的回灌摘要」，而不是全局调用次数——
+    // 次数会被探针/重试打乱，导致同一个测试时而给 tool_call 时而给文本。
+    const isFollowUp = raw.includes("到目前为止的执行结果");
+    const round = hasTools && !isFollowUp ? toolCallRound() : textRound();
     const finish = () => {
       if (streaming) return sse(res, round);
       return json(res, 200, round);

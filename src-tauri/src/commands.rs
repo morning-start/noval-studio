@@ -9,7 +9,7 @@ use crate::search::SearchHit;
 use crate::pack::{self, PackInfo};
 use crate::shelf::{ActiveInfo, AppState, AuditOutcome, BootInfo, ReadOutcome, ShelfBook, WriteOutcome};
 use crate::state::Overview;
-use tauri::State;
+use tauri::{Manager, State};
 
 #[tauri::command]
 pub fn app_boot(
@@ -259,23 +259,30 @@ pub fn readiness_finalize(
 /// 跑一次 Agent 循环：脚本化轮次（真实模型接线由 llm 层负责）。
 /// 返回每一步的裁决与落盘结果，便于界面与复盘。
 /// 真实模型驱动：给定 chat 配置，跑完整循环（模型 → 工具 → 裁决 → 落盘 → 观察）。
+/// 一次 Agent 运行可能要几十秒。**必须是 async + spawn_blocking**：
+/// 同步命令跑在窗口线程上，会把整个界面卡住——用户点不了切书，取消也就永远触发不了。
 #[tauri::command]
-pub fn agent_run_chat(
-    state: State<'_, AppState>,
+pub async fn agent_run_chat(
+    app: tauri::AppHandle,
     book_id: String,
     chat: crate::llm::ChatArgs,
     max_rounds: Option<u32>,
 ) -> Result<crate::agent_loop::RunOutcome, BookError> {
-    let active = state
-        .active()
-        .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
-    let mut env = crate::agent_env::BookEnv::new(&state, book_id, active.epoch, Vec::new());
-    env.chat = Some(chat);
-    let limits = crate::agent_loop::Limits {
-        max_rounds: max_rounds.unwrap_or(6),
-        max_tool_calls: 16,
-    };
-    crate::agent_loop::run(&mut env, limits).map_err(|e| BookError::new("E_IO", e))
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let active = state
+            .active()
+            .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        let mut env = crate::agent_env::BookEnv::new(&state, book_id, active.epoch, Vec::new());
+        env.chat = Some(chat);
+        let limits = crate::agent_loop::Limits {
+            max_rounds: max_rounds.unwrap_or(6),
+            max_tool_calls: 16,
+        };
+        crate::agent_loop::run(&mut env, limits).map_err(|e| BookError::new("E_IO", e))
+    })
+    .await
+    .map_err(|e| BookError::new("E_IO", format!("运行线程失败：{e}")))?
 }
 
 #[tauri::command]
