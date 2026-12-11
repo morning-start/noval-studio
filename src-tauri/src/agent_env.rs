@@ -71,6 +71,10 @@ impl<'a> BookEnv<'a> {
 }
 
 impl<'a> AgentEnv for BookEnv<'a> {
+    fn cancelled(&self) -> bool {
+        self.state.is_cancelled()
+    }
+
     fn specs(&self) -> Vec<ToolSpec> {
         specs()
     }

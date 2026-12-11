@@ -78,6 +78,9 @@ struct Inner {
 
 pub struct AppState {
     inner: Mutex<Inner>,
+    /// 用户按下「中断」：Agent 循环在轮次之间检查它。
+    /// 放在 AppState 而不是 store：它属于「这次运行」，不属于书。
+    cancel: std::sync::atomic::AtomicBool,
 }
 
 fn io_error(e: std::io::Error) -> BookError {
@@ -99,6 +102,20 @@ pub fn default_shelf_root() -> PathBuf {
 }
 
 impl AppState {
+    /// 请求中断当前运行。幂等；下一次运行开始时会清掉。
+    pub fn request_cancel(&self) {
+        self.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// 读并清空：运行开始时调用，避免上一次的中断影响这一次。
+    pub fn take_cancel(&self) -> bool {
+        self.cancel.swap(false, std::sync::atomic::Ordering::SeqCst)
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.cancel.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
     pub fn new() -> Self {
         Self {
             inner: Mutex::new(Inner {
@@ -107,6 +124,7 @@ impl AppState {
                 epoch: 0,
                 switching: false,
             }),
+            cancel: std::sync::atomic::AtomicBool::new(false),
         }
     }
 

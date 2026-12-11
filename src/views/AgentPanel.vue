@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { agentRunChat, contextAssemble, readManaged, toBookError, type AgentRunOutcome, type Assembled, type BookError, type LlmChatArgs } from "../lib/api";
+import { agentCancel, agentRunChat, contextAssemble, readManaged, toBookError, type AgentRunOutcome, type Assembled, type BookError, type LlmChatArgs } from "../lib/api";
 import { baseUrl, keyFor, llmSettings, maskedKey, setBaseUrl, setSessionKey } from "../stores/llm";
 
 /**
@@ -14,7 +14,8 @@ const running = ref(false);
 const error = ref<BookError | null>(null);
 const outcome = ref<AgentRunOutcome | null>(null);
 const context = ref<Assembled | null>(null);
-let controller: AbortController | null = null;
+// 已发出中断、等待后端停下。
+const stopping = ref(false);
 
 /** 章号 → 书内路径。缺文件是常态（新书没写章纲），读不到就跳过。 */
 function chapterRel(n: number): string {
@@ -60,6 +61,8 @@ const stopLabel = computed(() => {
       return "被拒";
     case "cancelled":
       return "已取消";
+    case "interrupted":
+      return "已中断";
     default:
       return "到达上限";
   }
@@ -75,7 +78,9 @@ const verdict = computed(() => {
         ? "被网关拒绝"
         : outcome.value.stop === "cancelled"
           ? "切书已取消"
-          : "到达上限";
+          : outcome.value.stop === "interrupted"
+            ? "已中断"
+            : "到达上限";
   // 模型说完话不等于写成功：有失败步骤必须并排说出来。
   return failed > 0 ? base + " · " + failed + " 步失败" : base;
 });
@@ -105,7 +110,6 @@ async function send(): Promise<void> {
   error.value = null;
   output.value = "";
   outcome.value = null;
-  controller = new AbortController();
   try {
     // 进循环：模型决定调什么工具，网关裁决，落盘写回。面板只显示结果。
     const result = await agentRunChat(props.bookId, await args(), 6);
@@ -115,7 +119,6 @@ async function send(): Promise<void> {
     error.value = toBookError(e);
   } finally {
     running.value = false;
-    controller = null;
   }
 }
 
@@ -129,9 +132,16 @@ function stepLabel(step: AgentRunOutcome["steps"][number]): string {
   return "放行";
 }
 
-function stop(): void {
-  controller?.abort();
-  running.value = false;
+/** 中断：交给后端标志位，循环在下一轮之间停下。
+ *  这里不把 running 置 false —— 运行还没真的结束，界面不该先说结束。 */
+async function stop(): Promise<void> {
+  if (!running.value || stopping.value) return;
+  stopping.value = true;
+  try {
+    await agentCancel();
+  } finally {
+    stopping.value = false;
+  }
 }
 
 function onKeydown(event: KeyboardEvent): void {

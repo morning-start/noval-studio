@@ -49,6 +49,7 @@ pub fn run() {
             commands::pack_import,
             commands::pack_inspect,
             commands::book_active,
+            commands::agent_cancel,
             commands::config_load,
             commands::config_save,
             commands::append_audit,

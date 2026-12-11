@@ -47,6 +47,8 @@ pub struct StepLog {
 pub enum StopReason {
     /// 模型不再调工具，给出了最终答复
     Finished,
+    /// 作者按了「中断」：轮次之间停下
+    Interrupted,
     /// 被网关拒绝
     Rejected,
     /// 到达轮次或调用次数上限
@@ -74,6 +76,10 @@ pub struct Applied {
 
 /// 由调用方实现：与模型说话、执行工具、记录历史。
 pub trait AgentEnv {
+    /// 作者是否按了「中断」。默认不中断，脚本化环境不用管。
+    fn cancelled(&self) -> bool {
+        false
+    }
     fn specs(&self) -> Vec<ToolSpec>;
     /// 发一轮请求，返回模型这一轮说了什么、要调什么。
     fn call(&mut self, history: &mut Vec<serde_json::Value>, tools: &[ToolSpec]) -> Result<ToolTurn, String>;
@@ -140,11 +146,19 @@ pub fn run<E: AgentEnv>(env: &mut E, limits: Limits) -> Result<RunOutcome, Strin
     let mut final_text = String::new();
 
     loop {
+        // 中断在轮次之间生效：一轮请求已经在路上，就让它回来再停。
+        if env.cancelled() {
+            return Ok(RunOutcome { stop: StopReason::Interrupted, rounds, tool_calls: calls_done, final_text, steps });
+        }
         if rounds >= limits.max_rounds {
             return Ok(RunOutcome { stop: StopReason::Limit, rounds, tool_calls: calls_done, final_text, steps });
         }
         rounds += 1;
         let turn = env.call(&mut history, &specs)?;
+        // 模型刚回来的这一轮也要看一眼：中断后不再落盘。
+        if env.cancelled() {
+            return Ok(RunOutcome { stop: StopReason::Interrupted, rounds, tool_calls: calls_done, final_text, steps });
+        }
         if !turn.text.is_empty() {
             final_text = turn.text.clone();
         }
@@ -409,6 +423,76 @@ mod tests {
         assert_eq!(out.stop, StopReason::Cancelled);
         assert_eq!(out.steps[0].code.as_deref(), Some("E_SWITCHING"));
         assert_eq!(env.calls, 1, "切书后不得再向模型发请求");
+    }
+
+    #[test]
+    fn interruption_is_checked_between_rounds() {
+        struct Env {
+            stop: bool,
+            calls: u32,
+        }
+        impl AgentEnv for Env {
+            fn cancelled(&self) -> bool {
+                self.stop
+            }
+            fn specs(&self) -> Vec<ToolSpec> {
+                Vec::new()
+            }
+            fn call(&mut self, _h: &mut Vec<serde_json::Value>, _t: &[ToolSpec]) -> Result<ToolTurn, String> {
+                self.calls += 1;
+                Ok(ToolTurn { text: "半句".into(), calls: Vec::new(), finished: true })
+            }
+            fn apply(&mut self, _c: &ToolCall) -> Result<Applied, String> {
+                unreachable!("没有工具调用就到不了这里")
+            }
+            fn push_assistant(&mut self, _t: &ToolTurn) {}
+            fn push_tool_result(&mut self, _c: &ToolCall, _o: &str) {}
+        }
+
+        // 一开始就按过中断：不该发任何一次模型请求。
+        let mut env = Env { stop: true, calls: 0 };
+        let out = run(&mut env, Limits::default()).unwrap();
+        assert_eq!(out.stop, StopReason::Interrupted);
+        assert_eq!(env.calls, 0, "已中断就不该再发请求");
+        assert_eq!(out.rounds, 0);
+    }
+
+    #[test]
+    fn interruption_after_the_model_returns_does_not_write() {
+        // 请求在途时按下中断：模型回来了也不能落盘。
+        struct Env {
+            calls: u32,
+        }
+        impl AgentEnv for Env {
+            fn cancelled(&self) -> bool {
+                self.calls > 0
+            }
+            fn specs(&self) -> Vec<ToolSpec> {
+                Vec::new()
+            }
+            fn call(&mut self, _h: &mut Vec<serde_json::Value>, _t: &[ToolSpec]) -> Result<ToolTurn, String> {
+                self.calls += 1;
+                Ok(ToolTurn {
+                    text: String::new(),
+                    calls: vec![ToolCall {
+                        id: "c1".into(),
+                        name: "write_prose".into(),
+                        arguments: json!({ "rel": "章节/正文/第001章.md" }),
+                    }],
+                    finished: true,
+                })
+            }
+            fn apply(&mut self, _c: &ToolCall) -> Result<Applied, String> {
+                panic!("中断后不该落盘");
+            }
+            fn push_assistant(&mut self, _t: &ToolTurn) {}
+            fn push_tool_result(&mut self, _c: &ToolCall, _o: &str) {}
+        }
+
+        let mut env = Env { calls: 0 };
+        let out = run(&mut env, Limits::default()).unwrap();
+        assert_eq!(out.stop, StopReason::Interrupted);
+        assert!(out.steps.is_empty(), "中断后不得产生任何一步");
     }
 
     #[test]

@@ -19,9 +19,17 @@
 - [x] 3. 批 B2：设置页接线 + 顶栏入口解除 disabled | deps: 2 | 验收：真窗口改网关→重启仍在；未配密钥时面板发送禁用
 - [x] 4. 批 C：Agent 端到端验收 + 切书取消界面观察 | deps: 3 | 验收：真网关可用则写章成功可读回；不可用则记 unverified；取消被界面观察到
 - [x] 5. 批 D：封闭集「批注状态」不再声明无实现条目 | 验收：bun run gate 绿 + 封闭集测试断言
-- [~] 6. 7d OS 账户级隔离：需管理员建低权账户/AppContainer（`net session` 非 0）
+- [x] 6. 中断真实生效：agent_cancel + 轮次间检查，中断后不落盘（entry 48）
+- [~] 7. 7d OS 账户级隔离：需管理员建低权账户/AppContainer（`net session` 非 0）
 
 ## Entries
+## 48. 「中断」按钮原来只改前端状态——现在真的停
+
+- Saw: 面板的「中断」只调用 `controller.abort()`，而 Tauri 的 invoke 根本不受 AbortController 影响；后端继续跑完、继续落盘。按钮写着中断，实际什么都没中断。
+- Decided: 取消做成**协作式**：`AppState` 存一个 `AtomicBool`，命令 `agent_cancel` 置位；循环在两处检查——轮次开始时、以及模型响应回来之后、落盘之前。绝不强杀线程（会留半份文件）。
+- Did: `shelf.rs` 加 `request_cancel/take_cancel/is_cancelled`；`agent_loop` 加 `StopReason::Interrupted` 与 `AgentEnv::cancelled`，在 `env.call` 之后加一次检查（中断后**不再落盘**）；`agent_env` 的 BookEnv 转发；命令 `agent_cancel`；面板 `stop()` 改成调后端并禁用重复点击；状态与摘要显示「已中断」。
+- Evidence: 单测两条——「一开始就中断 → 一次请求都不发、rounds=0」「响应回来后才中断 → `apply` 不被调用、steps 为空」；真窗口（8s 延迟假网关）：t=1.8s 点中断，界面保持「运行中…」到 t=8.9s 变成 **「已中断」**、**0 步**，`章节/正文/` 仍是第001/002章，**没有新文件**。截图 `docs/caption/assets/agent/interrupted-1280.png`。cargo **132 passed**、Vitest 16、build、gate todo=0。
+- Outcome: done。**边界写清楚**：中断在「轮次之间」生效——已经在路上的那次模型请求会跑完，只是它的结果不再落盘；所以最长要等一次请求的时长（本例 8s）。要更快就得取消在途 HTTP，本轮不做。
 ## 47. 批 D：把封闭集里「没有实现的名字」删掉
 
 - Saw: `closed-set.ts` 声明了 `ANNOTATION_STATES`（open/fixed/wontfix/confirmed/closed），但整个仓库没有批注的存储、写入或界面；`SSE_EVENTS` 写的是 start/delta/tool_call/...，而 `stream.rs` 与面板实际发的是 `text/tool/done/other`。两份词表都在描述一个不存在的协议。

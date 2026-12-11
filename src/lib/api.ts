@@ -44,6 +44,10 @@ export type AppConfig = {
   temperature: number;
 };
 
+export function agentCancel(): Promise<boolean> {
+  return invoke<boolean>("agent_cancel");
+}
+
 export function configLoad(): Promise<{ config: AppConfig; warning: string | null }> {
   return invoke<{ config: AppConfig; warning: string | null }>("config_load");
 }
@@ -192,7 +196,7 @@ export type AgentToolTurn = {
   finished: boolean;
 };
 export type AgentRunOutcome = {
-  stop: "finished" | "rejected" | "limit" | "cancelled";
+  stop: "finished" | "rejected" | "limit" | "cancelled" | "interrupted";
   rounds: number;
   toolCalls: number;
   finalText: string;

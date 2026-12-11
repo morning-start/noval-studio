@@ -97,6 +97,14 @@ pub fn pack_inspect(path: String) -> Result<PackInfo, BookError> {
     pack::inspect(std::path::Path::new(&path))
 }
 
+/// 中断当前 Agent 运行：只置一个标志，循环在轮次之间停下。
+/// 不做线程强杀——那会留下写了一半的文件。
+#[tauri::command]
+pub fn agent_cancel(state: State<'_, AppState>) -> bool {
+    state.request_cancel();
+    true
+}
+
 /// 读用户配置：永远返回一份可用配置，读不出来时带一句原因。
 #[tauri::command]
 pub fn config_load() -> serde_json::Value {
@@ -270,6 +278,8 @@ pub async fn agent_run_chat(
 ) -> Result<crate::agent_loop::RunOutcome, BookError> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
+        // 清掉上一次遗留的中断，别让新运行一启动就停。
+        state.take_cancel();
         let active = state
             .active()
             .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
