@@ -2,17 +2,18 @@
 /**
  * 本地假网关：说 OpenAI 的形状，用来在没有真网关时验证 HTTP 往返。
  *
- * 它不是"假装成功"——它按 OpenAI 协议回 tool_calls / SSE 增量，
- * 让 llm::chat_raw、tools::parse_tool_calls、stream.rs 真的走一遍网络。
- *
  * 用法：node scripts/dev/mock-gateway.mjs [port]
- *   POST /v1/chat/completions   非流式：第一轮给 write_prose，第二轮给收尾文本
- *                               stream:true 时按 SSE 回增量
- *   GET  /v1/models             存活探针
+ *   POST /v1/chat/completions  非流式：第一次给 write_prose，之后给收尾文本
+ *                              stream:true 时按 SSE 回增量
+ *   GET  /v1/models            存活探针
+ *
+ * 环境变量：REL 覆盖写入路径，BASE 伪造过期 baseRevision（用于制造执行失败）。
  */
 import http from "node:http";
 
 const port = Number(process.argv[2] || 18080);
+const WRITE_REL = process.env.REL || "章节/正文/第011章.md";
+const WRITE_BASE = process.env.BASE || "";
 let callCount = 0;
 
 const PROSE = "灯下长街的第一句：他把旧钟放在灯下，听见齿轮里有风。";
@@ -27,6 +28,8 @@ function json(res, code, body) {
 }
 
 function toolCallRound() {
+  const args = { rel: WRITE_REL, content: PROSE };
+  if (WRITE_BASE) args.baseRevision = WRITE_BASE;
   return {
     id: "chatcmpl-mock-1",
     object: "chat.completion",
@@ -44,10 +47,7 @@ function toolCallRound() {
               type: "function",
               function: {
                 name: "write_prose",
-                arguments: JSON.stringify({
-                  rel: "章节/正文/第011章.md",
-                  content: PROSE,
-                }),
+                arguments: JSON.stringify(args),
               },
             },
           ],
@@ -81,11 +81,10 @@ function sse(res, round) {
     connection: "keep-alive",
   });
   const text = round.choices[0].message.content ?? "";
-  // 按字切片，模拟真实增量
   for (const ch of text.split("")) {
-    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: ch } }] })}\n\n`);
+    res.write("data: " + JSON.stringify({ choices: [{ delta: { content: ch } }] }) + "\n\n");
   }
-  res.write(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] })}\n\n`);
+  res.write("data: " + JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] }) + "\n\n");
   res.write("data: [DONE]\n\n");
   res.end();
 }
@@ -112,7 +111,7 @@ const server = http.createServer((req, res) => {
     const streaming = body.stream === true;
     callCount += 1;
 
-    // 带工具且第一次被问：给一个 tool_call。之后给收尾文本。
+    // 带工具且是奇数次调用：给一个 tool_call；否则给收尾文本。
     const round = hasTools && callCount % 2 === 1 ? toolCallRound() : textRound();
     if (streaming) return sse(res, round);
     return json(res, 200, round);

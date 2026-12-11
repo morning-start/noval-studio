@@ -96,6 +96,16 @@ async function send(): Promise<void> {
   }
 }
 
+/**
+ * 一步的结论。注意 allowed 只代表「网关放行」，执行失败仍会带 code——
+ * 放行但没写成，必须显示失败，不能显示「放行」。
+ */
+function stepLabel(step: AgentRunOutcome["steps"][number]): string {
+  if (!step.allowed) return step.code ?? "拒绝";
+  if (step.code) return "失败·" + step.code;
+  return "放行";
+}
+
 function stop(): void {
   controller?.abort();
   running.value = false;
@@ -179,7 +189,7 @@ defineExpose({ send, stop });
       <li v-for="(step, i) in outcome.steps" :key="i" :class="{ 'is-deny': !step.allowed }">
         <span class="agent-step-tool">{{ step.tool }}</span>
         <span class="agent-step-path">{{ step.path || "—" }}</span>
-        <span class="agent-step-verdict">{{ step.allowed ? "放行" : step.code }}</span>
+        <span class="agent-step-verdict">{{ stepLabel(step) }}</span>
       </li>
     </ol>
 

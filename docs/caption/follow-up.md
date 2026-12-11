@@ -41,6 +41,13 @@
 - [~] 8e. B7e 切书取消视图证据：没有 Agent 模型循环，切书时不存在在途请求；`openBook` 会重置状态，无法在真窗口观察到「已取消」 | deps: 8d
 
 ## Entries
+## 40. 修正误导标签：「放行」不等于「写成」
+
+- Saw: 面板的步骤行原来写 `step.allowed ? "放行" : step.code`。而 `allowed` 只代表网关放行——写入冲突、路径越界这类执行失败仍会带 `code`，界面却显示「放行」。用户会以为写进去了。
+- Decided: 放行且有 code 一律显示 `失败·<code>`；只有真正没返回错误才是「放行」。同时给假网关加 `REL`/`BASE` 两个环境变量，用来制造「网关放行但执行失败」的真实场景。
+- Did: `AgentPanel` 加 `stepLabel()`；`mock-gateway.mjs` 支持覆盖写入路径与伪造过期 baseRevision。
+- Evidence: 假网关返回 `章节/正文/第001章.md` + 过期 `baseRevision`，真窗口跑完 → 步骤行显示 **`write_prose 章节/正文/第001章.md 失败·E_IO`**，而状态栏是「循环完成」——两者不打架：模型说完了，但这一步没写成，界面照实说。另测越界路径 `../../evil.md` → `被网关拒绝 / E_PERM`（在裁决阶段就拦住，没到执行）。cargo 124、Vitest 16、build、gate 35 命令 todo=0。
+- Outcome: done。踩坑：mock 文件被 node 进程占用导致 `ReplaceFileW EIO`，按端口 18080 找 PID 杀掉才解开；另有一次模板字符串漏括号导致 mock 起不来，用 `node --check` 定位。
 ## 39. 面板接上上下文组装：指令不再是一句裸话
 
 - Saw: `context.rs` 早就做好（优先级 + 预算 + 每块取舍），但只在命令层被探针调过；Agent 面板发出去的仍然只是一句用户指令，模型看不到章纲与前文。
