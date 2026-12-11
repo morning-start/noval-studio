@@ -17,6 +17,7 @@ mod validators;
 mod orchestration;
 mod perf;
 mod agent_http_tests;
+mod config;
 mod phase;
 mod review;
 mod shelf;

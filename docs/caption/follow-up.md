@@ -15,13 +15,20 @@
 ## Plan
 
 - [x] 1. 批 A：单章页审读报告表单（结论 / 范围 / revisions 默认当前版本），提交仍走 review_parse + review_save | 验收：真窗口提交后报告落盘且绑当前 revision；非法输入不落盘、不改正文
-- [ ] 2. 批 B1：用户级配置读写（config_load / config_save，非密钥字段）+ 测试 | 验收：cargo 新增用例；重启后仍在（真窗口）；密钥不落盘
+- [x] 2. 批 B1：用户级配置模块（AppConfig + load/save 原子写，非密钥字段）+ 3 条测试 | 验收：cargo 新增用例；缺文件/坏 JSON/覆盖写三种情况 | 说明：命令与 UI 调用放 B2，否则接线门禁立刻红（命令无 invoke）
 - [ ] 3. 批 B2：设置页接线 + 顶栏入口解除 disabled | deps: 2 | 验收：真窗口改网关→重启仍在；未配密钥时面板发送禁用
 - [ ] 4. 批 C：Agent 端到端验收 + 切书取消界面观察 | deps: 3 | 验收：真网关可用则写章成功可读回；不可用则记 unverified；取消被界面观察到
 - [ ] 5. 批 D：封闭集「批注状态」不再声明无实现条目 | 验收：bun run gate 绿 + 封闭集测试断言
 - [~] 6. 7d OS 账户级隔离：需管理员建低权账户/AppContainer（`net session` 非 0）
 
 ## Entries
+## 44. 批 B1：用户级配置模块（不存密钥）
+
+- Saw: 网关地址与模型只在内存（`llm.ts:36`），每次启动重填；旧设计说配置落 `%APPDATA%`，现行代码根本没有这条路。
+- Decided: 先做纯 Rust 模块，不加命令——接线门禁要求每个命令都有 UI 调用，命令+设置页一起放 B2 才不会红。写盘字段**不含 apiKey**，并加断言锁住。
+- Did: `src-tauri/src/config.rs`：`AppConfig`（provider/gateway/model/maxTokens/temperature，缺字段走默认）、`normalized()` 收口非法值、`default_path()`（`%APPDATA%\Noval Studio\config.json`，拿不到就退当前目录）、`load()` 返回「配置 + 读不出来原因」永不 panic、`save()` 先写 `.tmp` 再改名。
+- Evidence: `cargo test config::` → 3 passed（缺文件回默认且无错误；坏 JSON 回默认并给出原因；保存→读回一致、覆盖生效、不留 `.tmp`、文件里没有 `apiKey`）。`bun run gate` 仍 todo=0（命令数未变）。
+- Outcome: done。**未验证**：真实 `%APPDATA%` 路径下的读写（单测用临时目录）；`default_path()` 的环境变量分支只在 Windows 下取到值。另记死路：`git push` 再次失败（`Failed to connect to github.com:443`，21s 超时），本地领先 1 个提交待补推。
 ## 43. 批 A：审读报告表单（不再手写 JSON）
 
 - Saw: 审读报告的校验（`orchestration.rs:57`）与落盘（`review.rs:14`）都已有，入口却是一段裸 JSON textarea；作者要自己记字段名与 revision。同一文件的提示条还写着「7/9/11/12 四项未接」——这四项早已实现，属于界面在说旧话。
