@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import * as catalogueModule from "./closed-set";
 import {
-  ANNOTATION_STATES,
   ERROR_CODES,
   GATE_ITEMS,
   GATE_MAINS,
@@ -52,22 +52,11 @@ describe("closed set", () => {
     expect(GATE_VERDICTS).toEqual(["pass", "fail", "pending"]);
   });
 
-  it("审读结论、批注状态、SSE 事件保持封闭", () => {
+  it("审读结论与 SSE 事件保持封闭，且与实现一致", () => {
     expect(REVIEW_CONCLUSIONS).toEqual(["pass", "revise", "reject"]);
-    expect(ANNOTATION_STATES).toEqual([
-      "open",
-      "fixed",
-      "wontfix",
-      "confirmed",
-      "closed",
-    ]);
-    expect(SSE_EVENTS).toEqual([
-      "start",
-      "delta",
-      "tool_call",
-      "tool_result",
-      "done",
-      "error",
-    ]);
+    // 批注没有实现，就不该出现在封闭集里；这条断言防止它被顺手加回来。
+    expect(Object.keys(catalogueModule)).not.toContain("ANNOTATION_STATES");
+    // SSE 只有这四个 kind，stream.rs 与 AgentPanel 用的是同一套。
+    expect(SSE_EVENTS).toEqual(["text", "tool", "done", "other"]);
   });
 });

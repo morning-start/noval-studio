@@ -18,10 +18,17 @@
 - [x] 2. 批 B1：用户级配置模块（AppConfig + load/save 原子写，非密钥字段）+ 3 条测试 | 验收：cargo 新增用例；缺文件/坏 JSON/覆盖写三种情况 | 说明：命令与 UI 调用放 B2，否则接线门禁立刻红（命令无 invoke）
 - [x] 3. 批 B2：设置页接线 + 顶栏入口解除 disabled | deps: 2 | 验收：真窗口改网关→重启仍在；未配密钥时面板发送禁用
 - [x] 4. 批 C：Agent 端到端验收 + 切书取消界面观察 | deps: 3 | 验收：真网关可用则写章成功可读回；不可用则记 unverified；取消被界面观察到
-- [ ] 5. 批 D：封闭集「批注状态」不再声明无实现条目 | 验收：bun run gate 绿 + 封闭集测试断言
+- [x] 5. 批 D：封闭集「批注状态」不再声明无实现条目 | 验收：bun run gate 绿 + 封闭集测试断言
 - [~] 6. 7d OS 账户级隔离：需管理员建低权账户/AppContainer（`net session` 非 0）
 
 ## Entries
+## 47. 批 D：把封闭集里「没有实现的名字」删掉
+
+- Saw: `closed-set.ts` 声明了 `ANNOTATION_STATES`（open/fixed/wontfix/confirmed/closed），但整个仓库没有批注的存储、写入或界面；`SSE_EVENTS` 写的是 start/delta/tool_call/...，而 `stream.rs` 与面板实际发的是 `text/tool/done/other`。两份词表都在描述一个不存在的协议。
+- Decided: 未实现的删掉（批注），写错的改成实现（SSE）。并加一条测试：模块导出里不允许再出现 `ANNOTATION_STATES`——否则半年后又会被顺手加回来。
+- Did: 删 `ANNOTATION_STATES` 与 `AnnotationState` 类型；`SSE_EVENTS` 改为 `text/tool/done/other` 并注明与实现对齐；测试改为断言导出集合里没有批注状态、SSE 与实现一致。
+- Evidence: `bun run test` 16 passed；**反向验证**：把 `ANNOTATION_STATES` 注入回模块 → 测试立刻红（1 failed），删掉恢复绿——这条守卫是真的会响，不是摆设。`bun run gate` 仍 todo=0、21 码。
+- Outcome: done。**说明**：这是删声明，不是实现批注；批注仍在「不做什么」里（02 §二 已给出替代出口：审读报告）。
 ## 46. 批 C：切书取消的界面证据，以及它暴露的「同步命令冻结界面」
 
 - Saw: 之前两次想观察「切书已取消」都失败——界面一直显示「放行」。加上 8 秒延迟的假网关后做时间线采样，发现切书命令在 t=8.0s 才执行，而 Agent 的第一轮响应也是 8s：**整个窗口被同步命令挡住了**。

@@ -1,5 +1,8 @@
 /**
- * 封闭集：错误码、层状态、门禁明细、审读结论、批注状态、SSE 事件。
+ * 封闭集：错误码、层状态、门禁明细、审读结论、SSE 事件。
+ *
+ * 只登记**真的有实现**的名字。批注没有实现，所以批注状态不在册——
+ * 一个没有写路径的词表比缺一张词表更坏（见 03 §三）。
  *
  * 这是唯一目录。代码或文档里出现的名字必须在这里；批 0 的
  * scripts/gate/closed-set.mjs 会交叉检查，没登记的名字直接红。
@@ -61,22 +64,9 @@ export const GATE_VERDICTS = ["pass", "fail", "pending"] as const;
 
 export const REVIEW_CONCLUSIONS = ["pass", "revise", "reject"] as const;
 
-export const ANNOTATION_STATES = [
-  "open",
-  "fixed",
-  "wontfix",
-  "confirmed",
-  "closed",
-] as const;
-
-export const SSE_EVENTS = [
-  "start",
-  "delta",
-  "tool_call",
-  "tool_result",
-  "done",
-  "error",
-] as const;
+/// 与 `stream.rs` / AgentPanel 实际发出的 kind 一一对应。
+/// 这里曾经写着 start/delta/tool_call/... ——那是**设想**的协议，不是实现的协议。
+export const SSE_EVENTS = ["text", "tool", "done", "other"] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 export type Layer = (typeof LAYERS)[number];
@@ -84,5 +74,4 @@ export type LayerState = (typeof LAYER_STATES)[number];
 export type GateMain = (typeof GATE_MAINS)[number];
 export type GateVerdict = (typeof GATE_VERDICTS)[number];
 export type ReviewConclusion = (typeof REVIEW_CONCLUSIONS)[number];
-export type AnnotationState = (typeof ANNOTATION_STATES)[number];
 export type SseEvent = (typeof SSE_EVENTS)[number];
