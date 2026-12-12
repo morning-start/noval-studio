@@ -295,23 +295,30 @@ pub async fn agent_run_chat(
     .map_err(|e| BookError::new("E_IO", format!("运行线程失败：{e}")))?
 }
 
+/// 脚本化运行：和 agent_run_chat 一样必须离开窗口线程。
+/// 脚本轮次很快，但它会真的写盘；卡在窗口线程上没有好处。
 #[tauri::command]
-pub fn agent_run(
-    state: State<'_, AppState>,
+pub async fn agent_run(
+    app: tauri::AppHandle,
     book_id: String,
     script: Vec<crate::tools::ToolTurn>,
     max_rounds: Option<u32>,
 ) -> Result<crate::agent_loop::RunOutcome, BookError> {
-    let active = state
-        .active()
-        .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
-    let mut env = crate::agent_env::BookEnv::new(&state, book_id, active.epoch, script);
-    let limits = crate::agent_loop::Limits {
-        max_rounds: max_rounds.unwrap_or(8),
-        max_tool_calls: 16,
-    };
-    crate::agent_loop::run(&mut env, limits)
-        .map_err(|e| BookError::new("E_IO", e))
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        state.take_cancel();
+        let active = state
+            .active()
+            .ok_or_else(|| BookError::new("E_NOT_ACTIVE_BOOK", "还没有活动书"))?;
+        let mut env = crate::agent_env::BookEnv::new(&state, book_id, active.epoch, script);
+        let limits = crate::agent_loop::Limits {
+            max_rounds: max_rounds.unwrap_or(8),
+            max_tool_calls: 16,
+        };
+        crate::agent_loop::run(&mut env, limits).map_err(|e| BookError::new("E_IO", e))
+    })
+    .await
+    .map_err(|e| BookError::new("E_IO", format!("运行线程失败：{e}")))?
 }
 
 #[tauri::command]

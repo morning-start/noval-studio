@@ -23,6 +23,20 @@
 - [~] 7. 7d OS 账户级隔离：需管理员建低权账户/AppContainer（`net session` 非 0）
 
 ## Entries
+## 51. 脚本化运行也不再占窗口线程
+
+- Saw: 上一轮把 `agent_run_chat` 改成 async + spawn_blocking，但同一族的 `agent_run`（脚本化）还是同步命令——它同样会真写盘，只是轮次少。同类问题留一半，下次还会踩。
+- Decided: 一起改成 `async` + `spawn_blocking` + `AppHandle::state`，并在进入循环前 `take_cancel()`，与模型驱动路径保持同一语义。
+- Did: 改 `commands.rs::agent_run`；无前端改动（invoke 名称与参数不变）。
+- Evidence: 真窗口经 `__novalAgentRun` 跑一段脚本：`{stop:finished, steps:1, rev:97f7773f…}`，随后 `read_managed` 读回 `异步命令验证。`——async 化没有破坏调用方。门禁：cargo 132、Vitest 16、build、gate 38 命令 todo=0。
+- Outcome: done。**未验证**：真网关端到端仍不可用（本轮再探仍失败），模型驱动的写章依旧只有假网关证据。
+## 50. 补上审读表单的两条未验证路径（fail 分支、多 revision）
+
+- Saw: 批 A 只验过 `pass`；台账里明确写着「`fail` 分支、多 revision 输入没实测」。而 `fail` 正是**定稿必须被挡住**的那条路——不验它，等于没验这道门。
+- Decided: 用真窗口走一遍失败结论 + 两个 revision，检查三件事：报告落盘内容、状态栏结论、定稿按钮是否真的禁用。
+- Did: 加 `review-fail` 探针（选 fail、revisions 追加 `extra-rev`、点保存），不改产品代码。
+- Evidence: 报告写成 `{conclusion:"fail", revisions:[当前 revision,"extra-rev"], scope:{1,2}}`；状态栏「审读：fail」；**定稿按钮 disabled=true**；弹窗关闭。多 revision 输入被原样接收（`extra-rev` 在数组里），说明逗号分隔与去空格都生效。
+- Outcome: done。至此 R1 卡的三条验收都有真窗口证据：绑当前版本、非法输入不写盘（entry 43）、`fail` 不放过定稿（本 entry）。
 ## 49. 关闭本轮目标：逐条对照验收
 
 - Saw: 设计 03 的五个批次与 C 批发现的两个问题都已落地并推送（`ahead=0`），Plan 只剩 7d 一条被外部条件阻塞。
