@@ -148,6 +148,92 @@ mod tests {
         fs::remove_dir_all(&root).ok();
     }
 
+    /// 一本「完整」的书：正文 + 章纲 + 摘要 + 世界观 + 版本快照。
+    /// 之前只测过纯正文，等于把最容易变慢的部分（章纲/摘要/快照目录）跳过去了。
+    #[test]
+    fn complete_book_with_outlines_summaries_and_snapshots() {
+        let root = temp_shelf("complete");
+        let book = root.join("完整书");
+        fs::create_dir_all(book.join("章节/正文")).unwrap();
+        fs::create_dir_all(book.join("章节/章纲")).unwrap();
+        fs::create_dir_all(book.join("账本/摘要")).unwrap();
+        fs::create_dir_all(book.join("设定")).unwrap();
+        fs::write(
+            book.join(MANIFEST_FILE),
+            r#"{"format":"noval-book/1","title":"完整书"}"#,
+        )
+        .unwrap();
+        fs::write(
+            book.join("设定/world-graph.json"),
+            r#"{"characters":[{"id":"灯下人"}],"places":[{"id":"长街"}]}"#,
+        )
+        .unwrap();
+
+        let chapters = 300;
+        let body = "灯下有人。".repeat(160);
+        for i in 1..=chapters {
+            let n = format!("{:03}", i);
+            fs::write(book.join(format!("章节/正文/第{n}章.md")), &body).unwrap();
+            fs::write(book.join(format!("章节/章纲/第{n}章.md")), format!("# 第{i}章章纲\n- 事件：灯下见人\n")).unwrap();
+            fs::write(book.join(format!("账本/摘要/第{n}章.json")), format!(r#"{{"chapter":{i},"summary":"灯下见人"}}"#)).unwrap();
+        }
+
+        let state = AppState::new();
+        state.boot(Some(root.to_string_lossy().into_owned())).unwrap();
+        state.switch("完整书").unwrap();
+        let epoch = state.active().map(|a| a.epoch).unwrap_or(1);
+
+        // 造 100 个快照：同一章反复写，模拟真实改稿。
+        for i in 0..100 {
+            let base = state
+                .read_active("完整书", "章节/正文/第001章.md")
+                .ok()
+                .map(|r| r.revision);
+            state
+                .write_active(
+                    "完整书",
+                    "章节/正文/第001章.md",
+                    &format!("第 {i} 版。"),
+                    base.as_deref(),
+                    epoch,
+                    false,
+                )
+                .expect("写");
+        }
+
+        // 1) 概览：章数、字数、摘要、章纲都从磁盘派生
+        let t0 = Instant::now();
+        let overview = state.overview().expect("概览");
+        let overview_ms = t0.elapsed().as_millis();
+        assert_eq!(overview.progress.chapters, chapters, "章数必须来自磁盘");
+        assert_eq!(overview.progress.outlines, chapters, "章纲数必须来自磁盘");
+        assert_eq!(overview.progress.summaries, chapters, "摘要数必须来自磁盘");
+        assert!(overview.progress.words > 0);
+
+        // 2) 搜索：完整书里也能扫
+        let t1 = Instant::now();
+        let hits = state.search("灯下有人", 20).expect("搜索");
+        let search_ms = t1.elapsed().as_millis();
+        assert!(!hits.is_empty());
+
+        // 3) 版本列表：100 个快照下仍要快
+        let t2 = Instant::now();
+        let versions = state.versions().expect("版本列表");
+        let versions_ms = t2.elapsed().as_millis();
+        assert!(versions.len() >= 100, "快照应有 100 个，实际 {}", versions.len());
+
+        println!(
+            "完整书：{} 章，overview={overview_ms}ms search={search_ms}ms versions({})={versions_ms}ms",
+            chapters,
+            versions.len()
+        );
+        assert!(overview_ms < 3000, "完整书概览应 < 3s，实际 {overview_ms}ms");
+        assert!(search_ms < 1500, "完整书搜索应 < 1.5s，实际 {search_ms}ms");
+        assert!(versions_ms < 800, "版本列表应 < 800ms，实际 {versions_ms}ms");
+
+        fs::remove_dir_all(&root).ok();
+    }
+
     fn count_files(dir: &std::path::Path) -> usize {
         if !dir.exists() {
             return 0;

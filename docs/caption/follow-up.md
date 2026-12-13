@@ -23,6 +23,13 @@
 - [~] 7. 7d OS 账户级隔离：需管理员建低权账户/AppContainer（`net session` 非 0）
 
 ## Entries
+## 52. 完整书稿的性能基准（补上「只有纯正文」的缺口）
+
+- Saw: 设计 03 §五 第 5 条一直挂着「没有真实完整书稿的样本」；此前只测过纯正文 1000 章与 200 快照，章纲/摘要/世界图这三个目录从没进过基准。
+- Decided: 造一本 300 章的**完整书**（正文 + 章纲 + 摘要 + 世界图 + 同一章反复改写产生 100 个快照），同时验三件事：概览数字是否真来自磁盘、搜索在完整书里是否还快、版本列表会不会随快照数量变慢。
+- Did: `perf.rs` 新增 `complete_book_with_outlines_summaries_and_snapshots`，断言 `chapters/outlines/summaries` 都等于 300、版本数 ≥100，并给 overview <3s、search <1.5s、versions <800ms 三条门槛。
+- Evidence: `完整书：300 章，overview=36ms search=96ms versions(100)=4ms`（复跑 28/72/3ms）。**守卫验证**：把章纲断言改成 `chapters + 1` → 测试立刻红（`left:300 right:301`），恢复后绿——断言确实在跑，不是摆设。门禁：cargo **133 passed**、Vitest 16、build、gate todo=0。
+- Outcome: done。**死路记录**：恢复文件时用了 `Move-Item`，它**保留旧 mtime**，cargo 认为源码没变、复用旧二进制，导致「已恢复却仍然红」；用一次同内容重写刷新 mtime 才真正重编。以后改完基准要确认测试二进制真的重建过。**仍未验证**：1000 章完整书；真实用户书稿（长章、设定更复杂）。
 ## 51. 脚本化运行也不再占窗口线程
 
 - Saw: 上一轮把 `agent_run_chat` 改成 async + spawn_blocking，但同一族的 `agent_run`（脚本化）还是同步命令——它同样会真写盘，只是轮次少。同类问题留一半，下次还会踩。
