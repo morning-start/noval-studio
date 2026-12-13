@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { agentCancel, agentRunChat, contextAssemble, readManaged, toBookError, type AgentRunOutcome, type Assembled, type BookError, type LlmChatArgs } from "../lib/api";
 import { baseUrl, keyFor, llmSettings, maskedKey, setBaseUrl, setSessionKey } from "../stores/llm";
 
@@ -16,6 +16,20 @@ const outcome = ref<AgentRunOutcome | null>(null);
 const context = ref<Assembled | null>(null);
 // 已发出中断、等待后端停下。
 const stopping = ref(false);
+
+/**
+ * 换书就把上一轮的结论清掉。
+ * 否则面板会把 A 书的步骤和输出挂在 B 书下面——看起来像是 B 书跑出来的。
+ */
+watch(
+  () => props.bookId,
+  () => {
+    outcome.value = null;
+    output.value = "";
+    error.value = null;
+    context.value = null;
+  },
+);
 
 /** 章号 → 书内路径。缺文件是常态（新书没写章纲），读不到就跳过。 */
 function chapterRel(n: number): string {

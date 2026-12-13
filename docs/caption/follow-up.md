@@ -23,6 +23,13 @@
 - [~] 7. 7d OS 账户级隔离：需管理员建低权账户/AppContainer（`net session` 非 0）
 
 ## Entries
+## 53. 换书后 Agent 面板还挂着上一本书的结论
+
+- Saw: 面板的 `outcome`/`output` 只在「发送」时重置。切书时 App 换掉 `active`，面板组件复用，于是 A 书的步骤与输出继续挂在 B 书底下——看起来像是 B 书跑出来的。这正是「多书不串」在界面上的漏洞。
+- Decided: `props.bookId` 一变就清掉上一轮结论（`outcome`/`output`/`error`/`context`），但**保留输入框里的指令**——那是用户写的，不该被系统擦掉。
+- Did: `AgentPanel.vue` 加 `watch(() => props.bookId, ...)`；`App.vue` 的 `openBook` 已经会重置编排状态，这里补的是界面这一半。
+- Evidence: 真窗口：在「第二本」跑完（1 步）→ 书架选中「灯下长街」→ 打开 → `book_active` 从 `第二本` 变成 `灯下长街`，面板由 **`循环完成 · 1 步失败 / steps 1 / 输出有字`** 变为 **`待命 / steps 0 / 还没有输出`**。门禁：cargo 133、Vitest 16、build、gate todo=0。
+- Outcome: done。**顺带观察**：同一章连跑两次时第二次报 `E_CONFLICT`（假网关不带 baseRevision，CAS 正常拒绝）——这是预期行为，不是缺陷。
 ## 52. 完整书稿的性能基准（补上「只有纯正文」的缺口）
 
 - Saw: 设计 03 §五 第 5 条一直挂着「没有真实完整书稿的样本」；此前只测过纯正文 1000 章与 200 快照，章纲/摘要/世界图这三个目录从没进过基准。
